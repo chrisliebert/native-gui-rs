@@ -7,6 +7,8 @@ use std::time::Duration;
 
 #[cfg(feature = "e2e")]
 pub mod e2e;
+#[cfg(feature = "webview")]
+pub mod webview;
 
 use native_gui_core::artprov::IconRole;
 use native_gui_core::error::{GuiError, GuiResult};
@@ -478,6 +480,12 @@ pub struct MockBackend {
     pub data_grid_models: HashMap<WidgetId, RetainedDataGridModel>,
     /// Cell selections recorded by `set_data_grid_selection`.
     pub data_grid_selections: HashMap<WidgetId, Vec<(usize, usize)>>,
+    /// WebViews created by `create_webview`, by host.
+    #[cfg(feature = "webview")]
+    pub webviews: HashMap<WidgetId, webview::MockWebView>,
+    /// Makes `webview_engine` and `create_webview` report a missing engine.
+    #[cfg(feature = "webview")]
+    pub webview_runtime_missing: bool,
     /// Advanced family hosts recorded by `host_advanced_control` (ADV-002b).
     #[cfg(feature = "property-grid")]
     pub advanced_hosts: std::collections::HashSet<WidgetId>,
@@ -3450,6 +3458,8 @@ impl Backend for MockBackend {
         self.created
             .remove(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        #[cfg(feature = "webview")]
+        self.forget_webview(widget_id);
         let mut owned_popups: Vec<_> = self
             .active_popup_sessions
             .iter()

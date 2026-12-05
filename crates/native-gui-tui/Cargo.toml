@@ -51,6 +51,7 @@ e2e = []
 full = [
     "widgets-text", "widgets-choice", "widgets-range", "widgets-data",
     "widgets-media", "widgets-canvas", "widgets-containers", "widgets-pickers",
+    "property-grid", "styled-text",
 ]
 widgets-text = ["native-gui-core/widgets-text", "native-gui-showcase/widgets-text"]
 widgets-choice = ["native-gui-core/widgets-choice", "native-gui-showcase/widgets-choice"]
@@ -60,3 +61,5 @@ widgets-media = ["native-gui-core/widgets-media", "native-gui-showcase/widgets-m
 widgets-canvas = ["native-gui-core/widgets-canvas", "native-gui-showcase/widgets-canvas"]
 widgets-containers = ["native-gui-core/widgets-containers", "native-gui-showcase/widgets-containers"]
 widgets-pickers = ["native-gui-core/widgets-pickers", "native-gui-showcase/widgets-pickers"]
+property-grid = ["native-gui-core/property-grid", "native-gui-showcase/property-grid"]
+styled-text = ["native-gui-core/styled-text", "native-gui-showcase/styled-text"]

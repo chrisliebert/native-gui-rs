@@ -23,22 +23,24 @@ you need. This reference covers all 34 shared `WidgetKind` variants in `native-g
 ## Category index
 
 Start with the job your interface needs to do. Each link leads to the widget's
-purpose, metadata, setter APIs, events, example source, and a five-platform
-native preview where captures exist.
+purpose, metadata, setter APIs, events, example source, a short code example,
+and a five-platform native preview where captures exist.
 
 | You want to… | Choose from |
 |---|---|
 | Structure a window | [Window](#window), [Container](#container), [GroupBox](#groupbox), [Tabs](#tabs), [SplitPane](#splitpane), [Separator](#separator) |
 | Show text or trigger a command | [Label](#label), [Button](#button), [LinkLabel](#linklabel), [Toolbar](#toolbar) |
-| Edit text | [TextInput](#textinput) for one line; [TextArea](#textarea) for a document; [RichText](#richtext) for styled documents with inline formatting and images |
+| Edit text | [TextInput](#textinput) for one line; [TextArea](#textarea) for a document; [RichText](#richtext) for styled documents with inline formatting and images; [StyledText](#styledtext) for code and logs with syntax styling (`styled-text` feature) |
 | Make a choice | [Checkbox](#checkbox) for a boolean, [RadioButton](#radiobutton) for grouped options, [ComboBox](#combobox) for a single drop-down, [MultiSelect](#multiselect) for multiple selections |
 | Set a number or date | [Slider](#slider), [SpinBox](#spinbox), [DatePicker](#datepicker), [Calendar](#calendar) |
 | Report task progress | [ProgressBar](#progressbar) |
+| Inspect and edit an object's properties | [PropertyGrid](#propertygrid) (composite of native editors, `property-grid` feature) |
 | Browse records | [DataList](#datalist) for simple rows, [ListView](#listview) for optional columns, [TreeView](#treeview) for hierarchy, [DataGrid](#datagrid) for cell-oriented tables |
 | Display or draw media | [Image](#image), [Canvas](#canvas), [VulkanCanvas](#vulkancanvas), [MetalCanvas](#metalcanvas) (GPU/lane-dependent) |
+| Show web content or a web-based UI | [WebView](#webview) (the system browser engine, `webview` feature) |
 | Ask for a file or show an alert | [FileChooserDialog](#filechooserdialog), [AlertDialog](#alertdialog) |
 | Model a color or font picker | [ColorDialog](#colordialog), [FontDialog](#fontdialog) (Native platform dialogs on Win32, GTK4, and Cocoa; Mock headless contract) |
-| System notification area / daemon | [System Tray & Status Icons](#system-tray-and-status-icons) (CAP-006 service owned by Ui) |
+| System notification area / daemon | [System Tray & Status Icons](#system-tray-and-status-icons) (owned by `Ui`) |
 
 **Often confused:** `Container` organizes children; `GroupBox` adds a titled
 frame. `Tabs` switches pages; `SplitPane` keeps two panes visible. `Image`
@@ -104,7 +106,7 @@ removing destroys the widget subtree. This is a usage guide, not a formal state 
 
 ## Portable window, drag and timer foundations
 
-CAP-008/009/010 have shared vocabulary, deterministic Mock behavior,
+Window options, drag sessions and timers have shared vocabulary, deterministic Mock behavior,
 and native implementations on desktop backends where
 supported. These APIs are always available on `Ui`, including with default
 feature flags disabled; unsupported sub-features and non-desktop backends
@@ -112,7 +114,7 @@ feature flags disabled; unsupported sub-features and non-desktop backends
 `GuiError::UnsupportedCapability` refusals without removing their existing
 window, row-drag, or file-drop behavior.
 
-### Window options and popup sessions (CAP-008)
+### Window options and popup sessions
 
 `Ui::{window_capabilities,set_window_options,window_options,dismiss_popup}`
 operate on `Window` widgets. `WindowOptions` describes role, transient owner,
@@ -134,7 +136,7 @@ tests); GTK4 supports `transient_ownership`, `undecorated`, and
 `WindowCapabilities::none()`. Unsupported options return typed
 `GuiError::UnsupportedCapability`.
 
-### Text and custom-MIME drag sessions (CAP-009)
+### Text and custom-MIME drag sessions
 
 `Ui::{drag_capabilities,set_drag_source,set_drag_target_options}` configure
 `DragSourceOptions` and `DragTargetOptions`. Text and custom-MIME payloads are
@@ -165,7 +167,7 @@ Mock retains pixels for readback; Win32, GTK4, Cocoa, Web, and TUI inherit
 paths, `Image` binding, and drag previews are separate specialized consumers,
 distinct from raw byte resource allocation.
 
-### UI timers and virtual time (CAP-010)
+### UI timers and virtual time
 
 `Ui::{timer_capabilities,start_timer,start_widget_timer,cancel_timer}` allocate
 stable `TimerId`s. `TimerSpec` supplies `first_delay`, optional nonzero `interval`
@@ -220,7 +222,7 @@ Widget-family-specific APIs:
 - Containers/layout: `Ui::set_container_direction(...)`, `Ui::set_container_scroll(...)`, `Ui::set_container_gap(...)`, `Ui::set_container_padding(...)`, `Ui::set_container_wrap(...)` (`ContainerWrap::{NoWrap, Wrap, WrapReverse}` on `Container`/`GroupBox`/`SplitPane`)
 - Dialog/image/date/link: `Ui::set_alert_level(...)`, `Ui::set_image_source(...)`, `Ui::set_date_value(...)`, `Ui::set_link_url(...)`
 - Tooltips: `Ui::set_tooltip(...)` (Mock, GTK, Win32, and Cocoa paint natively; Win32 uses per-widget `TOOLTIPS_CLASSW` controls — compile-verified on Windows CI; Cocoa uses `setToolTip:`). The Web lane sets the element's `title` attribute; TUI stores the string on the widget spec
-- Accessibility: `Ui::set_accessible_name(...)`, `Ui::set_accessible_description(...)`, `Ui::accessibility(...)` — see [Accessibility metadata](#accessibility-metadata) (CAP-001a)
+- Accessibility: `Ui::set_accessible_name(...)`, `Ui::set_accessible_description(...)`, `Ui::accessibility(...)` — see [Accessibility metadata](#accessibility-metadata)
 
 Event surface (`UiEvent`) relevant to widgets:
 - `Clicked`
@@ -243,7 +245,7 @@ Event surface (`UiEvent`) relevant to widgets:
   `Ui::logical_pointer_projection` only for raw positions outside `UiEvent`s, not
   for these already-normalized coordinates. Native-lane conformance is separate from
   this shared contract.
-- `KeyDown`, `KeyUp` — raw keyboard input on any backend-owned widget with key name and modifier state (CAP-002c; originally Canvas-only).
+- `KeyDown`, `KeyUp` — raw keyboard input on any backend-owned widget with key name and modifier state (originally Canvas-only).
 - `Char` — committed text (direct typing or IME result), one event per commit. Standard text controls report IME commits too: Win32 reads the composition result string and GTK observes the control's own input-method context instead of installing a second one.
 - `CompositionChanged` — IME preedit lifecycle: `Some(preedit)` while composing, one `None` when the composition ends.
 
@@ -327,7 +329,7 @@ Blocking dispatch: `Ui::wait_event()` blocks inside the platform event system
 after running the layout-root and callback hooks; `Ui::poll_event()` stays
 non-blocking for legacy busy loops.
 
-Handler-context runners (DX-003): `Ui::run_until_closed_with(|ui, event| ...)`
+Handler-context runners: `Ui::run_until_closed_with(|ui, event| ...)`
 and `Ui::dispatch_events_with(|ui, event| ...)` deliver `&mut Ui` to the
 handler so widgets can be updated inline. Registered `Ui::on_*` callbacks run
 before the handler for the same event, exactly like the `FnMut(UiEvent)`
@@ -339,7 +341,7 @@ drain) early; `WindowClosed` always stops the loop after the handler sees it.
 The `app` bootstrap (`app::run`) builds on this runner and mirrors the flow as
 `app::AppFlow`.
 
-Event routes (DX-004): `Routes<M>` maps events on registered widget/menu ids
+Event routes: `Routes<M>` maps events on registered widget/menu ids
 to application-defined messages, so apps answer typed messages instead of
 matching `UiEvent` variants and comparing ids. Register fixed messages with
 `Routes::on`/`on_menu` and payload-bearing events with
@@ -354,7 +356,7 @@ receives the typed message with `&mut Ui` plus `LoopFlow` control. The todo
 board core is the reference adopter (`apps/native-gui-examples/examples/common/todo_board.rs`:
 `BoardMessage` + `build_routes`).
 
-Retained widget bindings (DX-005): `Bindings` memoizes the last value written
+Retained widget bindings: `Bindings` memoizes the last value written
 per widget and performs the `Ui::set_*` call only when the value changed, so a
 render pass that syncs the model unconditionally performs zero native work
 when nothing changed. Five writers cover the common properties — `text`,
@@ -405,7 +407,7 @@ The declarative layout API (`native_gui::declarative::Node`, rendered via `Decla
 | `.size(w, h)` | `style.size` | `wxWindow::SetInitialSize(wxSize(w, h))` | Target size in logical pixels on both axes. |
 | `.percent_size(w_pct, h_pct)` | `style.size` (`Dimension::percent`) | Proportional sizer sizing / percentage layouts | Size as a percentage of the parent container dimension. |
 | `.flex_direction(dir)` | `style.flex_direction` + `ContainerDirection` | `wxBoxSizer(wxVERTICAL)` / `wxBoxSizer(wxHORIZONTAL)` | Primary flow direction (Row or Column); aligns with native backend container orientation. |
-| `.flex_wrap(wrap)` | `style.flex_wrap` | `wxWrapSizer` | Wraps children onto subsequent lines when main-axis runs out of space (CAP-014). |
+| `.flex_wrap(wrap)` | `style.flex_wrap` | `wxWrapSizer` | Wraps children onto subsequent lines when main-axis runs out of space. |
 | `.align_items(align)` | `style.align_items` | Sizer-wide default cross-axis alignment (`wxALIGN_*`) | Cross-axis alignment for all children in this container line. |
 | `.justify_content(justify)` | `style.justify_content` | Main-axis space distribution (e.g. `wxALIGN_CENTER_HORIZONTAL`) | Main-axis distribution across children (`SpaceBetween`, `Center`, `Start`, etc.). |
 | `.align_content(align)` | `style.align_content` | Multi-line cross-axis distribution in `wxWrapSizer` | Cross-axis alignment of wrapped lines. |
@@ -426,7 +428,7 @@ Operations that fail natively map to the shared `GuiError` enum:
 
 ## Accessibility metadata
 
-Every widget carries portable accessibility metadata (CAP-001):
+Every widget carries portable accessibility metadata:
 - `WidgetSpec.accessibility: AccessibilitySpec { name, description, role }` — the role is derived from the widget kind at creation time (`AccessibleRole::for_kind`); `name`/`description` start empty and native mappings fall back to the control's visible text where the platform derives one.
 - `Ui::set_accessible_name(widget_id, name)` / `Ui::set_accessible_description(widget_id, description)` — update the shared spec and forward to the backend.
 - `Ui::accessibility(widget_id) -> Option<&AccessibilitySpec>` — read-only access to the metadata.
@@ -449,7 +451,7 @@ Example pair: `gui_access` / `mock_access` label a form's controls with accessib
 
 ## Focus and tab order
 
-Portable focus model (CAP-002):
+Portable focus model:
 - `Ui::set_focusable(widget_id, focusable)` — overrides the per-kind focusability default (`WidgetSpec.focusable`).
 - `Ui::is_focusable(widget_id) -> Option<bool>` — resolved focusability (explicit override, else the per-kind default).
 - `Ui::focus(widget_id)` / `Ui::focused() -> Option<WidgetId>` — programmatic focus and the current focus record.
@@ -463,7 +465,7 @@ Example pair: `gui_taborder` / `mock_taborder` demonstrate creation-order traver
 
 ## Keyboard, char, IME, and accelerator precedence
 
-Portable keyboard contract (CAP-002c):
+Portable keyboard contract:
 - `UiEvent::KeyDown` / `KeyUp { widget_id, key, ctrl, shift, alt }` — raw strokes for every focusable widget the backend owns; `key` is a backend-defined logical name, not committed text.
 - `UiEvent::Char { widget_id, text }` — committed text. One event per commit, potentially several scalars (IME result, dead-key sequence); control characters never surface.
 - `UiEvent::CompositionChanged { widget_id, text: Option<String> }` — IME composition lifecycle. `Some(preedit)` (possibly empty at start) while composing, de-duplicated against the previous preedit; one `None` ends the composition for both commits and cancels.
@@ -472,9 +474,9 @@ Ordering contract: a text-producing stroke reports `KeyDown` → `Char` → `Key
 
 Accelerator precedence: a registered menu accelerator claims its stroke — the app receives `MenuItemSelected` and no `KeyDown`/`Char` for it, and the would-be character is dropped; the `KeyUp` still arrives so apps can clear pressed-key state. Unclaimed strokes reach the focused widget.
 
-Text-editing strokes are the exception (FS-312): while a `TextInput`/`TextArea` holds focus, clipboard and undo commands (Ctrl+C/X/V/Z/Y/A), Delete, and Backspace stay with the control and never fire a registered accelerator — a rename field keeps pasting text even though the app's Paste command is bound. The exception matches GTK, where the focused widget handles those keys before application accelerators; the Win32 pump applies it in `is_text_editing_stroke` (runtime-tested by `text_editing_strokes_stay_with_the_focused_text_control`). Function keys, Alt combinations, and every other stroke keep the precedence contract above.
+Text-editing strokes are the exception: while a `TextInput`/`TextArea` holds focus, clipboard and undo commands (Ctrl+C/X/V/Z/Y/A), Delete, and Backspace stay with the control and never fire a registered accelerator — a rename field keeps pasting text even though the app's Paste command is bound. The exception matches GTK, where the focused widget handles those keys before application accelerators; the Win32 pump applies it in `is_text_editing_stroke` (runtime-tested by `text_editing_strokes_stay_with_the_focused_text_control`). Function keys, Alt combinations, and every other stroke keep the precedence contract above.
 
-Access keys (FS-312): shared menu labels mark the mnemonic with `&` before the character (`"&File"`, `"New &Folder"`); `&&` writes a literal `&`. `menus::translate_access_keys(label, style)` translates a marker per lane — `AccessKeyStyle::Ampersand` keeps the Win32-native spelling (Alt opens the menu), `Underscore` rewrites `&X` to `_X` for GTK's underline convention, and `Plain` strips it for macOS, whose menus have no mnemonic underlines. Win32 passes the label through unchanged; the GTK and Cocoa backends translate at menu creation.
+Access keys: shared menu labels mark the mnemonic with `&` before the character (`"&File"`, `"New &Folder"`); `&&` writes a literal `&`. `menus::translate_access_keys(label, style)` translates a marker per lane — `AccessKeyStyle::Ampersand` keeps the Win32-native spelling (Alt opens the menu), `Underscore` rewrites `&X` to `_X` for GTK's underline convention, and `Plain` strips it for macOS, whose menus have no mnemonic underlines. Win32 passes the label through unchanged; the GTK and Cocoa backends translate at menu creation.
 
 Backend coverage: Win32 bridges `WM_KEYDOWN`/`WM_KEYUP` (and the `WM_SYS*` variants) from both the backend-owned windows and the standard-control subclass, joins surrogate-pair `WM_CHAR` into one `Char`, and reads IME preedits through `ImmGetCompositionStringW` at pump time (runtime-tested with `keyboard_text_input_follows_the_ordering_contract`, `menu_accelerators_take_precedence_over_widget_keys`, `ime_composition_lifecycle_reports_preedit_and_end`); GTK attaches an `EventControllerKey` to focusable widgets and bridges the canvas `IMMulticontext` commit/preedit signals; Cocoa reports the canvas `keyDown:`/`keyUp:` plus its committed characters, with full `NSTextInputClient` IME coverage still to come. The GTK/macOS lanes carry implementation only and await their CI smokes; standard text controls also report committed text through `Char`: Win32 snapshots the IME result string (`GCS_RESULTSTR`) in the standard-control subclass — where `Edit`/`TextArea` handle compositions internally and never emit `WM_CHAR` for them, while direct typing keeps its single `WM_CHAR` path — and GTK observes the widget's own `IMMulticontext` through its internal `EventControllerKey`, so no second context is installed; `TextChanged` remains the value-level signal. The Mock oracle is `crates/native-gui/tests/functional_flow.rs::functional_keyboard_text_and_ime_events_preserve_contract`.
 
@@ -484,7 +486,7 @@ Caret contract (documentation only): caret geometry for custom editors is owned 
 
 ## Theme tokens
 
-Portable theming model (CAP-004):
+Portable theming model:
 - `Ui::set_theme(theme)` / `Ui::set_theme_mode(ThemeMode::Light | ThemeMode::Dark)` — replaces the active resolved token set; `Ui::theme()` / `Ui::theme_mode()` read it back.
 - `Theme` tokens: `colors` (background, surface, text, text_muted, accent, border, warning, error), `spacing` (xs/sm/md/lg/xl in logical pixels), `typography` (body/label/title/heading sizes in points). `Theme::light()`/`Theme::dark()` are the built-in sets; `Theme::for_mode` resolves one.
 - Per-widget overrides: `Ui::set_theme_override(widget_id, ThemeOverride::{Background, Foreground, Padding, FontSize})`, `Ui::theme_overrides(widget_id)`, `Ui::clear_theme_overrides(widget_id)`.
@@ -496,12 +498,12 @@ Backend contract: `Backend::set_theme`/`set_theme_override`/`clear_theme_overrid
 
 The backends re-apply recorded per-widget overrides after a theme or mode switch, so switching modes never clobbers them. Styling example: `apps/native-gui-examples/examples/gui_widget_theme.rs` applies the dark theme at startup, switches modes from a button, and shows foreground, font-size, and background overrides.
 
-System light/dark detection (CAP-004c):
+System light/dark detection:
 - `Ui::theme_capabilities()` returns `ThemeCapabilities { system_detection, change_events }`. A backend without detection reports `ThemeCapabilities::none()` (the trait default) and `Ui::system_theme_mode()` returns `None` instead of guessing.
 - `Ui::system_theme_mode()` reads the OS preference: Win32 `AppsUseLightTheme` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, GTK `gtk-theme-name` / `gtk-application-prefer-dark-theme`, Cocoa `NSApp.effectiveAppearance`. The Mock never reads the OS: `MockBackend::inject_system_theme_mode(mode)` records a mode, flips the capability flags on, and queues the transition event.
 - `UiEvent::ThemeChanged { mode }` reports real light/dark transitions (backends de-duplicate): Win32 re-reads the registry on `WM_SETTINGCHANGE`, GTK listens to `gtk-theme-name` / `gtk-application-prefer-dark-theme` notifications, and Cocoa observes `AppleInterfaceThemeChangedNotification`. The event is informational — the active `Theme` is unchanged until the app decides to follow the system with `Ui::set_theme_mode`.
 
-## Stock art and icon provider (CAP-004d)
+## Stock art and icon provider
 
 Role-based icon lookup with DPI variants and theme-aware resolution:
 
@@ -517,9 +519,17 @@ Example pair: `gui_artprov` / `mock_artprov` show ten roles in both DPI variants
 ## Widget details
 
 Each entry keeps the same lookup pattern: **purpose → options → APIs → events
-→ source**. Previews reuse canonical assets without creating a second capture
+→ source → code example → preview**. Previews reuse canonical assets without creating a second capture
 inventory. Options are metadata fields on `WidgetSpec`; an API being listed
 does not imply every backend supports every option.
+
+The code examples are short excerpts. Each one assumes a `ui: Ui<_>` and a
+`window` created earlier, and shows the event handling as a `match` you would
+put in your event loop or `App::update`. They are compiled and run against the
+Mock backend as part of the doctests (`cargo test -p native-gui --doc`), so they
+stay in step with the API. The PropertyGrid, StyledText and WebView examples
+only run when their features are on:
+`cargo test -p native-gui --doc --features advanced-controls,webview`.
 
 ### Window
 
@@ -548,6 +558,33 @@ does not imply every backend supports every option.
   - `UiEvent::FilesDropped { widget_id, paths }`
 - Example: [gui_widget_window.rs](../../apps/native-gui-examples/examples/gui_widget_window.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+let window = ui.create(WidgetKind::Window, Some("Settings"))?;
+ui.set_size(window, 480, 320)?;
+ui.set_layout_root(window)?;
+// Ask before closing: the window reports CloseRequested instead of closing.
+ui.set_close_guard(window, true)?;
+ui.show(window)?;
+
+# let event = UiEvent::CloseRequested { widget_id: window };
+match event {
+    UiEvent::CloseRequested { widget_id } if widget_id == window => {
+        // Save or confirm here, then let the window go.
+        ui.set_close_guard(window, false)?;
+        ui.remove(window)?;
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_window.png" alt="Win32 top-level window example" width="180">](../screenshots/windows/widgets/gui_widget_window.png) | [<img src="../screenshots/linux/widgets/gui_widget_window.png" alt="GTK4 top-level window example" width="180">](../screenshots/linux/widgets/gui_widget_window.png) | [<img src="../screenshots/macos/widgets/gui_widget_window.png" alt="Cocoa top-level window example" width="180">](../screenshots/macos/widgets/gui_widget_window.png) | [<img src="../screenshots/web/widgets/gui_widget_window.png" alt="Web gui_widget_window example" width="180">](../screenshots/web/widgets/gui_widget_window.png) | [<img src="../screenshots/tui/widgets/gui_widget_window.png" alt="TUI gui_widget_window example" width="180">](../screenshots/tui/widgets/gui_widget_window.png) |
@@ -570,13 +607,39 @@ does not imply every backend supports every option.
   - `Ui::set_container_wrap(...)` (`ContainerWrap::{NoWrap, Wrap, WrapReverse}`)
   - `Ui::attach(parent, child)`
 - Events: none container-specific.
-- Layout mapping (DX-006b): the model keeps the layout tree in sync on both axes; GTK maps the gap to the container box's `spacing` and the padding to a per-widget CSS rule, the Win32 planner replaces its default 8 px flow gap and insets the content box, and position-driven lanes honour the computed layout. `SplitPane` keeps its ratio semantics and refuses both setters with the typed `UnsupportedWidget` guard.
+- Layout mapping: the model keeps the layout tree in sync on both axes; GTK maps the gap to the container box's `spacing` and the padding to a per-widget CSS rule, the Win32 planner replaces its default 8 px flow gap and insets the content box, and position-driven lanes honour the computed layout. `SplitPane` keeps its ratio semantics and refuses both setters with the typed `UnsupportedWidget` guard.
 - GTK computed-layout note: non-scrolling container viewports bound
   descendant minima without showing scrollbars; explicitly enabled scrolling
   retains its native policy. Manual unsized containers keep natural sizing.
   `WindowResized` samples the content allocation below the native menu bar,
   including when an unpositioned flow root needs no fixed layer.
 - Example: [gui_widget_container.rs](../../apps/native-gui-examples/examples/gui_widget_container.rs). Related: [gui_widget_container_directions.rs](../../apps/native-gui-examples/examples/gui_widget_container_directions.rs), [gui_widget_container_scroll.rs](../../apps/native-gui-examples/examples/gui_widget_container_scroll.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let column = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(column, ContainerDirection::Vertical)?;
+ui.set_container_gap(column, 8)?;
+ui.set_container_padding(column, 16)?;
+ui.attach(window, column)?;
+
+let row = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(row, ContainerDirection::Horizontal)?;
+ui.set_container_wrap(row, ContainerWrap::Wrap)?;
+ui.attach(column, row)?;
+for name in ["Cut", "Copy", "Paste"] {
+    let button = ui.create(WidgetKind::Button, Some(name))?;
+    ui.attach(row, button)?;
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -601,6 +664,25 @@ does not imply every backend supports every option.
 - Events: none label-specific.
 - Example: [gui_widget_label.rs](../../apps/native-gui-examples/examples/gui_widget_label.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let label = ui.create(WidgetKind::Label, Some("Changes are saved automatically."))?;
+ui.set_label_alignment(label, LabelAlignment::Center)?;
+ui.set_label_wrap(label, LabelWrap::Word)?;
+ui.attach(window, label)?;
+
+// Labels are updated from code; they don't raise their own events.
+ui.set_text(label, "All changes saved.")?;
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_label.png" alt="Win32 static text label example" width="180">](../screenshots/windows/widgets/gui_widget_label.png) | [<img src="../screenshots/linux/widgets/gui_widget_label.png" alt="GTK4 static text label example" width="180">](../screenshots/linux/widgets/gui_widget_label.png) | [<img src="../screenshots/macos/widgets/gui_widget_label.png" alt="Cocoa static text label example" width="180">](../screenshots/macos/widgets/gui_widget_label.png) | [<img src="../screenshots/web/widgets/gui_widget_label.png" alt="Web gui_widget_label example" width="180">](../screenshots/web/widgets/gui_widget_label.png) | [<img src="../screenshots/tui/widgets/gui_widget_label.png" alt="TUI gui_widget_label example" width="180">](../screenshots/tui/widgets/gui_widget_label.png) |
@@ -614,9 +696,37 @@ does not imply every backend supports every option.
 - Key options: `text`, `size`, `position`, `background_color`, `icon` (optional `IconRole`).
 - Common APIs: `Ui::set_text(...)`, `Ui::set_icon(...)`.
 - Events: `UiEvent::Clicked`.
-- Icon (ARTPROV-UI-005): `Ui::set_icon(widget_id, Some(IconRole))` renders the portable art provider's raster beside the label on every lane (GTK child composition, Win32 `Button_SetImageList` image list, Cocoa `NSButton.setImage:`), theme-resolved when set like the toolbar tools; `None` clears it. The icon is additive to the text (no icon-only mode), and non-button kinds reject the call with `UnsupportedWidget("set_icon")`.
+- Icon: `Ui::set_icon(widget_id, Some(IconRole))` renders the portable art provider's raster beside the label on every lane (GTK child composition, Win32 `Button_SetImageList` image list, Cocoa `NSButton.setImage:`), theme-resolved when set like the toolbar tools; `None` clears it. The icon is additive to the text (no icon-only mode), and non-button kinds reject the call with `UnsupportedWidget("set_icon")`.
 - Example: [gui_widget_button.rs](../../apps/native-gui-examples/examples/gui_widget_button.rs)
-- Preview: [compare the same button across three native platforms](#one-api-native-appearance).
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let save = ui.create(WidgetKind::Button, Some("Save"))?;
+ui.set_icon(save, Some(IconRole::Save))?; // stock art from the platform theme
+ui.attach(window, save)?;
+
+# let event = UiEvent::Clicked { widget_id: save };
+match event {
+    UiEvent::Clicked { widget_id } if widget_id == save => {
+        // Save the document.
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
+|---|---|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_button.png" alt="Win32 window with a native Press button" width="180">](../screenshots/windows/widgets/gui_widget_button.png) | [<img src="../screenshots/linux/widgets/gui_widget_button.png" alt="GTK4 window with a native Press button" width="180">](../screenshots/linux/widgets/gui_widget_button.png) | [<img src="../screenshots/macos/widgets/gui_widget_button.png" alt="Cocoa window with a native Press button" width="180">](../screenshots/macos/widgets/gui_widget_button.png) | [<img src="../screenshots/web/widgets/gui_widget_button.png" alt="Web window with a native Press button" width="180">](../screenshots/web/widgets/gui_widget_button.png) | [<img src="../screenshots/tui/widgets/gui_widget_button.png" alt="TUI window with a native Press button" width="180">](../screenshots/tui/widgets/gui_widget_button.png) |
+
+*Preview: A push button (Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_widget_button`).*
 
 ### RadioButton
 
@@ -629,6 +739,37 @@ does not imply every backend supports every option.
 - Common APIs: `Ui::set_checked(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::Toggled`.
 - Example: [gui_widget_radio_button.rs](../../apps/native-gui-examples/examples/gui_widget_radio_button.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let group = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(group, ContainerDirection::Vertical)?;
+ui.attach(window, group)?;
+
+let small = ui.create(WidgetKind::RadioButton, Some("Small"))?;
+let medium = ui.create(WidgetKind::RadioButton, Some("Medium"))?;
+let large = ui.create(WidgetKind::RadioButton, Some("Large"))?;
+for radio in [small, medium, large] {
+    ui.attach(group, radio)?;
+}
+ui.set_checked(medium, true)?;
+
+# let event = UiEvent::Toggled { widget_id: large, checked: true };
+match event {
+    UiEvent::Toggled { widget_id, checked: true } if widget_id == large => {
+        // "Large" is now the selected size.
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -651,6 +792,31 @@ does not imply every backend supports every option.
 - Events: `UiEvent::ValueChanged` (user dragging or thumb interaction; programmatic `Ui::set_value` is silent).
 - Example: [gui_widget_slider.rs](../../apps/native-gui-examples/examples/gui_widget_slider.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let volume = ui.create(WidgetKind::Slider, None)?;
+ui.set_range(volume, 0, 100)?;
+ui.set_step(volume, 5)?;
+ui.set_value(volume, 40)?; // programmatic changes don't raise ValueChanged
+ui.attach(window, volume)?;
+
+# let event = UiEvent::ValueChanged { widget_id: volume, value: 55 };
+match event {
+    UiEvent::ValueChanged { widget_id, value } if widget_id == volume => {
+        println!("volume is now {value}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_slider.png" alt="Win32 numeric slider with a draggable thumb" width="180">](../screenshots/windows/widgets/gui_widget_slider.png) | [<img src="../screenshots/linux/widgets/gui_widget_slider.png" alt="GTK4 numeric slider with a draggable thumb" width="180">](../screenshots/linux/widgets/gui_widget_slider.png) | [<img src="../screenshots/macos/widgets/gui_widget_slider.png" alt="Cocoa numeric slider with a draggable thumb" width="180">](../screenshots/macos/widgets/gui_widget_slider.png) | [<img src="../screenshots/web/widgets/gui_widget_slider.png" alt="Web gui_widget_slider example" width="180">](../screenshots/web/widgets/gui_widget_slider.png) | [<img src="../screenshots/tui/widgets/gui_widget_slider.png" alt="TUI gui_widget_slider example" width="180">](../screenshots/tui/widgets/gui_widget_slider.png) |
@@ -666,6 +832,31 @@ does not imply every backend supports every option.
 - Events: `UiEvent::ValueChanged` (user stepper clicks or typed input; programmatic `Ui::set_value` is silent).
 - Example: [gui_widget_spin_box.rs](../../apps/native-gui-examples/examples/gui_widget_spin_box.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let retries = ui.create(WidgetKind::SpinBox, None)?;
+ui.set_range(retries, 1, 10)?;
+ui.set_step(retries, 1)?;
+ui.set_value(retries, 3)?;
+ui.attach(window, retries)?;
+
+# let event = UiEvent::ValueChanged { widget_id: retries, value: 4 };
+match event {
+    UiEvent::ValueChanged { widget_id, value } if widget_id == retries => {
+        println!("retry count: {value}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_spin_box.png" alt="Win32 numeric entry with increment and decrement controls" width="180">](../screenshots/windows/widgets/gui_widget_spin_box.png) | [<img src="../screenshots/linux/widgets/gui_widget_spin_box.png" alt="GTK4 numeric entry with increment and decrement controls" width="180">](../screenshots/linux/widgets/gui_widget_spin_box.png) | [<img src="../screenshots/macos/widgets/gui_widget_spin_box.png" alt="Cocoa numeric entry with increment and decrement controls" width="180">](../screenshots/macos/widgets/gui_widget_spin_box.png) | [<img src="../screenshots/web/widgets/gui_widget_spin_box.png" alt="Web gui_widget_spin_box example" width="180">](../screenshots/web/widgets/gui_widget_spin_box.png) | [<img src="../screenshots/tui/widgets/gui_widget_spin_box.png" alt="TUI gui_widget_spin_box example" width="180">](../screenshots/tui/widgets/gui_widget_spin_box.png) |
@@ -680,6 +871,29 @@ does not imply every backend supports every option.
 - Common APIs: standard sizing/positioning.
 - Events: none separator-specific.
 - Example: [gui_widget_separator.rs](../../apps/native-gui-examples/examples/gui_widget_separator.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let column = ui.create(WidgetKind::Container, None)?;
+ui.set_container_direction(column, ContainerDirection::Vertical)?;
+ui.set_container_gap(column, 8)?;
+ui.attach(window, column)?;
+
+let above = ui.create(WidgetKind::Label, Some("Account"))?;
+let line = ui.create(WidgetKind::Separator, None)?;
+let below = ui.create(WidgetKind::Label, Some("Privacy"))?;
+for child in [above, line, below] {
+    ui.attach(column, child)?;
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -705,6 +919,28 @@ does not imply every backend supports every option.
 - Events: none group-box-specific.
 - Example: [gui_widget_group_box.rs](../../apps/native-gui-examples/examples/gui_widget_group_box.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let group = ui.create(WidgetKind::GroupBox, Some("Notifications"))?;
+ui.set_container_direction(group, ContainerDirection::Vertical)?;
+ui.set_container_padding(group, 12)?;
+ui.set_container_gap(group, 6)?;
+ui.attach(window, group)?;
+
+let email = ui.create(WidgetKind::Checkbox, Some("Email me about replies"))?;
+let sound = ui.create(WidgetKind::Checkbox, Some("Play a sound"))?;
+ui.attach(group, email)?;
+ui.attach(group, sound)?;
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_group_box.png" alt="Win32 titled frame around grouped controls" width="180">](../screenshots/windows/widgets/gui_widget_group_box.png) | [<img src="../screenshots/linux/widgets/gui_widget_group_box.png" alt="GTK4 titled frame around grouped controls" width="180">](../screenshots/linux/widgets/gui_widget_group_box.png) | [<img src="../screenshots/macos/widgets/gui_widget_group_box.png" alt="Cocoa titled frame around grouped controls" width="180">](../screenshots/macos/widgets/gui_widget_group_box.png) | [<img src="../screenshots/web/widgets/gui_widget_group_box.png" alt="Web gui_widget_group_box example" width="180">](../screenshots/web/widgets/gui_widget_group_box.png) | [<img src="../screenshots/tui/widgets/gui_widget_group_box.png" alt="TUI gui_widget_group_box example" width="180">](../screenshots/tui/widgets/gui_widget_group_box.png) |
@@ -729,6 +965,36 @@ does not imply every backend supports every option.
 - Events: `UiEvent::SelectionChanged`.
 - Example: [gui_widget_tabs.rs](../../apps/native-gui-examples/examples/gui_widget_tabs.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let tabs = ui.create(WidgetKind::Tabs, None)?;
+ui.attach(window, tabs)?;
+
+// Each attached child is one page, in attach order.
+let general = ui.create(WidgetKind::Container, None)?;
+let advanced = ui.create(WidgetKind::Container, None)?;
+ui.attach(tabs, general)?;
+ui.attach(tabs, advanced)?;
+ui.set_tab_items(tabs, &["General".to_owned(), "Advanced".to_owned()])?;
+ui.set_selected_index(tabs, 0)?;
+
+# let event = UiEvent::SelectionChanged { widget_id: tabs, selected: Some("Advanced".into()), index: Some(1) };
+match event {
+    UiEvent::SelectionChanged { widget_id, index: Some(page), .. } if widget_id == tabs => {
+        println!("showing page {page}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_tabs.png" alt="Win32 two-tab window showing the first page" width="180">](../screenshots/windows/widgets/gui_widget_tabs.png) | [<img src="../screenshots/linux/widgets/gui_widget_tabs.png" alt="GTK4 two-tab window showing the first page" width="180">](../screenshots/linux/widgets/gui_widget_tabs.png) | [<img src="../screenshots/macos/widgets/gui_widget_tabs.png" alt="Cocoa two-tab window showing the first page" width="180">](../screenshots/macos/widgets/gui_widget_tabs.png) | [<img src="../screenshots/web/widgets/gui_widget_tabs.png" alt="Web gui_widget_tabs example" width="180">](../screenshots/web/widgets/gui_widget_tabs.png) | [<img src="../screenshots/tui/widgets/gui_widget_tabs.png" alt="TUI gui_widget_tabs example" width="180">](../screenshots/tui/widgets/gui_widget_tabs.png) |
@@ -741,11 +1007,35 @@ does not imply every backend supports every option.
 - Purpose: render image/media source by path/URI depending on backend support.
 - Key options: `image_source`, `image_fit` (`ImageFit::{Contain, Cover, Fill, None}`; `Contain` is the default).
 - Common APIs: `Ui::set_image_source(...)`, `Ui::set_image_fit(...)`.
-- Events: `UiEvent::Clicked` on single click and `UiEvent::Activated { index: None }` on double click; `Enter`/`Space` activates a focused image (PG-101).
-- Fit: `Contain`/`Cover`/`Fill`/`None` map natively on Win32, Cocoa, and Web; GTK4 maps `Contain`/`Cover`/`Fill` natively (`gtk::ContentFit`) and returns a typed `UnsupportedCapability("image_fit_none")` for `ImageFit::None` (PG-102).
+- Events: `UiEvent::Clicked` on single click and `UiEvent::Activated { index: None }` on double click; `Enter`/`Space` activates a focused image.
+- Fit: `Contain`/`Cover`/`Fill`/`None` map natively on Win32, Cocoa, and Web; GTK4 maps `Contain`/`Cover`/`Fill` natively (`gtk::ContentFit`) and returns a typed `UnsupportedCapability("image_fit_none")` for `ImageFit::None`.
 - Focus: not focusable by default; a tile opts in with `Ui::set_focusable(...)` so grids are keyboard-reachable while decorative images stay out of the tab order.
 - Example: [gui_widget_image.rs](../../apps/native-gui-examples/examples/gui_widget_image.rs)
-- Design: `ImageFit` and folder-pick mode (`PG-102` / `PG-103`).
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let logo = ui.create(WidgetKind::Image, None)?;
+ui.set_image_source(logo, "assets/logo.png")?;
+ui.set_image_fit(logo, ImageFit::Contain)?;
+ui.set_min_size(logo, 320, 200)?;
+ui.attach(window, logo)?;
+
+# let event = UiEvent::Activated { widget_id: logo, index: None };
+match event {
+    UiEvent::Activated { widget_id, .. } if widget_id == logo => {
+        // Double-click: open the full-size image.
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -761,6 +1051,29 @@ does not imply every backend supports every option.
 - Common APIs: `Ui::set_date_value(...)`.
 - Events: `UiEvent::DateChanged`.
 - Example: [gui_widget_date_picker.rs](../../apps/native-gui-examples/examples/gui_widget_date_picker.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let due = ui.create(WidgetKind::DatePicker, None)?;
+ui.set_date_value(due, "2026-03-06")?; // ISO 8601, YYYY-MM-DD
+ui.attach(window, due)?;
+
+# let event = UiEvent::DateChanged { widget_id: due, iso_date: "2026-03-09".into() };
+match event {
+    UiEvent::DateChanged { widget_id, iso_date } if widget_id == due => {
+        println!("due on {iso_date}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -800,6 +1113,36 @@ does not imply every backend supports every option.
   [Calendar Planner](../../apps/native-gui-examples/examples/gui_calendar_planner.rs) uses `DatePicker`
   and collections; it is not evidence for `WidgetKind::Calendar`.
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let calendar = ui.create_with(WidgetKind::Calendar, |spec| {
+    spec.calendar_selected_dates = vec![CalendarDate::new(2026, 10, 3)];
+})?;
+ui.set_calendar_bounds(
+    calendar,
+    Some(CalendarDate::new(2026, 1, 1)),
+    Some(CalendarDate::new(2026, 12, 31)),
+)?;
+ui.set_calendar_first_day_of_week(calendar, CalendarFirstDayOfWeek::Monday)?;
+ui.attach(window, calendar)?;
+
+# let event = UiEvent::CalendarDateSelected { widget_id: calendar, date: CalendarDate::new(2026, 10, 9), selected_dates: vec![CalendarDate::new(2026, 10, 9)] };
+match event {
+    UiEvent::CalendarDateSelected { widget_id, date, .. } if widget_id == calendar => {
+        println!("picked {:04}-{:02}-{:02}", date.year, date.month, date.day);
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_calendar.png" alt="Win32 calendar widget example" width="180">](../screenshots/windows/widgets/gui_widget_calendar.png) | [<img src="../screenshots/linux/widgets/gui_widget_calendar.png" alt="GTK4 calendar widget example" width="180">](../screenshots/linux/widgets/gui_widget_calendar.png) | [<img src="../screenshots/macos/widgets/gui_widget_calendar.png" alt="Cocoa calendar widget example" width="180">](../screenshots/macos/widgets/gui_widget_calendar.png) | [<img src="../screenshots/web/widgets/gui_widget_calendar.png" alt="Web gui_widget_calendar example" width="180">](../screenshots/web/widgets/gui_widget_calendar.png) | [<img src="../screenshots/tui/widgets/gui_widget_calendar.png" alt="TUI gui_widget_calendar example" width="180">](../screenshots/tui/widgets/gui_widget_calendar.png) |
@@ -819,6 +1162,29 @@ does not imply every backend supports every option.
   application; a launch failure is logged and `LinkActivated` is still emitted.
 - Example: [gui_widget_link_label.rs](../../apps/native-gui-examples/examples/gui_widget_link_label.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let docs = ui.create(WidgetKind::LinkLabel, Some("Read the documentation"))?;
+ui.set_link_url(docs, "https://example.com/docs")?;
+ui.attach(window, docs)?;
+
+# let event = UiEvent::LinkActivated { widget_id: docs, url: "https://example.com/docs".into() };
+match event {
+    UiEvent::LinkActivated { widget_id, url } if widget_id == docs => {
+        println!("open {url}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_link_label.png" alt="Win32 clickable hyperlink label" width="180">](../screenshots/windows/widgets/gui_widget_link_label.png) | [<img src="../screenshots/linux/widgets/gui_widget_link_label.png" alt="GTK4 clickable hyperlink label" width="180">](../screenshots/linux/widgets/gui_widget_link_label.png) | [<img src="../screenshots/macos/widgets/gui_widget_link_label.png" alt="Cocoa clickable hyperlink label" width="180">](../screenshots/macos/widgets/gui_widget_link_label.png) | [<img src="../screenshots/web/widgets/gui_widget_link_label.png" alt="Web gui_widget_link_label example" width="180">](../screenshots/web/widgets/gui_widget_link_label.png) | [<img src="../screenshots/tui/widgets/gui_widget_link_label.png" alt="TUI gui_widget_link_label example" width="180">](../screenshots/tui/widgets/gui_widget_link_label.png) |
@@ -828,12 +1194,10 @@ does not imply every backend supports every option.
 ### ListView
 
 - Kind: `WidgetKind::ListView`
-- Purpose: selectable items. The shipped single-column contract takes one string per row
-  (`data_list_items`); the shared column model (WINWIDGET-012) adds column headers plus
-  aligned row cells through `list_columns`/`list_rows`, and an empty column list returns the
-  widget to the single-column contract. The 2026-09-24 contract decision
- records how the native mappings follow,
-  lane by lane.
+- Purpose: selectable items. The single-column form takes one string per row
+  (`data_list_items`); the column model adds column headers plus aligned row cells
+  through `list_columns`/`list_rows`, and an empty column list returns the widget to
+  the single-column form. The backend notes below describe how each native mapping follows.
 - Key options:
   - `data_list_items` (one string per row; the single-column contract)
   - `list_columns` (`ColumnSpec` headers with an optional preferred width)
@@ -843,18 +1207,54 @@ does not imply every backend supports every option.
 - Common APIs:
   - `Ui::set_data_list_items(...)`
   - `Ui::set_row_icons(...)` — per-row `IconRole` images (an empty slice clears them)
-  - `Ui::set_rows_keyed(...)` (DX-009 keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
+  - `Ui::set_rows_keyed(...)` (keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
   - `Ui::rows_end_visible(...)` (follow-tail check: whether the last row is inside the viewport)
   - `Ui::set_list_columns(...)`, `Ui::set_list_rows(...)`
   - `Ui::set_selected_index(...)`, `Ui::set_selected_indices(...)`, `Ui::clear_selection(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (user selection; programmatic selection setters are silent), `UiEvent::Activated` (double-click).
 - Follow-tail semantics: an empty row widget returns `false`; otherwise the last row is visible when it intersects the native viewport. Backends without a scroll mapping return `GuiError::UnsupportedCapability`. `set_rows_keyed` returns native anchor-restoration errors instead of hiding them; the keyed model reflects rows already applied.
-- Backend coverage: Mock/GTK/Win32 render the rows natively (Win32 `LISTBOX`, GTK `gtk::ListBox`); Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NativeGuiTableBridge` data source/delegate (captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)). Cocoa lane note (WINWIDGET-012c, 2026-09-25): when `list_columns` is non-empty the same `NSTableView` renders the shared column model — one `NSTableColumn` per `ColumnSpec` (identifier `colN`, title through the header view, `ColumnSpec::width` honoured), cell text from `list_rows`, selection/multi-select/`Activated` unchanged — compile-verified off-Mac, runtime Mac-gated; an empty column list keeps the shipped single-column look. GTK lane note (WINWIDGET-012b, 2026-09-25): the columned contract is composed inside the shipped `gtk::ListBox` - one row per record (so row indexes stay data-row indexes for selection, keyed applies, and the scroll anchor), one cell label per column joined to per-column `GtkSizeGroup`s, and a header strip above the first row; an empty column list returns the widget to the single-column label contract. Win32 lane note (WINWIDGET-012a, 2026-09-25): a non-empty column list swaps the control to a report-mode `SysListView32` - one header per `ColumnSpec` at its DPI-scaled width (a `None` width takes the lane's 120-logical default), one `LVM_SETITEMTEXTW` cell per row/column, `LVS_EX_FULLROWSELECT`, item-state selection with `WM_NOTIFY` selection/activation translated onto the same `UiEvent` shapes, and the control class swapped back to the shipped `LISTBOX` when the column list empties. Win32 lane note (DX-009a, 2026-09-25): the keyed capabilities (`clear_selection`, `visible_anchor`/`scroll_to_row`, and in-place row patches on same-length applies) are native on both `ListView` control modes - the shared `LISTBOX` mapping and the report-mode view. GTK lane note (DX-009b, 2026-09-25): the keyed capabilities are native too - population splices the rendered rows (prefix/suffix runs, in-place middle rewrite) instead of rebuilding, `clear_selection` clears through `ListBox::unselect_all`, and `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the topmost visible row and re-anchor through it (no scroller, no anchor).
+- Backend coverage: Mock/GTK/Win32 render the rows natively (Win32 `LISTBOX`, GTK `gtk::ListBox`); Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NativeGuiTableBridge` data source/delegate (captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)). Cocoa: when `list_columns` is non-empty the same `NSTableView` renders the shared column model — one `NSTableColumn` per `ColumnSpec` (identifier `colN`, title through the header view, `ColumnSpec::width` honoured), cell text from `list_rows`, selection/multi-select/`Activated` unchanged — compile-verified off-Mac, runtime Mac-gated; an empty column list keeps the shipped single-column look. GTK: the columned contract is composed inside the shipped `gtk::ListBox` - one row per record (so row indexes stay data-row indexes for selection, keyed applies, and the scroll anchor), one cell label per column joined to per-column `GtkSizeGroup`s, and a header strip above the first row; an empty column list returns the widget to the single-column label contract. Win32: a non-empty column list swaps the control to a report-mode `SysListView32` - one header per `ColumnSpec` at its DPI-scaled width (a `None` width takes the lane's 120-logical default), one `LVM_SETITEMTEXTW` cell per row/column, `LVS_EX_FULLROWSELECT`, item-state selection with `WM_NOTIFY` selection/activation translated onto the same `UiEvent` shapes, and the control class swapped back to the shipped `LISTBOX` when the column list empties. Win32: the keyed capabilities (`clear_selection`, `visible_anchor`/`scroll_to_row`, and in-place row patches on same-length applies) are native on both `ListView` control modes - the shared `LISTBOX` mapping and the report-mode view. GTK: the keyed capabilities are native too - population splices the rendered rows (prefix/suffix runs, in-place middle rewrite) instead of rebuilding, `clear_selection` clears through `ListBox::unselect_all`, and `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the topmost visible row and re-anchor through it (no scroller, no anchor).
 - Examples: [gui_widget_list_view.rs](../../apps/native-gui-examples/examples/gui_widget_list_view.rs);
   [mock_widget_list_view.rs](../../apps/native-gui-examples/examples/mock_widget_list_view.rs) (headless
   column model, ragged rows, and selection);
   [gui_file_manager.rs](../../apps/native-gui-examples/examples/gui_file_manager.rs) (keyed file listing).
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let files = ui.create(WidgetKind::ListView, None)?;
+ui.set_list_columns(
+    files,
+    &[ColumnSpec::new("Name").with_width(180), ColumnSpec::new("Size")],
+)?;
+ui.set_list_rows(
+    files,
+    &[
+        vec!["notes.txt".to_owned(), "2 KB".to_owned()],
+        vec!["photo.png".to_owned(), "1.4 MB".to_owned()],
+    ],
+)?;
+ui.attach(window, files)?;
+
+# let event = UiEvent::Activated { widget_id: files, index: Some(1) };
+match event {
+    UiEvent::SelectionChanged { widget_id, index, .. } if widget_id == files => {
+        println!("selected row {index:?}");
+    }
+    UiEvent::Activated { widget_id, index: Some(row) } if widget_id == files => {
+        println!("open row {row}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -872,8 +1272,36 @@ The capture illustrates the example's state, not every column mode.*
 - Common APIs:
   - `Ui::set_tree_items(...)`
 - Events: `UiEvent::SelectionChanged` with `index` (row position) and `selected` (row text); `UiEvent::MultiSelectionChanged` for user multi-selection (programmatic selection setters are silent); `UiEvent::Activated` (double-click).
-- Backend coverage: Mock/GTK/Win32 render the tree as indented rows; Cocoa maps it to an `NSOutlineView` (real hierarchy, expanded on load, `NativeGuiTableBridge` data source/delegate — captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)). Expansion events are not part of the shared contract yet. Cocoa lane note: The enclosing `NSScrollView` configures native `NSBezelBorder` border framing, giving the hierarchical outline view a defined native recessed boundary that prevents white-on-white boundary clipping against current macOS window backgrounds.
+- Backend coverage: Mock/GTK/Win32 render the tree as indented rows; Cocoa maps it to an `NSOutlineView` (real hierarchy, expanded on load, `NativeGuiTableBridge` data source/delegate — captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)). Expansion events are not part of the shared contract yet. Cocoa: The enclosing `NSScrollView` configures native `NSBezelBorder` border framing, giving the hierarchical outline view a defined native recessed boundary that prevents white-on-white boundary clipping against current macOS window backgrounds.
 - Example: [gui_widget_tree_view.rs](../../apps/native-gui-examples/examples/gui_widget_tree_view.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let tree = ui.create(WidgetKind::TreeView, None)?;
+ui.set_tree_items(
+    tree,
+    &[TreeItem::new("src")
+        .with_child(TreeItem::new("main.rs"))
+        .with_child(TreeItem::new("lib.rs"))],
+)?;
+ui.attach(window, tree)?;
+
+# let event = UiEvent::SelectionChanged { widget_id: tree, selected: Some("main.rs".into()), index: Some(1) };
+match event {
+    UiEvent::SelectionChanged { widget_id, selected: Some(label), .. } if widget_id == tree => {
+        println!("selected {label}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -901,6 +1329,36 @@ Native expand/collapse affordances differ by backend.*
 - Events: `SplitPaneMoved { widget_id, position }` across Mock, Win32, GTK4, and Cocoa when the splitter divider moves.
 - Example: [gui_widget_split_pane.rs](../../apps/native-gui-examples/examples/gui_widget_split_pane.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let split = ui.create(WidgetKind::SplitPane, None)?;
+ui.set_container_direction(split, ContainerDirection::Horizontal)?;
+ui.attach(window, split)?;
+
+// The first two children become the two panes.
+let sidebar = ui.create(WidgetKind::TreeView, None)?;
+let editor = ui.create(WidgetKind::TextArea, None)?;
+ui.attach(split, sidebar)?;
+ui.attach(split, editor)?;
+ui.set_flex_grow(editor, 1.0)?;
+
+# let event = UiEvent::SplitPaneMoved { widget_id: split, position: 220, extent: 640 };
+match event {
+    UiEvent::SplitPaneMoved { widget_id, position, .. } if widget_id == split => {
+        println!("divider at {position}px"); // store it to restore the layout later
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_split_pane.png" alt="Win32 split-pane layout with two visible panes" width="180">](../screenshots/windows/widgets/gui_widget_split_pane.png) | [<img src="../screenshots/linux/widgets/gui_widget_split_pane.png" alt="GTK4 split-pane layout with two visible panes" width="180">](../screenshots/linux/widgets/gui_widget_split_pane.png) | [<img src="../screenshots/macos/widgets/gui_widget_split_pane.png" alt="Cocoa split-pane layout with two visible panes" width="180">](../screenshots/macos/widgets/gui_widget_split_pane.png) | [<img src="../screenshots/web/widgets/gui_widget_split_pane.png" alt="Web gui_widget_split_pane example" width="180">](../screenshots/web/widgets/gui_widget_split_pane.png) | [<img src="../screenshots/tui/widgets/gui_widget_split_pane.png" alt="TUI gui_widget_split_pane example" width="180">](../screenshots/tui/widgets/gui_widget_split_pane.png) |
@@ -912,7 +1370,7 @@ Native expand/collapse affordances differ by backend.*
 - Kind: `WidgetKind::FileChooserDialog`
 - Purpose: open native system file picker from a widget button.
 - Key options: `text` (button label), `size`, `file_chooser_mode` (`FileChooserMode::{OpenFile, PickFolder}`; `OpenFile` is the default), `icon` (optional `IconRole`, e.g. `IconRole::Open`/`IconRole::Folder`).
-- Common APIs: `Ui::set_text(...)`, `Ui::set_file_chooser_mode(...)`, `Ui::set_icon(...)` (ARTPROV-UI-005; same contract as `Button`).
+- Common APIs: `Ui::set_text(...)`, `Ui::set_file_chooser_mode(...)`, `Ui::set_icon(...)` (same contract as `Button`).
 - Events: `UiEvent::SelectionChanged` (`Some(path)` on choose, `None` on cancel).
 - Function-style alternative: `Ui::show_file_dialog(FileDialog::open() / open_multiple() / save() / pick_folder())`
   supports a title, file-type filters, a suggested file name and a starting
@@ -920,8 +1378,35 @@ Native expand/collapse affordances differ by backend.*
   `UiEvent::FileDialogResponse { token, paths }`, where empty `paths` means
   cancelled. It is supported on GTK and Mock (`MockBackend::inject_file_dialog_result`
   answers it in tests); other lanes return `UnsupportedCapability("file_dialog")`.
-- Mode: `PickFolder` maps to GTK `FileDialog::select_folder` (with `open` for `OpenFile`), Win32 `SHBrowseForFolderW` (classic-dialog fallback when COM initialization fails), and Cocoa `NSOpenPanel.canChooseDirectories`; a backend without a folder picker returns the typed `UnsupportedCapability("file_chooser_pick_folder")` (PG-103).
+- Mode: `PickFolder` maps to GTK `FileDialog::select_folder` (with `open` for `OpenFile`), Win32 `SHBrowseForFolderW` (classic-dialog fallback when COM initialization fails), and Cocoa `NSOpenPanel.canChooseDirectories`; a backend without a folder picker returns the typed `UnsupportedCapability("file_chooser_pick_folder")`.
 - Example: [gui_widget_file_chooser_dialog.rs](../../apps/native-gui-examples/examples/gui_widget_file_chooser_dialog.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let open = ui.create(WidgetKind::FileChooserDialog, Some("Open…"))?;
+ui.set_file_chooser_mode(open, FileChooserMode::OpenFile)?;
+ui.set_icon(open, Some(IconRole::Open))?;
+ui.attach(window, open)?;
+
+# let event = UiEvent::SelectionChanged { widget_id: open, selected: Some("/tmp/notes.txt".into()), index: None };
+match event {
+    UiEvent::SelectionChanged { widget_id, selected, .. } if widget_id == open => {
+        match selected {
+            Some(path) => println!("open {path}"),
+            None => println!("cancelled"),
+        }
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -942,6 +1427,22 @@ Trigger-widget captures do not necessarily show the open modal picker.*
 - GTK renders the severity level as the dialog heading (`Information`/`Warning`/`Error`) and the message as its body; Win32 keeps the native `MessageBoxW` icon.
 - Example: [gui_widget_alert_dialog.rs](../../apps/native-gui-examples/examples/gui_widget_alert_dialog.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+// Clicking the control shows the native alert with this message.
+let alert = ui.create(WidgetKind::AlertDialog, Some("The file was changed on disk."))?;
+ui.set_alert_level(alert, AlertLevel::Warning)?;
+ui.attach(window, alert)?;
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_alert_dialog.png" alt="Win32 alert-dialog example capture" width="180">](../screenshots/windows/widgets/gui_widget_alert_dialog.png) | [<img src="../screenshots/linux/widgets/gui_widget_alert_dialog.png" alt="GTK4 alert-dialog example capture" width="180">](../screenshots/linux/widgets/gui_widget_alert_dialog.png) | [<img src="../screenshots/macos/widgets/gui_widget_alert_dialog.png" alt="Cocoa alert-dialog example capture" width="180">](../screenshots/macos/widgets/gui_widget_alert_dialog.png) | [<img src="../screenshots/web/widgets/gui_widget_alert_dialog.png" alt="Web gui_widget_alert_dialog example" width="180">](../screenshots/web/widgets/gui_widget_alert_dialog.png) | [<img src="../screenshots/tui/widgets/gui_widget_alert_dialog.png" alt="TUI gui_widget_alert_dialog example" width="180">](../screenshots/tui/widgets/gui_widget_alert_dialog.png) |
@@ -956,9 +1457,41 @@ The captured frame is not evidence of every severity or modal state.*
 - Key options: `text` (button label), `color_dialog_data` (`ColorDialogData { initial, custom, full_mode, show_alpha }`, configurable through `Ui::create_with`, `WidgetSpec::with_color_dialog_data`, or `Ui::set_color_dialog_data`).
 - Common APIs: `Ui::set_color_dialog_data(...)` (kind-guarded; the shared 16-entry `MAX_CUSTOM_COLORS` cap is enforced and a rejected update leaves the stored preferences untouched).
 - Events: `UiEvent::ColorChanged { color }` — live preview while the dialog is open, capability-gated, so callers must restore their previous state if the final selection is a cancel; `UiEvent::ColorSelected { color: Option<Rgba> }` — exactly one per activation, `None` meaning cancelled. An accepted color refreshes the stored `initial` so reopening starts where the user finished.
-- Status: the shared model, events, and deterministic Mock behaviour (including `MockBackend::inject_color_dialog_result`) are landed (NPC-003); Win32 `ChooseColorW` mapping is implemented with authentic modal integration; Cocoa maps the widget to a push button that opens the shared `NSColorPanel`: edits emit `ColorChanged` live (sRGB, alpha when `show_alpha`), and closing the panel emits exactly one `ColorSelected` — `Some(last color)` if the user changed anything, otherwise `None`, because AppKit's shared panel has no OK/Cancel buttons; GTK4 maps the widget to a button opening a modal `gtk::ColorDialog` (`choose_rgba` honoring `show_alpha`). The `gui_widget_color_dialog` example exercises the shared API with gallery captures across Win32, Cocoa, GTK4, Web, and TUI; `custom` palette and `full_mode` are not applied on Cocoa.
+- Status: the shared model, events, and deterministic Mock behaviour (including `MockBackend::inject_color_dialog_result`) are in place; Win32 `ChooseColorW` mapping is implemented with native modal integration; Cocoa maps the widget to a push button that opens the shared `NSColorPanel`: edits emit `ColorChanged` live (sRGB, alpha when `show_alpha`), and closing the panel emits exactly one `ColorSelected` — `Some(last color)` if the user changed anything, otherwise `None`, because AppKit's shared panel has no OK/Cancel buttons; GTK4 maps the widget to a button opening a modal `gtk::ColorDialog` (`choose_rgba` honoring `show_alpha`). The `gui_widget_color_dialog` example exercises the shared API with gallery captures across Win32, Cocoa, GTK4, Web, and TUI; `custom` palette and `full_mode` are not applied on Cocoa.
 - Example: [gui_widget_color_dialog.rs](../../apps/native-gui-examples/examples/gui_widget_color_dialog.rs).
-- Preview: see the [Screenshot Gallery](../screenshot-gallery.md) for five-lane trigger captures (`gui_widget_color_dialog`).
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let picker = ui.create(WidgetKind::ColorDialog, Some("Choose color…"))?;
+ui.set_color_dialog_data(picker, ColorDialogData::new(Rgba::rgb(30, 120, 200)))?;
+ui.attach(window, picker)?;
+
+# let event = UiEvent::ColorSelected { widget_id: picker, color: Some(Rgba::rgb(200, 40, 40)) };
+match event {
+    UiEvent::ColorChanged { widget_id, color } if widget_id == picker => {
+        // Live preview while the panel is open.
+        let _ = color;
+    }
+    UiEvent::ColorSelected { widget_id, color: Some(color) } if widget_id == picker => {
+        println!("picked #{:02x}{:02x}{:02x}", color.r, color.g, color.b);
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
+|---|---|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_color_dialog.png" alt="Win32 color dialog trigger button and status label" width="180">](../screenshots/windows/widgets/gui_widget_color_dialog.png) | [<img src="../screenshots/linux/widgets/gui_widget_color_dialog.png" alt="GTK4 color dialog trigger button and status label" width="180">](../screenshots/linux/widgets/gui_widget_color_dialog.png) | [<img src="../screenshots/macos/widgets/gui_widget_color_dialog.png" alt="Cocoa color dialog trigger button and status label" width="180">](../screenshots/macos/widgets/gui_widget_color_dialog.png) | [<img src="../screenshots/web/widgets/gui_widget_color_dialog.png" alt="Web color dialog trigger button and status label" width="180">](../screenshots/web/widgets/gui_widget_color_dialog.png) | [<img src="../screenshots/tui/widgets/gui_widget_color_dialog.png" alt="TUI color dialog trigger button and status label" width="180">](../screenshots/tui/widgets/gui_widget_color_dialog.png) |
+
+*Preview: The color picker trigger before the dialog opens (Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_widget_color_dialog`).*
 
 ### FontDialog
 
@@ -968,9 +1501,38 @@ The captured frame is not evidence of every severity or modal state.*
 - Common APIs: `Ui::set_font_dialog_data(...)` (kind-guarded; the shared validation rejects non-finite or inverted size ranges before anything is recorded, leaving the stored preferences untouched).
 - Events: `UiEvent::FontChanged { descriptor }` — live preview with the size already clamped to the configured range, capability-gated so callers restore their previous state on a cancel; `UiEvent::FontSelected { selection: Option<(FontDescriptor, FontEffects)> }` — exactly one per activation, `None` meaning cancelled; `UiEvent::HelpRequested { widget_id }` for lanes that offer a help affordance (capability `font_dialog_help`).
 - Range and cancel rules: the accepted descriptor is clamped through `FontDialogData::clamp_size` where the answer is produced (Mock clamps before emitting and the stored `initial` is clamped again on refresh), and a cancel preserves the previously stored descriptor and effects.
-- Status: shared model, events, and deterministic Mock behaviour (`MockBackend::inject_font_dialog_result`) are landed (NPC-005); Win32 `ChooseFontW` mapping is implemented with authentic modal integration; Cocoa maps the widget to a push button that opens the shared `NSFontPanel`: `changeFont:` edits are converted to a `FontDescriptor` (family, size, weight, italic), clamped with `FontDialogData::clamp_size`, and emitted as `FontChanged`; closing the panel emits exactly one `FontSelected` (`Some` if the user changed anything, otherwise `None`), while effects are echoed from `font_dialog_data.effects` (underline/strikeout/color are not read from the panel) and `fixed_pitch_only` is not enforced; GTK4 maps the widget to a button opening a modal `gtk::FontDialog` (`choose_font` with `FontDialogData::clamp_size`). The `gui_widget_font_dialog` example exercises the shared API with gallery captures across Win32, Cocoa, GTK4, Web, and TUI.
+- Status: shared model, events, and deterministic Mock behaviour (`MockBackend::inject_font_dialog_result`) are in place; Win32 `ChooseFontW` mapping is implemented with native modal integration; Cocoa maps the widget to a push button that opens the shared `NSFontPanel`: `changeFont:` edits are converted to a `FontDescriptor` (family, size, weight, italic), clamped with `FontDialogData::clamp_size`, and emitted as `FontChanged`; closing the panel emits exactly one `FontSelected` (`Some` if the user changed anything, otherwise `None`), while effects are echoed from `font_dialog_data.effects` (underline/strikeout/color are not read from the panel) and `fixed_pitch_only` is not enforced; GTK4 maps the widget to a button opening a modal `gtk::FontDialog` (`choose_font` with `FontDialogData::clamp_size`). The `gui_widget_font_dialog` example exercises the shared API with gallery captures across Win32, Cocoa, GTK4, Web, and TUI.
 - Example: [gui_widget_font_dialog.rs](../../apps/native-gui-examples/examples/gui_widget_font_dialog.rs).
-- Preview: see the [Screenshot Gallery](../screenshot-gallery.md) for five-lane trigger captures (`gui_widget_font_dialog`).
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let picker = ui.create(WidgetKind::FontDialog, Some("Choose font…"))?;
+let initial = FontDescriptor::new("Helvetica", 16.0);
+ui.set_font_dialog_data(picker, FontDialogData::new(initial))?;
+ui.attach(window, picker)?;
+
+# let event = UiEvent::FontSelected { widget_id: picker, selection: Some((FontDescriptor::new("Georgia", 14.0), FontEffects::default())) };
+match event {
+    UiEvent::FontSelected { widget_id, selection: Some((font, _effects)) } if widget_id == picker => {
+        println!("{} {:.0} pt", font.family, font.size_pt);
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
+|---|---|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_font_dialog.png" alt="Win32 font dialog trigger button and sample text" width="180">](../screenshots/windows/widgets/gui_widget_font_dialog.png) | [<img src="../screenshots/linux/widgets/gui_widget_font_dialog.png" alt="GTK4 font dialog trigger button and sample text" width="180">](../screenshots/linux/widgets/gui_widget_font_dialog.png) | [<img src="../screenshots/macos/widgets/gui_widget_font_dialog.png" alt="Cocoa font dialog trigger button and sample text" width="180">](../screenshots/macos/widgets/gui_widget_font_dialog.png) | [<img src="../screenshots/web/widgets/gui_widget_font_dialog.png" alt="Web font dialog trigger button and sample text" width="180">](../screenshots/web/widgets/gui_widget_font_dialog.png) | [<img src="../screenshots/tui/widgets/gui_widget_font_dialog.png" alt="TUI font dialog trigger button and sample text" width="180">](../screenshots/tui/widgets/gui_widget_font_dialog.png) |
+
+*Preview: The font picker trigger before the dialog opens (Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_widget_font_dialog`).*
 
 ### Toolbar
 
@@ -1005,6 +1567,45 @@ The captured frame is not evidence of every severity or modal state.*
   does not imply support for every optional toolbar event or display behavior.
 - Example: `gui_widget_toolbar` (native) + `mock_widget_toolbar` (headless) — the pair rebuilds a toolbar from the same `ToolbarItem` list (art-provider icons with `IconAndText`/`IconOnly`/`TextOnly` rows), drives clicks/hover/context, and asserts the silent radio-exclusive `set_tool_state` and icon patches; the native twin also reports the lane's answer for a runtime `Vertical` switch.
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+const NEW: ToolId = ToolId(1);
+const OPEN: ToolId = ToolId(2);
+const SAVE: ToolId = ToolId(3);
+
+let toolbar = ui.create(WidgetKind::Toolbar, None)?;
+ui.set_toolbar_items(
+    toolbar,
+    vec![
+        ToolbarItem::Tool(ToolSpec::new(NEW, "New").with_icon(IconRole::New)),
+        ToolbarItem::Tool(
+            ToolSpec::new(OPEN, "Open")
+                .with_icon(IconRole::Open)
+                .with_tooltip("Open a document"),
+        ),
+        ToolbarItem::separator(),
+        ToolbarItem::Tool(ToolSpec::new(SAVE, "Save").with_icon(IconRole::Save)),
+    ],
+)?;
+ui.attach(window, toolbar)?;
+
+# let event = UiEvent::ToolActivated { widget_id: toolbar, tool_id: SAVE };
+match event {
+    UiEvent::ToolActivated { tool_id, .. } if tool_id == SAVE => {
+        // Save the document.
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_toolbar.png" alt="Win32 toolbar example with command tools" width="180">](../screenshots/windows/widgets/gui_widget_toolbar.png) | [<img src="../screenshots/linux/widgets/gui_widget_toolbar.png" alt="GTK4 toolbar example with command tools" width="180">](../screenshots/linux/widgets/gui_widget_toolbar.png) | [<img src="../screenshots/macos/widgets/gui_widget_toolbar.png" alt="Cocoa toolbar example with command tools" width="180">](../screenshots/macos/widgets/gui_widget_toolbar.png) | [<img src="../screenshots/web/widgets/gui_widget_toolbar.png" alt="Web gui_widget_toolbar example" width="180">](../screenshots/web/widgets/gui_widget_toolbar.png) | [<img src="../screenshots/tui/widgets/gui_widget_toolbar.png" alt="TUI gui_widget_toolbar example" width="180">](../screenshots/tui/widgets/gui_widget_toolbar.png) |
@@ -1017,15 +1618,41 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
 
 - Kind: `WidgetKind::TextInput`
 - Purpose: single-line text entry.
-- Key options: `text`, `text_selection` (a `(start, end)` character range), `completion_items` (the static suggestion list, INPUT-001).
+- Key options: `text`, `text_selection` (a `(start, end)` character range), `completion_items` (the static suggestion list).
 - Common APIs:
   - `Ui::set_text(...)`
   - `Ui::set_placeholder_text(...)` — placeholder shown when the field is empty (TextInput only)
   - `Ui::set_monospace(...)`, `Ui::set_font(...)`
-  - `Ui::set_text_selection(input, start, end)` — selects a character range (start inclusive, end exclusive) in the control's current text (FS-312); offsets count characters, so non-BMP text stays aligned with the shared contract (the Win32 lane converts to UTF-16 units internally). A `start > end` range is rejected, and non-text kinds report the typed `UnsupportedWidget("set_text_selection")`. Win32/GTK apply the range natively (`EM_SETSEL`, `select_region`); GTK, Win32, Mock, and Cocoa apply the range natively. Cocoa uses the field editor (`setSelectedRange:`), making the field first responder when no editor exists yet; a field that is not in a window returns a backend error because AppKit has no field editor to hold the selection.
-  - `Ui::set_text_completion_items(input, items)` — sets the static completion/suggestion list (INPUT-001). The shared model stores the full list; the lane filters it for the current text (case-insensitive prefix by default) and owns its popup, so keystroke latency stays in the native control. An empty list turns completion off. Only `TextInput` accepts the call (other kinds report the typed `UnsupportedWidget("set_text_completion_items")`), and the setter is transactional: a lane without a completion mapping reports `UnsupportedCapability("text_completion")` and the model keeps its previous list. Win32 is live (INPUT-001b): the edit binds a shell `IAutoComplete` (`CLSID_AutoComplete`, `ACO_AUTOSUGGEST`) over an `IEnumString` of the stored list, so the popup, filtering, and Up/Down/Enter/Escape handling belong to the shell; since that control reports neither a commit nor a dismissal, the lane derives exactly one event per popup session from `IAutoCompleteDropDown::GetDropDownStatus` plus the edit text — the edit holding the shell's reported item counts as `SuggestionSelected`, anything else as `SuggestionDismissed` — and never double-reports the keys the shell consumes. A dismissal that leaves the edit equal to the reported item (the text was typed out in full before clicking away) reports `SuggestionSelected`; the accepted text is identical, so the app's `Ui::set_text` writes nothing. While an IME composition is active the bridge stays silent (the popup is frozen with the composition). GTK is live (INPUT-001a): the entry carries a `GtkEntryCompletion` over a one-column `GtkListStore` with inline completion off (the popup is the only surface), the lane filters the stored list with the shared rule (case-insensitive prefix on the trimmed query), a commit suppresses GTK's own text replacement and reports `SuggestionSelected` so the application applies the text, and Escape, a focus leave, or a text change that empties the match set report `SuggestionDismissed` exactly once per session; while an IME preedit is active the popup is switched off (`popup-completion` false) so no completion key handling competes with the composition. Cocoa is live (INPUT-001c): the field's delegate answers `control:textView:completions:forPartialWordRange:indexOfSelectedItem:` from the shared list, filtered with the same case-insensitive prefix rule as GTK, and a popup session reports exactly one of `SuggestionSelected` / `SuggestionDismissed`. Up/Down/Enter and click belong to AppKit's field-editor popup. While the field editor holds marked (IME preedit) text, no candidates are offered, and an open session is dismissed when the composition takes over.
+  - `Ui::set_text_selection(input, start, end)` — selects a character range (start inclusive, end exclusive) in the control's current text; offsets count characters, so non-BMP text stays aligned with the shared contract (the Win32 lane converts to UTF-16 units internally). A `start > end` range is rejected, and non-text kinds report the typed `UnsupportedWidget("set_text_selection")`. Win32/GTK apply the range natively (`EM_SETSEL`, `select_region`); GTK, Win32, Mock, and Cocoa apply the range natively. Cocoa uses the field editor (`setSelectedRange:`), making the field first responder when no editor exists yet; a field that is not in a window returns a backend error because AppKit has no field editor to hold the selection.
+  - `Ui::set_text_completion_items(input, items)` — sets the static completion/suggestion list. The shared model stores the full list; the lane filters it for the current text (case-insensitive prefix by default) and owns its popup, so keystroke latency stays in the native control. An empty list turns completion off. Only `TextInput` accepts the call (other kinds report the typed `UnsupportedWidget("set_text_completion_items")`), and the setter is transactional: a lane without a completion mapping reports `UnsupportedCapability("text_completion")` and the model keeps its previous list. Win32 is live: the edit binds a shell `IAutoComplete` (`CLSID_AutoComplete`, `ACO_AUTOSUGGEST`) over an `IEnumString` of the stored list, so the popup, filtering, and Up/Down/Enter/Escape handling belong to the shell; since that control reports neither a commit nor a dismissal, the lane derives exactly one event per popup session from `IAutoCompleteDropDown::GetDropDownStatus` plus the edit text — the edit holding the shell's reported item counts as `SuggestionSelected`, anything else as `SuggestionDismissed` — and never double-reports the keys the shell consumes. A dismissal that leaves the edit equal to the reported item (the text was typed out in full before clicking away) reports `SuggestionSelected`; the accepted text is identical, so the app's `Ui::set_text` writes nothing. While an IME composition is active the bridge stays silent (the popup is frozen with the composition). GTK is live: the entry carries a `GtkEntryCompletion` over a one-column `GtkListStore` with inline completion off (the popup is the only surface), the lane filters the stored list with the shared rule (case-insensitive prefix on the trimmed query), a commit suppresses GTK's own text replacement and reports `SuggestionSelected` so the application applies the text, and Escape, a focus leave, or a text change that empties the match set report `SuggestionDismissed` exactly once per session; while an IME preedit is active the popup is switched off (`popup-completion` false) so no completion key handling competes with the composition. Cocoa is live: the field's delegate answers `control:textView:completions:forPartialWordRange:indexOfSelectedItem:` from the shared list, filtered with the same case-insensitive prefix rule as GTK, and a popup session reports exactly one of `SuggestionSelected` / `SuggestionDismissed`. Up/Down/Enter and click belong to AppKit's field-editor popup. While the field editor holds marked (IME preedit) text, no candidates are offered, and an open session is dismissed when the composition takes over.
 - Events: `UiEvent::TextChanged` (user typing and editing; programmatic `Ui::set_text` is silent), `UiEvent::TextSubmitted { text }` (Enter commits the field; GTK reports it through the entry's `activate`), plus the completion pair `UiEvent::SuggestionSelected { text }` (the user committed a suggestion — at most once per popup session; the app applies the accepted text with `Ui::set_text`) and `UiEvent::SuggestionDismissed` (the popup closed without acceptance; never follows a selection for the same session). Mock fixtures `inject_suggestion_selected` / `inject_suggestion_dismissed` script both events.
 - Example: [gui_widget_text_input.rs](../../apps/native-gui-examples/examples/gui_widget_text_input.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let name = ui.create(WidgetKind::TextInput, None)?;
+ui.set_placeholder_text(name, "Display name")?;
+ui.attach(window, name)?;
+
+# let event = UiEvent::TextSubmitted { widget_id: name, text: "Ada".into() };
+match event {
+    UiEvent::TextChanged { widget_id, text } if widget_id == name => {
+        println!("typing: {text}");
+    }
+    UiEvent::TextSubmitted { widget_id, text } if widget_id == name => {
+        println!("Enter pressed with {text}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -1044,6 +1671,30 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
 - Events: `UiEvent::TextChanged` (user typing and editing; programmatic `Ui::set_text` is silent).
 - Example: [gui_widget_text_area.rs](../../apps/native-gui-examples/examples/gui_widget_text_area.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let notes = ui.create(WidgetKind::TextArea, Some("First line\nSecond line"))?;
+ui.set_min_size(notes, 480, 220)?;
+ui.set_flex_grow(notes, 1.0)?;
+ui.attach(window, notes)?;
+
+# let event = UiEvent::TextChanged { widget_id: notes, text: "First line".into() };
+match event {
+    UiEvent::TextChanged { widget_id, text } if widget_id == notes => {
+        println!("{} characters", text.chars().count());
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_text_area.png" alt="Win32 multiline text-area example" width="180">](../screenshots/windows/widgets/gui_widget_text_area.png) | [<img src="../screenshots/linux/widgets/gui_widget_text_area.png" alt="GTK4 multiline text-area example" width="180">](../screenshots/linux/widgets/gui_widget_text_area.png) | [<img src="../screenshots/macos/widgets/gui_widget_text_area.png" alt="Cocoa multiline text-area example" width="180">](../screenshots/macos/widgets/gui_widget_text_area.png) | [<img src="../screenshots/web/widgets/gui_widget_text_area.png" alt="Web gui_widget_text_area example" width="180">](../screenshots/web/widgets/gui_widget_text_area.png) | [<img src="../screenshots/tui/widgets/gui_widget_text_area.png" alt="TUI gui_widget_text_area example" width="180">](../screenshots/tui/widgets/gui_widget_text_area.png) |
@@ -1058,7 +1709,42 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
 - Common APIs: `Ui::set_text(...)`, `Ui::set_rich_text_runs(id, runs)`, `Ui::set_rich_text_images(id, images)`, `Ui::set_text_selection(id, start, end)`, `Ui::set_monospace(...)`, and `Ui::set_spell_check(...)` (built-in checker on Cocoa `NSTextView`, Win32 RichEdit `IMF_SPELLCHECKING`, and Mock; GTK4, Web, and TUI return `UnsupportedCapability`).
 - Backend coverage: Mock stores text, runs, and inline image anchors; GTK4 uses `GtkTextView` + `GtkTextBuffer` with named text tags and `GtkTextChildAnchor` + `GtkPicture` for inline images; Win32 uses Microsoft RichEdit 4.1 (`MSFTEDIT_CLASS`) with `EM_SETCHARFORMAT` and OLE picture insertion; Cocoa uses `NSTextView` with `NSAttributedString` and `NSTextAttachment`.
 - Events: `UiEvent::TextChanged`, `UiEvent::UrlsDropped`, `UiEvent::TextDropped`, `UiEvent::FilesDropped`.
-- Example: [gui_markdown_editor.rs](../../apps/native-gui-examples/examples/gui_markdown_editor.rs)
+- Example: [gui_widget_rich_text.rs](../../apps/native-gui-examples/examples/gui_widget_rich_text.rs) (format toolbar and menu that style the selection); [gui_markdown_editor.rs](../../apps/native-gui-examples/examples/gui_markdown_editor.rs) shows RichText inside a full application.
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let doc = ui.create(WidgetKind::RichText, None)?;
+ui.attach(window, doc)?;
+ui.set_text(doc, "Bold and linked text")?;
+ui.set_rich_text_runs(
+    doc,
+    &[
+        TextRun::new(0..4, TextStyle { bold: true, ..TextStyle::new() }),
+        TextRun::new(
+            9..15,
+            TextStyle {
+                link: Some("https://example.com".to_owned()),
+                underline: true,
+                ..TextStyle::new()
+            },
+        ),
+    ],
+)?;
+# Ok(())
+# }
+```
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
+|---|---|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_rich_text.png" alt="Win32 RichText document with bold, italic, underlined, link and highlighted runs under a format toolbar" width="180">](../screenshots/windows/widgets/gui_widget_rich_text.png) | [<img src="../screenshots/linux/widgets/gui_widget_rich_text.png" alt="GTK4 RichText document with bold, italic, underlined, link and highlighted runs under a format toolbar" width="180">](../screenshots/linux/widgets/gui_widget_rich_text.png) | [<img src="../screenshots/macos/widgets/gui_widget_rich_text.png" alt="Cocoa RichText document with bold, italic, underlined, link and highlighted runs under a format toolbar" width="180">](../screenshots/macos/widgets/gui_widget_rich_text.png) | [<img src="../screenshots/web/widgets/gui_widget_rich_text.png" alt="Web RichText document with bold, italic, underlined, link and highlighted runs under a format toolbar" width="180">](../screenshots/web/widgets/gui_widget_rich_text.png) | [<img src="../screenshots/tui/widgets/gui_widget_rich_text.png" alt="TUI RichText document with bold, italic, underlined, link and highlighted runs under a format toolbar" width="180">](../screenshots/tui/widgets/gui_widget_rich_text.png) |
+
+*Preview: `gui_widget_rich_text` on Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI.*
 
 ### VulkanCanvas
 
@@ -1075,7 +1761,7 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
   handle access can still fail until the native widget is shown. These flags
   describe host-surface integration, not whether a Vulkan SDK or device driver
   is installed.
-- CAP-026 discovery: `Ui::gpu_surface_capabilities()` returns
+- Discovery: `Ui::gpu_surface_capabilities()` returns
   `GpuSurfaceCapabilities`; `Ui::supports_capability("vulkan_surface")`
   checks a named capability. The Mock profile defaults to all capabilities and
   can be replaced with `MockBackend::set_gpu_surface_capabilities(...)`.
@@ -1091,6 +1777,26 @@ Sources: [native example](../../apps/native-gui-examples/examples/gui_widget_too
   and platform support matrix.
 - Events: none canvas-specific.
 - Example: [gui_widget_vulkan_canvas.rs](../../apps/native-gui-examples/examples/gui_widget_vulkan_canvas.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+// Check first: macOS has no Vulkan surface.
+if ui.supports_capability("vulkan_surface") {
+    let canvas = ui.create(WidgetKind::VulkanCanvas, None)?;
+    ui.set_min_size(canvas, 640, 480)?;
+    ui.attach(window, canvas)?;
+    // After the window is shown, `ui.vulkan_canvas_handle(canvas)` returns
+    // the native handles to build a Vulkan surface from.
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -1111,10 +1817,30 @@ A captured demo frame is not proof of GPU availability on another host.*
   - `Ui::draw_demo_cube(...)`
 - Current platform boundary: Native implementation is on macOS via Cocoa/AppKit;
   Win32 and GTK4 backends reject creation with `GuiError::UnsupportedCapability("metal_surface")`.
-- CAP-026 discovery: `Ui::gpu_surface_capabilities()` returns `metal_surface: true`
+- Discovery: `Ui::gpu_surface_capabilities()` returns `metal_surface: true`
   on macOS Cocoa and in the default Mock profile.
 - Events: none canvas-specific.
 - Example: [gui_widget_metal_canvas.rs](../../apps/native-gui-examples/examples/gui_widget_metal_canvas.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+// Metal surfaces exist on macOS only.
+if ui.supports_capability("metal_surface") {
+    let canvas = ui.create(WidgetKind::MetalCanvas, None)?;
+    ui.set_min_size(canvas, 640, 480)?;
+    ui.attach(window, canvas)?;
+    // After the window is shown, `ui.metal_canvas_handle(canvas)` returns
+    // the CAMetalLayer and device to render with.
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -1130,6 +1856,29 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Common APIs: `Ui::set_checked(...)`, `Ui::set_text(...)`.
 - Events: `UiEvent::Toggled`.
 - Example: [gui_widget_checkbox.rs](../../apps/native-gui-examples/examples/gui_widget_checkbox.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let autosave = ui.create(WidgetKind::Checkbox, Some("Save automatically"))?;
+ui.set_checked(autosave, true)?;
+ui.attach(window, autosave)?;
+
+# let event = UiEvent::Toggled { widget_id: autosave, checked: false };
+match event {
+    UiEvent::Toggled { widget_id, checked } if widget_id == autosave => {
+        println!("autosave {}", if checked { "on" } else { "off" });
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -1154,6 +1903,29 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Events: `UiEvent::SelectionChanged`.
 - Example: [gui_widget_combo_box.rs](../../apps/native-gui-examples/examples/gui_widget_combo_box.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let size = ui.create_combo_box(&["Small", "Medium", "Large"])?;
+ui.set_selected_index(size, 1)?;
+ui.attach(window, size)?;
+
+# let event = UiEvent::SelectionChanged { widget_id: size, selected: Some("Large".into()), index: Some(2) };
+match event {
+    UiEvent::SelectionChanged { widget_id, selected: Some(text), .. } if widget_id == size => {
+        println!("size: {text}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_combo_box.png" alt="Win32 drop-down choice control" width="180">](../screenshots/windows/widgets/gui_widget_combo_box.png) | [<img src="../screenshots/linux/widgets/gui_widget_combo_box.png" alt="GTK4 drop-down choice control" width="180">](../screenshots/linux/widgets/gui_widget_combo_box.png) | [<img src="../screenshots/macos/widgets/gui_widget_combo_box.png" alt="Cocoa drop-down choice control" width="180">](../screenshots/macos/widgets/gui_widget_combo_box.png) | [<img src="../screenshots/web/widgets/gui_widget_combo_box.png" alt="Web gui_widget_combo_box example" width="180">](../screenshots/web/widgets/gui_widget_combo_box.png) | [<img src="../screenshots/tui/widgets/gui_widget_combo_box.png" alt="TUI gui_widget_combo_box example" width="180">](../screenshots/tui/widgets/gui_widget_combo_box.png) |
@@ -1170,6 +1942,30 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Common APIs: `Ui::set_selected_indices(...)`, `Ui::set_data_list_items(...)`.
 - Events: `UiEvent::MultiSelectionChanged` (programmatic `Ui::set_selected_indices` is silent).
 - Examples: [gui_widget_multi_select.rs](../../apps/native-gui-examples/examples/gui_widget_multi_select.rs) and [gui_multi_select_dropdown.rs](../../apps/native-gui-examples/examples/gui_multi_select_dropdown.rs)
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+// Items are separated with `|`.
+let toppings = ui.create(WidgetKind::MultiSelect, Some("Cheese|Mushrooms|Olives|Peppers"))?;
+ui.set_selected_indices(toppings, &[0, 2])?;
+ui.attach(window, toppings)?;
+
+# let event = UiEvent::MultiSelectionChanged { widget_id: toppings, indices: vec![0, 1, 2] };
+match event {
+    UiEvent::MultiSelectionChanged { widget_id, indices } if widget_id == toppings => {
+        println!("{} selected", indices.len());
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -1188,6 +1984,25 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Events: `UiEvent::ProgressChanged` may be emitted by backend when supported.
 - Example: [gui_widget_progress_bar.rs](../../apps/native-gui-examples/examples/gui_widget_progress_bar.rs)
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let progress = ui.create(WidgetKind::ProgressBar, None)?;
+ui.attach(window, progress)?;
+
+// Report progress as work completes (0–100).
+for done in [10, 40, 80, 100] {
+    ui.set_value(progress, done)?;
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_progress_bar.png" alt="Win32 task-progress indicator" width="180">](../screenshots/windows/widgets/gui_widget_progress_bar.png) | [<img src="../screenshots/linux/widgets/gui_widget_progress_bar.png" alt="GTK4 task-progress indicator" width="180">](../screenshots/linux/widgets/gui_widget_progress_bar.png) | [<img src="../screenshots/macos/widgets/gui_widget_progress_bar.png" alt="Cocoa task-progress indicator" width="180">](../screenshots/macos/widgets/gui_widget_progress_bar.png) | [<img src="../screenshots/web/widgets/gui_widget_progress_bar.png" alt="Web gui_widget_progress_bar example" width="180">](../screenshots/web/widgets/gui_widget_progress_bar.png) | [<img src="../screenshots/tui/widgets/gui_widget_progress_bar.png" alt="TUI gui_widget_progress_bar example" width="180">](../screenshots/tui/widgets/gui_widget_progress_bar.png) |
@@ -1202,12 +2017,12 @@ A captured demo frame is not proof of GPU availability on another host.*
 - Common APIs:
   - `Ui::set_data_list_items(...)`
   - `Ui::set_row_icons(...)` — per-row `IconRole` images (an empty slice clears them)
-  - `Ui::set_rows_keyed(...)` (DX-009 keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
+  - `Ui::set_rows_keyed(...)` (keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
   - `Ui::rows_end_visible(...)` (follow-tail check: whether the last row is inside the viewport)
   - `Ui::set_selected_index(...)`
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged`, `UiEvent::MultiSelectionChanged` (user selection; programmatic selection setters are silent), `UiEvent::Activated` (double-click).
-- Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NativeGuiTableBridge` data source/delegate (captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)). Cocoa lane note: The enclosing `NSScrollView` applies native `NSBezelBorder` border framing, ensuring empty lists and list backgrounds maintain distinct, recessed boundaries against the default white macOS window background instead of clipping or bleeding invisibly into surrounding window decorations. Win32 lane note (DX-009a, 2026-09-25): the keyed capabilities are native - a same-length `set_data_list_items` patches changed rows in place (`LB_DELETESTRING` + `LB_INSERTSTRING`, keeping selection and scroll), `clear_selection` clears through `LB_SETCURSEL`, and `visible_anchor`/`scroll_to_row` read and move `LB_GETTOPINDEX`/`LB_SETTOPINDEX`. GTK lane note (DX-009b, 2026-09-25): `clear_selection` clears through `ListBox::unselect_all`, population splices the rendered rows (changed middle rewritten in place) instead of rebuilding, and `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the topmost visible row and re-anchor through it.
+- Backend coverage: Mock/GTK/Win32 store or render the rows natively; Cocoa maps the list to a single-column `NSTableView` in an `NSScrollView` with the `NativeGuiTableBridge` data source/delegate (captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)). Cocoa: The enclosing `NSScrollView` applies native `NSBezelBorder` border framing, ensuring empty lists and list backgrounds maintain distinct, recessed boundaries against the default white macOS window background instead of clipping or bleeding invisibly into surrounding window decorations. Win32: the keyed capabilities are native - a same-length `set_data_list_items` patches changed rows in place (`LB_DELETESTRING` + `LB_INSERTSTRING`, keeping selection and scroll), `clear_selection` clears through `LB_SETCURSEL`, and `visible_anchor`/`scroll_to_row` read and move `LB_GETTOPINDEX`/`LB_SETTOPINDEX`. GTK: `clear_selection` clears through `ListBox::unselect_all`, population splices the rendered rows (changed middle rewritten in place) instead of rebuilding, and `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the topmost visible row and re-anchor through it.
 - Examples: [gui_widget_data_list.rs](../../apps/native-gui-examples/examples/gui_widget_data_list.rs);
   [File Manager](../../apps/native-gui-examples/examples/gui_file_manager.rs) and
   [Photo Gallery](../../apps/native-gui-examples/examples/gui_photo_gallery.rs) (keyed sidebars).
@@ -1215,6 +2030,35 @@ A captured demo frame is not proof of GPU availability on another host.*
   `GtkScrolledWindow` viewport. Wrapping retains fixed/flow placement,
   split-pane slots and tab labels/current selection; it emits no user
   selection event. Unconstrained, unsized lists retain natural sizing.
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let recent = ui.create(WidgetKind::DataList, None)?;
+ui.set_data_list_items(
+    recent,
+    &["report.pdf".to_owned(), "budget.xlsx".to_owned(), "notes.txt".to_owned()],
+)?;
+ui.attach(window, recent)?;
+
+# let event = UiEvent::Activated { widget_id: recent, index: Some(0) };
+match event {
+    UiEvent::SelectionChanged { widget_id, selected: Some(name), .. } if widget_id == recent => {
+        println!("selected {name}");
+    }
+    UiEvent::Activated { widget_id, index: Some(row) } if widget_id == recent => {
+        println!("open item {row}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
@@ -1241,11 +2085,11 @@ A captured demo frame is not proof of GPU availability on another host.*
     `set_data_grid_col_width` across Mock, Win32, GTK4, Cocoa, Web, and TUI;
     any lane reporting `UnsupportedCapability` keeps its default widths.
   - `Ui::set_data_grid_rows(...)`
-  - `Ui::set_rows_keyed(...)` (DX-009 keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
+  - `Ui::set_rows_keyed(...)` (keyed updates: `RowSet`/`RowKey` diffing, selection tracking, and in-place patches returning `RowDelta`)
   - `Ui::rows_end_visible(...)` (follow-tail check: whether the last row is inside the viewport)
   - `Ui::copy_to_clipboard(...)`, `Ui::paste_from_clipboard(...)`
 - Events: `UiEvent::SelectionChanged` (click a line — `index` = row position, `selected` = first column) and `UiEvent::Activated` (double-click a line).
-- Backend coverage: Mock stores the rows; GTK/Win32 draw a custom 2D grid (frozen panes, cell selection; Win32 cells render in the system message font - theme typography when a theme is set - and per-cell attribute fonts derive from that family at DPI-scaled sizes); Cocoa maps the grid to a multi-column `NSTableView` (`NativeGuiTableBridge` data source/delegate) where frozen leading rows float as group rows — frozen columns and cell-range `set_data_grid_selection` return a typed `GuiError::UnsupportedCapability` because `NSTableView` selects whole rows (captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)). Cocoa cell formatting and model-backed cell editing is implemented: for a grid installed through `Ui::set_data_grid_model`, the `NativeGuiTableBridge` delegate applies each cell's `GridCellAttr` and admits AppKit's in-place editor only for a `GridCellEditor::Text` cell, committing through `DataGridModel::set_value_at` and reporting `UiEvent::GridCellEditingFinished`; a grid set with `data_grid_rows` keeps `model: None` and stays read-only, as Mock's does. macOS runtime evidence for both paths stays gated on the `cocoa-macos` CI cell (see [DataGrid model tiers](../design/datagrid-model-tiers.md)). Win32 lane note (DX-009a, 2026-09-25): `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the vertical scroll offset to the row band at the effective (override-aware) row heights; a changed rows apply preserves the scroll position. GTK lane note (DX-009b, 2026-09-25): `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the 24-pixel row band and re-anchor through it.
+- Backend coverage: Mock stores the rows; GTK/Win32 draw a custom 2D grid (frozen panes, cell selection; Win32 cells render in the system message font - theme typography when a theme is set - and per-cell attribute fonts derive from that family at DPI-scaled sizes); Cocoa maps the grid to a multi-column `NSTableView` (`NativeGuiTableBridge` data source/delegate) where frozen leading rows float as group rows — frozen columns and cell-range `set_data_grid_selection` return a typed `GuiError::UnsupportedCapability` because `NSTableView` selects whole rows (captured examples in the [gallery](../screenshot-gallery.md); runtime evidence in [Cocoa contracts](../../crates/native-gui/tests/cocoa_contracts.rs)). Cocoa cell formatting and model-backed cell editing is implemented: for a grid installed through `Ui::set_data_grid_model`, the `NativeGuiTableBridge` delegate applies each cell's `GridCellAttr` and admits AppKit's in-place editor only for a `GridCellEditor::Text` cell, committing through `DataGridModel::set_value_at` and reporting `UiEvent::GridCellEditingFinished`; a grid set with `data_grid_rows` keeps `model: None` and stays read-only, as Mock's does. macOS runtime evidence for both paths stays gated on the `cocoa-macos` CI cell (see [DataGrid model tiers](../design/datagrid-model-tiers.md)). Win32: `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the vertical scroll offset to the row band at the effective (override-aware) row heights; a changed rows apply preserves the scroll position. GTK: `clear_selection` drops the cell selection; `visible_anchor`/`scroll_to_row` map the nearest `GtkScrolledWindow`'s vertical adjustment to the 24-pixel row band and re-anchor through it.
 - Example: [gui_widget_data_grid.rs](../../apps/native-gui-examples/examples/gui_widget_data_grid.rs)
 
 **Spreadsheet selection and copy.** In
@@ -1264,6 +2108,42 @@ are covered by `gtk_mouse_selection_and_clipboard` in
 [spreadsheet_selection.rs](../../apps/native-gui-examples/tests/spreadsheet_selection.rs); Win32 is
 cross-target compile-checked, not runtime-verified on Linux.
 
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let grid = ui.create(WidgetKind::DataGrid, None)?;
+ui.set_data_grid_columns(
+    grid,
+    &[ColumnSpec::new("Item").with_width(160), ColumnSpec::new("Qty"), ColumnSpec::new("Price")],
+)?;
+ui.set_data_grid_data_rows(
+    grid,
+    &[
+        vec!["Coffee".to_owned(), "2".to_owned(), "7.00".to_owned()],
+        vec!["Bagel".to_owned(), "1".to_owned(), "3.25".to_owned()],
+    ],
+)?;
+ui.attach(window, grid)?;
+
+# let event = UiEvent::GridCellEditingFinished { widget_id: grid, row: 1, col: 1, new_value: "3".into() };
+match event {
+    UiEvent::GridCellClicked { widget_id, row, col } if widget_id == grid => {
+        println!("clicked cell {row},{col}");
+    }
+    UiEvent::GridCellEditingFinished { widget_id, row, col, new_value } if widget_id == grid => {
+        println!("cell {row},{col} is now {new_value}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
 | [<img src="../screenshots/windows/widgets/gui_widget_data_grid.png" alt="Win32 task grid with ID, Task, Owner, Status, and Priority columns" width="180">](../screenshots/windows/widgets/gui_widget_data_grid.png) | [<img src="../screenshots/linux/widgets/gui_widget_data_grid.png" alt="GTK4 task grid with ID, Task, Owner, Status, and Priority columns" width="180">](../screenshots/linux/widgets/gui_widget_data_grid.png) | [<img src="../screenshots/macos/widgets/gui_widget_data_grid.png" alt="Cocoa task grid with ID, Task, Owner, Status, and Priority columns" width="180">](../screenshots/macos/widgets/gui_widget_data_grid.png) | [<img src="../screenshots/web/widgets/gui_widget_data_grid.png" alt="Web gui_widget_data_grid example" width="180">](../screenshots/web/widgets/gui_widget_data_grid.png) | [<img src="../screenshots/tui/widgets/gui_widget_data_grid.png" alt="TUI gui_widget_data_grid example" width="180">](../screenshots/tui/widgets/gui_widget_data_grid.png) |
@@ -1275,30 +2155,272 @@ cross-target compile-checked, not runtime-verified on Linux.
 
 - Kind: `WidgetKind::Canvas`
 - Purpose: retained custom-drawing surface for editor overlays, diagrams, and application scenes.
-- Key options: `CanvasScene { logical_width, logical_height, primitives }` plus an optional `CanvasSurface` raster layer (PA-101a).
+- Key options: `CanvasScene { logical_width, logical_height, primitives }` plus an optional `CanvasSurface` raster layer.
 - Primitive types: `Rect`, `Line`, `Text`, and `Image` placeholders.
 - Common APIs: `Ui::set_canvas_scene(...)`, `Ui::set_canvas_surface(...)` (RGBA8 surface painted beneath the scene; transparent pixels show the canvas background).
 - Events: `PointerDown`, `PointerMove`, `PointerUp`, `KeyDown`, `KeyUp`, `Char` (IME commit and direct typing), and `CompositionChanged` (IME preedit lifecycle). Pointer `x`/`y` arrive at the application as widget-local logical pixels (96-DPI), projected once by `Ui` using the backend's scale factor; the default factor is `1.0`. Native-lane conformance is separate from this shared contract.
+- Example: [gui_widget_canvas.rs](../../apps/native-gui-examples/examples/gui_widget_canvas.rs) (a diagram scene; clicks drop markers).
 - Example consumers: [WYSIWYG Designer](../../apps/native-gui-examples/examples/gui_wysiwyg_editor.rs)
   (editor overlays) and [Drawing Board](../../apps/native-gui-examples/examples/gui_drawing_board.rs) (raster surface).
-- Backend coverage: Mock stores the scene; GTK draws it through Cairo and rejects `Image` primitives with `UnsupportedWidget("canvas_image")`; Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NativeGuiCanvasView` `drawRect:` override. A `CanvasSurface` raster layer (PA-101a) composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present), and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
+- Backend coverage: Mock stores the scene; GTK draws it through Cairo and rejects `Image` primitives with `UnsupportedWidget("canvas_image")`; Win32 replays Rect/Line/Text through GDI when painting, invalidates on scene replacement and resize, and returns a typed `UnsupportedWidget("canvas_image")` for scenes containing `Image` primitives; Cocoa replays Rect/Line/Text/Image through the `NativeGuiCanvasView` `drawRect:` override. A `CanvasSurface` raster layer composites over the white background and paints beneath the scene on Mock (recorded), Win32 (DIB blit from a window property; runtime probe `canvas_surface_paints_pixels_and_scene_overlays`), GTK (premultiplied Cairo surface; grid dots are suppressed while a surface is present), and Cocoa (premultiplied `NSBitmapImageRep`; cross-target check green).
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let canvas = ui.create(WidgetKind::Canvas, None)?;
+ui.set_min_size(canvas, 320, 200)?;
+ui.attach(window, canvas)?;
+
+let mut scene = CanvasScene::new(320.0, 200.0);
+scene.primitives.push(CanvasPrimitive::Rect {
+    rect: CanvasRect { x: 20, y: 20, width: 120, height: 80 },
+    fill: Some(Color::rgb(220, 235, 255)),
+    stroke: Some(Color::rgb(40, 90, 160)),
+    stroke_width: 2,
+});
+scene.primitives.push(CanvasPrimitive::Line {
+    from: (20, 150),
+    to: (300, 150),
+    color: Color::rgb(90, 90, 90),
+    width: 1,
+});
+ui.set_canvas_scene(canvas, &scene)?;
+
+# let event = UiEvent::PointerDown { widget_id: canvas, x: 42.0, y: 64.0, button: 1 };
+match event {
+    UiEvent::PointerDown { widget_id, x, y, .. } if widget_id == canvas => {
+        println!("pressed at {x},{y}"); // widget-local logical pixels
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
 
 | Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
 |---|---|---|---|---|
-| [<img src="../screenshots/windows/apps/gui_drawing_board.png" alt="Win32 Drawing Board application with a canvas and drawing controls" width="180">](../screenshots/windows/apps/gui_drawing_board.png) | [<img src="../screenshots/linux/apps/gui_drawing_board.png" alt="GTK4 Drawing Board application with a canvas and drawing controls" width="180">](../screenshots/linux/apps/gui_drawing_board.png) | [<img src="../screenshots/macos/apps/gui_drawing_board.png" alt="Cocoa Drawing Board application with a canvas and drawing controls" width="180">](../screenshots/macos/apps/gui_drawing_board.png) | [<img src="../screenshots/web/apps/gui_drawing_board.png" alt="Web gui_drawing_board example" width="180">](../screenshots/web/apps/gui_drawing_board.png) | [<img src="../screenshots/tui/apps/gui_drawing_board.png" alt="TUI gui_drawing_board example" width="180">](../screenshots/tui/apps/gui_drawing_board.png) |
+| [<img src="../screenshots/windows/widgets/gui_widget_canvas.png" alt="Win32 Canvas drawing a three-box diagram with arrows under a drawing toolbar" width="180">](../screenshots/windows/widgets/gui_widget_canvas.png) | [<img src="../screenshots/linux/widgets/gui_widget_canvas.png" alt="GTK4 Canvas drawing a three-box diagram with arrows under a drawing toolbar" width="180">](../screenshots/linux/widgets/gui_widget_canvas.png) | [<img src="../screenshots/macos/widgets/gui_widget_canvas.png" alt="Cocoa Canvas drawing a three-box diagram with arrows under a drawing toolbar" width="180">](../screenshots/macos/widgets/gui_widget_canvas.png) | [<img src="../screenshots/web/widgets/gui_widget_canvas.png" alt="Web Canvas drawing a three-box diagram with arrows under a drawing toolbar" width="180">](../screenshots/web/widgets/gui_widget_canvas.png) | [<img src="../screenshots/tui/widgets/gui_widget_canvas.png" alt="TUI Canvas drawing a three-box diagram with arrows under a drawing toolbar" width="180">](../screenshots/tui/widgets/gui_widget_canvas.png) |
 
-*Preview: Canvas in an application, with drawing controls around the surface
-(Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_drawing_board`). This is a composite application, not an isolated widget.*
+*Preview: `gui_widget_canvas` on Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI.*
+
+### PropertyGrid
+
+- Kind: not a `WidgetKind`. `Ui::create_property_grid(model)` returns the `WidgetId` of a vertical `Container` host and builds the rows from native widgets, so each platform shows its own controls. The host does not scroll by itself; size its parent for the model or place it in a scrolling container.
+- Feature: `property-grid` (enables the text, choice, container, and picker widget sets it uses).
+- Purpose: an inspector for a typed `PropertyModel`, the same model the
+  `properties` module validates and edits transactionally.
+- Structure: categories become titled `GroupBox` frames; each property is a
+  horizontal row with a `Label` (default width 140 logical pixels, see
+  `set_property_grid_label_width`) and an editor that fills the rest of the row.
+  Nested properties indent under their parent.
+- Editors by value type:
+
+  | Value | Editor | Commit |
+  |---|---|---|
+  | Text, path, integer, unsigned, float, aggregate | `TextInput` | Enter or focus loss; Escape restores the stored value |
+  | Bool | `Checkbox` | on toggle |
+  | Enum | `ComboBox` | on selection |
+  | Flags | `MultiSelect` | on selection change |
+  | Date | `DatePicker` | on change |
+  | Color | `ColorDialog` button labelled `#RRGGBB` | when the dialog returns a color |
+
+  Read-only properties keep their editor but disable it.
+- Common APIs: `create_property_grid`, `property_grid_model`,
+  `set_property_grid_model`, `update_property_grid` (run a closure against the
+  model, then refresh editors in place or rebuild rows when the structure
+  changed), `set_property_grid_value`, `set_property_grid_projection`
+  (`ProjectionMode::Categorized` or `CategoryFree`), `set_property_expanded`,
+  `set_property_grid_label_width`, `set_property_grid_veto`,
+  `resolve_property_change`, `select_property`, `property_grid_editor`, and
+  `property_grid_row`. `PROPERTY_GRID_FEATURES` reports what the composite
+  supports.
+- Events: `PropertyChanged { widget_id, property, previous, value }` after a
+  user edit is committed; `PropertyEditRejected { widget_id, property, reason }`
+  when text does not parse or the model refuses the value (the editor shows
+  the stored value again); `PropertySelected` when an editor gains focus or
+  `select_property` runs. With `set_property_grid_veto(grid, true)` a user edit
+  first emits `PropertyChanging { token, proposed, .. }` and waits for
+  `resolve_property_change`. Programmatic writes through the `Ui` methods are
+  silent. The raw editor events (`TextChanged`, `Toggled`, and so on) still
+  reach handlers registered on the editor widgets.
+- Not supported yet: a user-facing expand/collapse toggle, a draggable column
+  splitter, custom editors, multi-selection, filtering, and row
+  virtualization (every row is a native control, so very large models cost one
+  set of widgets per visible property).
+- Examples: [gui_widget_property_grid.rs](../../apps/native-gui-examples/examples/gui_widget_property_grid.rs)
+  (native window with a categorized/flat switch and a status line) and
+  [mock_widget_property_grid.rs](../../apps/native-gui-examples/examples/mock_widget_property_grid.rs)
+  (headless walkthrough).
+- Tests: unit tests in `crates/native-gui-core/src/property_grid.rs`; the
+  shared contract in `crates/native-gui/tests/property_grid_native.rs` runs on
+  Mock and on the host backend (GTK under Xvfb, Win32, or Cocoa).
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# #[cfg(feature = "property-grid")]
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let mut model = PropertyModel::new();
+let appearance = model.add_category(None, "Appearance")?;
+let caption = model.add_property(
+    Some(appearance),
+    "Caption",
+    PropertyEditor::Text,
+    PropertyValue::Text("Save changes".into()),
+)?;
+let visible = model.add_property(
+    Some(appearance),
+    "Visible",
+    PropertyEditor::Checkbox,
+    PropertyValue::Bool(true),
+)?;
+
+let grid = ui.create_property_grid(model)?;
+ui.attach(window, grid)?;
+ui.set_property_grid_projection(grid, ProjectionMode::Categorized)?;
+
+# let event = UiEvent::PropertyChanged { widget_id: grid, property: visible, previous: PropertyValue::Bool(true), value: PropertyValue::Bool(false) };
+match event {
+    UiEvent::PropertyChanged { property, value, .. } if property == visible => {
+        println!("Visible is now {value:?}");
+    }
+    UiEvent::PropertyEditRejected { property, reason, .. } => {
+        println!("{property:?} kept its value: {reason}");
+    }
+    _ => {}
+}
+# let _ = caption;
+# Ok(())
+# }
+# #[cfg(not(feature = "property-grid"))]
+# fn main() {}
+```
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
+|---|---|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_property_grid.png" alt="Win32 PropertyGrid with Appearance and Layout sections" width="180">](../screenshots/windows/widgets/gui_widget_property_grid.png) | [<img src="../screenshots/linux/widgets/gui_widget_property_grid.png" alt="GTK4 PropertyGrid with Appearance and Layout sections" width="180">](../screenshots/linux/widgets/gui_widget_property_grid.png) | [<img src="../screenshots/macos/widgets/gui_widget_property_grid.png" alt="Cocoa PropertyGrid with Appearance and Layout sections" width="180">](../screenshots/macos/widgets/gui_widget_property_grid.png) | [<img src="../screenshots/web/widgets/gui_widget_property_grid.png" alt="Web PropertyGrid with Appearance and Layout sections" width="180">](../screenshots/web/widgets/gui_widget_property_grid.png) | [<img src="../screenshots/tui/widgets/gui_widget_property_grid.png" alt="TUI PropertyGrid with Appearance and Layout sections" width="180">](../screenshots/tui/widgets/gui_widget_property_grid.png) |
+
+*Preview: The PropertyGrid example with its menu bar and toolbar (Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_widget_property_grid`).*
+
+### StyledText
+
+- Kind: not a `WidgetKind`. `Ui::create_styled_text(text)` returns a `RichText` widget with a monospace face and keeps a `StyledDocument` for it, so typing, selection, the clipboard, IME and accessibility are the platform's (`GtkTextView`, a RichEdit control, `NSTextView`).
+- Positions are characters, lines are 0-based, and line breaks are normalized to `\n`.
+- Styling: a `StyleTable` of named `TextStyle`s and a `StyledTextLexer` (`RustLexer`, `JsonLexer`, `PlainLexer`, `builtin_lexer(name)`, or your own). After every edit the document is restyled and only changed runs are pushed to the control.
+- Document API (`StyledDocument`): `insert`, `delete`, `replace`, `append`, `set_text`, `load`; `undo`, `redo`, `begin_undo_group`/`end_undo_group`, `set_save_point`, `is_dirty`; `line_count`, `line_start`, `line_text`, `line_column`, `position_of`; `find`, `replace_all`; `indent_lines`, `dedent_lines`; `add_marker` (line background) and `add_indicator` (range overlay), both of which follow edits; `set_read_only`.
+- Common `Ui` APIs: `create_styled_text`, `styled_text`, `update_styled_text` (run a closure against the document, then show the result), `set_styled_text_lexer`, `styled_text_undo`, `styled_text_redo`, `styled_text_find` (from the selection, wrapping), `styled_text_caret`, `styled_text_selected_lines`, `styled_text_go_to_line`.
+- Events: `StyledTextModified { widget_id, position, deleted, inserted }` after a user edit, and `StyledTextSavePointChanged { widget_id, dirty }` when a user edit leaves or returns to the save point. Changes through the `Ui` methods are silent. The control's own `TextChanged` still arrives. The platform undo shortcut belongs to the native control; its result comes back as a user edit.
+- Not supported yet: line-number or symbol margins, folding, autocompletion, call tips, multiple carets, regular-expression search, and incremental lexing for very large files.
+- Examples: [gui_widget_styled_text.rs](../../apps/native-gui-examples/examples/gui_widget_styled_text.rs) (language switch, find, undo/redo, indent, a marked line and a flagged word) and [mock_widget_styled_text.rs](../../apps/native-gui-examples/examples/mock_widget_styled_text.rs) (headless walkthrough).
+- Tests: unit tests in `crates/native-gui-core/src/styled_text.rs`; the shared contract in `crates/native-gui/tests/styled_text_native.rs` runs on Mock and on the host backend (GTK under Xvfb, Win32, or Cocoa).
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# #[cfg(feature = "styled-text")]
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let editor = ui.create_styled_text("fn main() {\n    println!(\"hi\");\n}\n")?;
+ui.set_styled_text_lexer(editor, Box::new(RustLexer))?;
+ui.attach(window, editor)?;
+
+// Edit the document from code; the control is restyled afterwards.
+ui.update_styled_text(editor, |doc| doc.set_save_point())?;
+let first = ui.styled_text_find(editor, "println", FindOptions::default())?;
+
+# let event = UiEvent::StyledTextSavePointChanged { widget_id: editor, dirty: true };
+match event {
+    UiEvent::StyledTextSavePointChanged { widget_id, dirty } if widget_id == editor => {
+        println!("unsaved changes: {dirty}");
+    }
+    _ => {}
+}
+# let _ = first;
+# Ok(())
+# }
+# #[cfg(not(feature = "styled-text"))]
+# fn main() {}
+```
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
+|---|---|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_styled_text.png" alt="Win32 StyledText editor showing syntax-colored Rust code" width="180">](../screenshots/windows/widgets/gui_widget_styled_text.png) | [<img src="../screenshots/linux/widgets/gui_widget_styled_text.png" alt="GTK4 StyledText editor showing syntax-colored Rust code" width="180">](../screenshots/linux/widgets/gui_widget_styled_text.png) | [<img src="../screenshots/macos/widgets/gui_widget_styled_text.png" alt="Cocoa StyledText editor showing syntax-colored Rust code" width="180">](../screenshots/macos/widgets/gui_widget_styled_text.png) | [<img src="../screenshots/web/widgets/gui_widget_styled_text.png" alt="Web StyledText editor showing syntax-colored Rust code" width="180">](../screenshots/web/widgets/gui_widget_styled_text.png) | [<img src="../screenshots/tui/widgets/gui_widget_styled_text.png" alt="TUI StyledText editor showing syntax-colored Rust code" width="180">](../screenshots/tui/widgets/gui_widget_styled_text.png) |
+
+*Preview: The StyledText example with its menu bar and toolbar (Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_widget_styled_text`).*
+
+### WebView
+
+- Kind: not a `WidgetKind`. `Ui::create_webview(options)` returns a `Container` that hosts the platform's browser engine and keeps it sized to the container: WebView2 on Windows (`webview2-com`), `WKWebView` on macOS (`objc2-web-kit`), and WebKitGTK 6.0 on Linux (`webkit6`). Attach it, size it and give it flex grow like any other widget.
+- Feature: `webview`, off by default. The default build links no browser engine.
+- Requirements: Windows needs the Microsoft Edge WebView2 Runtime (Evergreen). It ships with current Windows 10 and 11; when it is missing, `Ui::webview_engine` and `Ui::create_webview` return `WebViewError::RuntimeUnavailable` with a link to the installer. Linux builds need the WebKitGTK 6.0 development package (`libwebkitgtk-6.0-dev` on Debian and Ubuntu) and the runtime library on the target machine. macOS needs nothing extra.
+- Licensing: WebKitGTK is LGPL-2.1. `webkit6` links the system `libwebkitgtk-6.0` shared library dynamically, so an application built with the `webview` feature keeps its own license; it should ship WebKitGTK as a separate system package rather than linking it statically. WebView2 and `WKWebView` are system components.
+- Options (`WebViewOptions`, fixed at creation): `devtools(bool)` turns on the engine's inspector; `allow_navigation(prefix)` limits page-started navigations to URLs with that prefix (repeatable; none set allows every URL); `user_agent(text)` replaces the user agent.
+- Content and history: `webview_load_url`, `webview_load_html(html, base_url)` (relative links resolve against `base_url`, which also becomes the page's URL and origin), `webview_reload`, `webview_stop`, `webview_go_back`, `webview_go_forward`, and `webview_state` (URL, title, loading, can go back or forward).
+- Scripts and messages: `webview_evaluate_script(script)` returns an `OperationId` and the result arrives as `WebViewScriptResult { widget_id, operation, result }`, where `result` is `Ok` with the JSON of the returned value or `Err` with the exception text. Every page gets `window.nativeGui.postMessage(text)`, which arrives as `WebViewMessage { widget_id, source, body }`, and `window.nativeGui.addEventListener("message", listener)`, which receives `webview_post_message(text)`. Messages from subframes are ignored.
+- Policy: the application's own loads always go through. Back, forward and reload are not checked again. A page-started navigation outside the allowed prefixes is refused and reported as `WebViewNavigationBlocked { widget_id, url }`. Requests for a new window (`window.open`, `target="_blank"`) are always refused and reported the same way. Permission requests (camera, microphone, location, notifications) are denied.
+- Events: `WebViewLoadStarted`, `WebViewLoadFinished`, `WebViewLoadFailed { error }`, `WebViewTitleChanged`, `WebViewNavigationBlocked`, `WebViewMessage`, `WebViewScriptResult`, and `WebViewEngineFailed` when the engine cannot start or its content process ends.
+- Platform notes: WebView2 starts asynchronously, so calls made before it is ready are queued and run in order. On Linux, a document shown with `webview_load_html` is not a history entry, so going back from a page loaded after it returns to the entry before it; on Windows and macOS 12 and later it is an entry. The message for a refused connection is the engine's own text.
+- Not supported yet: downloads, find in page, zoom, printing and PDF export, persistent or separate profiles and clearing browsing data, custom URL schemes, and permission prompts. Developer tools can be turned on but not opened from code.
+- Examples: [gui_widget_webview.rs](../../apps/native-gui-examples/examples/gui_widget_webview.rs) (menu and toolbar with back, forward, reload, stop and home, an address bar, a page that talks to the application, and a link the policy refuses) and [mock_widget_webview.rs](../../apps/native-gui-examples/examples/mock_widget_webview.rs) (headless walkthrough). Run the desktop example with `--features <backend>,webview`.
+- Tests: unit tests in `crates/native-gui-core/src/webview.rs`; the shared contract in `crates/native-gui/tests/webview_native.rs` runs on Mock and on the host backend (GTK under Xvfb, Win32, or Cocoa) with `--features e2e,webview`.
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# #[cfg(feature = "webview")]
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let view = ui.create_webview(WebViewOptions::new().allow_navigation("https://"))?;
+ui.set_flex_grow(view, 1.0)?;
+ui.attach(window, view)?;
+ui.webview_load_url(view, "https://example.com/")?;
+
+# let event = UiEvent::WebViewTitleChanged { widget_id: view, title: "Example Domain".into() };
+match event {
+    UiEvent::WebViewTitleChanged { widget_id, title } if widget_id == view => {
+        ui.set_text(window, &title)?;
+    }
+    UiEvent::WebViewNavigationBlocked { widget_id, url } if widget_id == view => {
+        println!("refused {url}");
+    }
+    _ => {}
+}
+# Ok(())
+# }
+# #[cfg(not(feature = "webview"))]
+# fn main() {}
+```
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
+|---|---|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_widget_webview.png" alt="Win32 WebView example showing a page, address bar and toolbar" width="180">](../screenshots/windows/widgets/gui_widget_webview.png) | [<img src="../screenshots/linux/widgets/gui_widget_webview.png" alt="GTK4 WebView example showing a page, address bar and toolbar" width="180">](../screenshots/linux/widgets/gui_widget_webview.png) | [<img src="../screenshots/macos/widgets/gui_widget_webview.png" alt="Cocoa WebView example showing a page, address bar and toolbar" width="180">](../screenshots/macos/widgets/gui_widget_webview.png) | Not supported: the Web lane has no embedded browser view | Not supported: the terminal lane has no browser engine |
+
+*Preview: The WebView example with its menu bar, toolbar and address bar (Windows Win32 with WebView2, Linux GTK4 with WebKitGTK, and macOS Cocoa with `WKWebView`; `gui_widget_webview`). The Web and TUI lanes do not provide a WebView.*
 
 ### System Tray and Status Icons
 
-- Capability: Application-level notification area / system status bar icon service (CAP-006, CAP-007).
+- Capability: Application-level notification area / system status bar icon service.
 - Architecture: System tray icons are owned directly by `Ui<B>` outside the hierarchical layout tree; they do not have a `WidgetId` and do not participate in hierarchical layout.
 - Key specification: `TrayIconSpec { id, tooltip, menu, visible, icon_bytes }`.
-- Icon encoding contract: `icon_bytes` is one shared payload, not a per-lane format. Its portable shape is a **square straight-alpha RGBA raster** — `side * side * 4` bytes in row-major order, the same layout as `StockIcon` (CAP-006 section 4.3); Win32 consumes exactly that shape and premultiplies it into a `HICON`. A lane whose native image loader recognises container formats may *additionally* accept an **encoded image** (Cocoa sniffs PNG, TIFF, ICNS, JPEG, GIF, BMP and the ISO base media `ftyp` family and hands the bytes to `NSImage`). A payload that fits neither shape is refused with a typed error rather than silently replaced by default art, and `None` leaves the icon on the platform default image. Cocoa also premultiplies the raster, mirroring the canvas surface path.
+- Icon encoding contract: `icon_bytes` is one shared payload, not a per-lane format. Its portable shape is a **square straight-alpha RGBA raster** — `side * side * 4` bytes in row-major order, the same layout as `StockIcon`; Win32 consumes exactly that shape and premultiplies it into a `HICON`. A lane whose native image loader recognises container formats may *additionally* accept an **encoded image** (Cocoa sniffs PNG, TIFF, ICNS, JPEG, GIF, BMP and the ISO base media `ftyp` family and hands the bytes to `NSImage`). A payload that fits neither shape is refused with a typed error rather than silently replaced by default art, and `None` leaves the icon on the platform default image. Cocoa also premultiplies the raster, mirroring the canvas surface path.
 - Common APIs:
   - `Ui::create_tray_icon(&mut self, tooltip: &str) -> GuiResult<TrayIconId>` — creates a visible icon on the platform default image.
-  - `Ui::create_tray_icon_with_icon(&mut self, tooltip: &str, icon_bytes: Vec<u8>) -> GuiResult<TrayIconId>` — the same call with pixels attached to `TrayIconSpec::icon_bytes` (CAP-006). A lane that cannot decode the payload fails the call.
+  - `Ui::create_tray_icon_with_icon(&mut self, tooltip: &str, icon_bytes: Vec<u8>) -> GuiResult<TrayIconId>` — the same call with pixels attached to `TrayIconSpec::icon_bytes`. A lane that cannot decode the payload fails the call.
   - `Ui::destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()>`
   - `Ui::set_tray_icon_tooltip(&mut self, id: TrayIconId, tooltip: &str) -> GuiResult<()>`
   - `Ui::set_tray_icon_menu(&mut self, id: TrayIconId, menu: Option<MenuId>) -> GuiResult<()>`
@@ -1312,6 +2434,40 @@ cross-target compile-checked, not runtime-verified on Linux.
   - **Windows Win32**: `Shell_NotifyIconW`/`NOTIFYICONDATAW` against a hidden tray host window — `NIM_ADD` → `NIM_SETVERSION(4)` → `NIF_SHOWTIP`, tooltip/visibility via `NIM_MODIFY`, `NIM_DELETE` plus `HICON` teardown on destroy and drop, straight-alpha RGBA → premultiplied-BGRA `HICON`, portable `MenuId` popups through `TrackPopupMenuEx`, and `TaskbarCreated` re-add recovery. Both `create_tray_icon_with_icon` and `set_tray_icon_icon` (valid RGBA updates, transactional refusal of invalid payloads, and `None` restore to stock art) are implemented and verified by `win32_system_tray_contract` in `crates/native-gui/tests/win32_contracts.rs` and `crates/native-gui-win32/src/tray.rs` unit tests.
   - **macOS Cocoa**: `NSStatusItem`/`NSStatusBar` with an existing `MenuId` attached as the item's `NSMenu` (menu reuse — selections dispatch the shared `UiEvent::MenuItemSelected`; an item carrying an `NSMenu` pops that menu on click per AppKit semantics, while an item without a menu invokes its button action to dispatch `UiEvent::Clicked` with `WidgetId(tray_id.get())`), tooltip and `visible` mapped onto the item, and explicit `removeStatusItem:` teardown on removal and drop; `icon_bytes` is decoded as an encoded container or a square straight-alpha RGBA raster on both `create_tray_icon_with_icon` and `set_tray_icon_icon` (transactional decode before replacing the live `NSImage`, with `None` restoring the platform default image). Verified on macOS AppKit by `cocoa_system_tray_contract` in `crates/native-gui/tests/cocoa_contracts.rs`, bitmap readback unit tests in `crates/native-gui-cocoa/src/lib.rs`, and the live main-thread `tray_live_smoke` example (`crates/native-gui-cocoa/examples/tray_live_smoke.rs`).
 - Example: [gui_tray_icon.rs](../../apps/native-gui-examples/examples/gui_tray_icon.rs) (demonstrates tray creation, tooltip counter updates, context menu actions, and minimize-to-tray flow).
+
+**Code example**
+
+```rust
+# use native_gui::prelude::*;
+# use native_gui::*;
+# fn main() -> GuiResult<()> {
+# let mut ui = Ui::new(MockBackend::default());
+# let window = ui.create(WidgetKind::Window, Some("Demo"))?;
+let tray = ui.create_tray_icon("Sync is running")?;
+let menu = ui.create_menu()?;
+let pause = ui.add_menu_item(menu, "Pause syncing")?;
+let quit = ui.add_menu_item(menu, "Quit")?;
+ui.set_tray_icon_menu(tray, Some(menu))?;
+
+# let event = UiEvent::MenuItemSelected { menu_id: menu, item_id: quit };
+match event {
+    UiEvent::MenuItemSelected { item_id, .. } if item_id == pause => {
+        ui.set_tray_icon_tooltip(tray, "Sync is paused")?;
+    }
+    UiEvent::MenuItemSelected { item_id, .. } if item_id == quit => {
+        ui.destroy_tray_icon(tray)?;
+    }
+    _ => {}
+}
+# Ok(())
+# }
+```
+
+| Windows · Win32 | Linux · GTK4 | macOS · Cocoa | Web · WASM | TUI · Cell Grid |
+|---|---|---|---|---|
+| [<img src="../screenshots/windows/widgets/gui_tray_icon.png" alt="Win32 tray icon example window" width="180">](../screenshots/windows/widgets/gui_tray_icon.png) | [<img src="../screenshots/linux/widgets/gui_tray_icon.png" alt="GTK4 tray icon example window" width="180">](../screenshots/linux/widgets/gui_tray_icon.png) | [<img src="../screenshots/macos/widgets/gui_tray_icon.png" alt="Cocoa tray icon example window" width="180">](../screenshots/macos/widgets/gui_tray_icon.png) | [<img src="../screenshots/web/demos/gui_tray_icon.png" alt="Web tray example with a placeholder note in place of a tray icon" width="180">](../screenshots/web/demos/gui_tray_icon.png) | [<img src="../screenshots/tui/demos/gui_tray_icon.png" alt="TUI tray example with a labeled placeholder in place of a tray icon" width="180">](../screenshots/tui/demos/gui_tray_icon.png) |
+
+*Preview: The tray icon example window (Windows Win32, Linux GTK4, macOS Cocoa, Web WASM, and TUI; `gui_tray_icon`). The icon itself sits in the system tray or menu bar, outside the captured window. The Linux capture runs on a headless display with no tray host, so the example reports that and stays window-only; the Web and TUI lanes have no notification area and show a labeled placeholder.*
 
 ## Try a widget
 

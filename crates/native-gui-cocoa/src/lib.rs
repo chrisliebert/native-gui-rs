@@ -110,6 +110,9 @@ use std::time::{Duration, Instant};
 
 use native_gui_core::backend_support::grid_selection;
 
+#[cfg(feature = "webview")]
+mod webview;
+
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, Bool, ClassBuilder, Sel};
 use objc2::{class, msg_send, sel};
@@ -4961,7 +4964,11 @@ unsafe fn apply_rich_text_runs(text_view: id, base_font: id, runs: &[TextRun]) {
             let _: () =
                 msg_send![default_attrs, setObject: default_font, forKey: NSFontAttributeName];
         }
-        let default_color: id = msg_send![text_view, textColor];
+        // `-[NSTextView textColor]` reports character 0's color once the
+        // storage holds attributes, so a colored first run (a leading comment
+        // in a code editor) would leak into every unstyled run. Use the
+        // appearance-aware system text color instead.
+        let default_color: id = msg_send![class!(NSColor), textColor];
         if default_color != nil {
             let _: () = msg_send![
                 default_attrs,
@@ -15841,6 +15848,8 @@ impl Backend for MacosBackend {
     }
 
     fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        #[cfg(feature = "webview")]
+        self.forget_webview(widget_id);
         let Some(entry) = self.widgets.remove(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };

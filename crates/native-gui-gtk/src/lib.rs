@@ -2,6 +2,8 @@
 
 mod drop_paths;
 mod startup;
+#[cfg(feature = "webview")]
+mod webview;
 mod wrap_layout;
 
 pub use startup::{init, requested_renderer, set_renderer, GtkRenderer, KEEP_ENV, RENDERER_ENV};
@@ -3612,6 +3614,9 @@ pub struct GtkBackend {
     canvas_scenes: HashMap<WidgetId, Rc<RefCell<Option<CanvasScene>>>>,
     canvas_surfaces: HashMap<WidgetId, Rc<RefCell<Option<CanvasSurface>>>>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
+    /// WebKit views hosted in containers (`webview` feature).
+    #[cfg(feature = "webview")]
+    webviews: HashMap<WidgetId, webview::GtkWebView>,
     close_guards: Rc<RefCell<HashSet<WidgetId>>>,
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
     /// Picker mode per file chooser, read at dialog time (PG-103).
@@ -3799,6 +3804,8 @@ impl GtkBackend {
             canvas_scenes: HashMap::new(),
             canvas_surfaces: HashMap::new(),
             events,
+            #[cfg(feature = "webview")]
+            webviews: HashMap::new(),
             close_guards: Rc::new(RefCell::new(HashSet::new())),
             alert_levels: Rc::new(RefCell::new(HashMap::new())),
             file_chooser_modes: Rc::new(RefCell::new(HashMap::new())),
@@ -12979,6 +12986,11 @@ impl Backend for GtkBackend {
     }
 
     fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        #[cfg(feature = "webview")]
+        self.forget_webview(widget_id);
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };

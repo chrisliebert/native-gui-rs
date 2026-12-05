@@ -493,6 +493,111 @@ pub enum UiEvent {
         year: i32,
         month: u32,
     },
+    /// The user changed a property in a property grid and the value was
+    /// stored. `widget_id` is the grid host.
+    #[cfg(feature = "property-grid")]
+    PropertyChanged {
+        widget_id: WidgetId,
+        property: crate::properties::PropertyId,
+        previous: crate::properties::PropertyValue,
+        value: crate::properties::PropertyValue,
+    },
+    /// With veto mode on, a user edit is waiting for
+    /// [`crate::Ui::resolve_property_change`]; nothing is stored yet.
+    #[cfg(feature = "property-grid")]
+    PropertyChanging {
+        widget_id: WidgetId,
+        property: crate::properties::PropertyId,
+        token: crate::properties::ChangeToken,
+        proposed: crate::properties::PropertyValue,
+    },
+    /// A user edit did not apply: the text did not parse for the property's
+    /// type, the model refused it, or the application vetoed it. The editor
+    /// already shows the stored value again.
+    #[cfg(feature = "property-grid")]
+    PropertyEditRejected {
+        widget_id: WidgetId,
+        property: crate::properties::PropertyId,
+        reason: String,
+    },
+    /// Keyboard focus moved to a property's editor, selecting it.
+    #[cfg(feature = "property-grid")]
+    PropertySelected {
+        widget_id: WidgetId,
+        property: Option<crate::properties::PropertyId>,
+    },
+    /// The user changed the text of a styled text widget: at `position` (in
+    /// characters), `deleted` was replaced by `inserted`. The document,
+    /// styling, markers and indicators are already updated.
+    #[cfg(feature = "styled-text")]
+    StyledTextModified {
+        widget_id: WidgetId,
+        position: usize,
+        deleted: String,
+        inserted: String,
+    },
+    /// A user edit moved a styled text document away from its save point
+    /// (`dirty: true`) or back to it.
+    #[cfg(feature = "styled-text")]
+    StyledTextSavePointChanged {
+        widget_id: WidgetId,
+        dirty: bool,
+    },
+    /// A WebView started loading `url`.
+    #[cfg(feature = "webview")]
+    WebViewLoadStarted {
+        widget_id: WidgetId,
+        url: String,
+    },
+    /// A WebView finished loading `url`.
+    #[cfg(feature = "webview")]
+    WebViewLoadFinished {
+        widget_id: WidgetId,
+        url: String,
+    },
+    /// A WebView could not load `url`; `error` is the engine's description.
+    #[cfg(feature = "webview")]
+    WebViewLoadFailed {
+        widget_id: WidgetId,
+        url: String,
+        error: String,
+    },
+    /// A navigation or new window the page asked for was refused by the
+    /// WebView's navigation prefixes (new windows are always refused).
+    #[cfg(feature = "webview")]
+    WebViewNavigationBlocked {
+        widget_id: WidgetId,
+        url: String,
+    },
+    /// The page's title changed.
+    #[cfg(feature = "webview")]
+    WebViewTitleChanged {
+        widget_id: WidgetId,
+        title: String,
+    },
+    /// The page called `window.nativeGui.postMessage(body)`; `source` is the
+    /// URL of the page that sent it. Treat the body as untrusted input.
+    #[cfg(feature = "webview")]
+    WebViewMessage {
+        widget_id: WidgetId,
+        source: String,
+        body: String,
+    },
+    /// A script started by `Ui::webview_evaluate_script` finished: `Ok` holds
+    /// its value as JSON text, `Err` the message of the exception it threw.
+    #[cfg(feature = "webview")]
+    WebViewScriptResult {
+        widget_id: WidgetId,
+        operation: crate::advanced::OperationId,
+        result: Result<String, String>,
+    },
+    /// The engine failed to start or its content process ended; the WebView
+    /// shows nothing until it is created again.
+    #[cfg(feature = "webview")]
+    WebViewEngineFailed {
+        widget_id: WidgetId,
+        error: String,
+    },
 }
 
 impl UiEvent {
@@ -529,6 +634,16 @@ impl UiEvent {
                 | UiEvent::FontSelected { .. }
                 | UiEvent::GridCellEditingFinished { .. }
                 | UiEvent::MenuItemSelected { .. }
-        )
+        ) || self.is_property_action()
+    }
+
+    #[cfg(feature = "property-grid")]
+    fn is_property_action(&self) -> bool {
+        matches!(self, UiEvent::PropertyChanged { .. })
+    }
+
+    #[cfg(not(feature = "property-grid"))]
+    fn is_property_action(&self) -> bool {
+        false
     }
 }

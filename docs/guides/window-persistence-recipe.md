@@ -16,8 +16,6 @@ The default `full` feature does not enable JSON support. Add `serde` to the `nat
 native-gui = { version = "1.0", features = ["serde"] }
 ```
 
-> **Not on crates.io yet.** The 1.0 release has not been published. Until it is, replace `version = "1.0"` with `git = "https://github.com/chrisliebert/native-gui-rs"`, or run `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`.
-
 The geometry types and display-clamping helpers remain available with
 `window-state` alone; the JSON persistence helpers are compiled only when
 `serde` is enabled.

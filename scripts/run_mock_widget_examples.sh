@@ -46,6 +46,11 @@ examples=(
   mock_widget_color_dialog
   mock_widget_font_dialog
   mock_widget_progress_bar
+  mock_widget_rich_text
+  mock_widget_canvas
+  mock_widget_property_grid
+  mock_widget_styled_text
+  mock_widget_webview
   mock_widget_data_list
   mock_widget_data_grid
   mock_widget_toolbar
@@ -151,8 +156,13 @@ trap 'interrupted_signal=129; cleanup' HUP
 trap cleanup EXIT
 
 for example in "${examples[@]}"; do
-  echo "Building: cargo build --example ${example}"
-  cargo build --example "${example}"
+  # The WebView walkthrough needs the opt-in `webview` feature.
+  features=()
+  if [[ "${example}" == "mock_widget_webview" ]]; then
+    features=(--features webview)
+  fi
+  echo "Building: cargo build ${features[*]+${features[*]} }--example ${example}"
+  cargo build ${features[@]+"${features[@]}"} --example "${example}"
 
   exe="${target_dir}/debug/examples/${example}${exe_suffix}"
   if [[ ! -x "${exe}" ]]; then

@@ -1023,45 +1023,39 @@ impl LayoutTree {
                                     _ => None,
                                 }
                             }
-                        } else {
-                            if child_is_row {
-                                let mut avail = match child_style.size.width {
-                                    crate::layout::Dimension::Length(w) => Some(w.max(0.0)),
-                                    crate::layout::Dimension::Percent(pct) => match inner_avail
-                                        .width
-                                    {
-                                        AvailableSpace::Definite(pw) => Some((pw * pct).max(0.0)),
-                                        _ => None,
-                                    },
-                                    crate::layout::Dimension::Auto => match inner_avail.width {
-                                        AvailableSpace::Definite(pw) => {
-                                            let margin_w = lp_margin(child_style.margin.left)
-                                                + lp_margin(child_style.margin.right);
-                                            Some((pw - margin_w).max(0.0))
-                                        }
-                                        _ => None,
-                                    },
-                                };
-                                if let crate::layout::Dimension::Length(max_w) =
-                                    child_style.max_size.width
-                                {
-                                    avail = Some(
-                                        avail.map_or(max_w.max(0.0), |v| v.min(max_w.max(0.0))),
-                                    );
-                                }
-                                if let crate::layout::Dimension::Length(min_w) =
-                                    child_style.min_size.width
-                                {
-                                    avail = Some(
-                                        avail.map_or(min_w.max(0.0), |v| v.max(min_w.max(0.0))),
-                                    );
-                                }
-                                avail
-                            } else {
-                                match child_style.size.height {
-                                    crate::layout::Dimension::Length(h) => Some(h.max(0.0)),
+                        } else if child_is_row {
+                            let mut avail = match child_style.size.width {
+                                crate::layout::Dimension::Length(w) => Some(w.max(0.0)),
+                                crate::layout::Dimension::Percent(pct) => match inner_avail.width {
+                                    AvailableSpace::Definite(pw) => Some((pw * pct).max(0.0)),
                                     _ => None,
-                                }
+                                },
+                                crate::layout::Dimension::Auto => match inner_avail.width {
+                                    AvailableSpace::Definite(pw) => {
+                                        let margin_w = lp_margin(child_style.margin.left)
+                                            + lp_margin(child_style.margin.right);
+                                        Some((pw - margin_w).max(0.0))
+                                    }
+                                    _ => None,
+                                },
+                            };
+                            if let crate::layout::Dimension::Length(max_w) =
+                                child_style.max_size.width
+                            {
+                                avail =
+                                    Some(avail.map_or(max_w.max(0.0), |v| v.min(max_w.max(0.0))));
+                            }
+                            if let crate::layout::Dimension::Length(min_w) =
+                                child_style.min_size.width
+                            {
+                                avail =
+                                    Some(avail.map_or(min_w.max(0.0), |v| v.max(min_w.max(0.0))));
+                            }
+                            avail
+                        } else {
+                            match child_style.size.height {
+                                crate::layout::Dimension::Length(h) => Some(h.max(0.0)),
+                                _ => None,
                             }
                         };
                         let extent = self.intrinsic_extent(

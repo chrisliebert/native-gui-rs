@@ -228,6 +228,23 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::FocusChanged { widget_id, .. }
         | UiEvent::CalendarDateSelected { widget_id, .. }
         | UiEvent::CalendarMonthChanged { widget_id, .. } => Some(*widget_id),
+        #[cfg(feature = "property-grid")]
+        UiEvent::PropertyChanged { widget_id, .. }
+        | UiEvent::PropertyChanging { widget_id, .. }
+        | UiEvent::PropertyEditRejected { widget_id, .. }
+        | UiEvent::PropertySelected { widget_id, .. } => Some(*widget_id),
+        #[cfg(feature = "styled-text")]
+        UiEvent::StyledTextModified { widget_id, .. }
+        | UiEvent::StyledTextSavePointChanged { widget_id, .. } => Some(*widget_id),
+        #[cfg(feature = "webview")]
+        UiEvent::WebViewLoadStarted { widget_id, .. }
+        | UiEvent::WebViewLoadFinished { widget_id, .. }
+        | UiEvent::WebViewLoadFailed { widget_id, .. }
+        | UiEvent::WebViewNavigationBlocked { widget_id, .. }
+        | UiEvent::WebViewTitleChanged { widget_id, .. }
+        | UiEvent::WebViewMessage { widget_id, .. }
+        | UiEvent::WebViewScriptResult { widget_id, .. }
+        | UiEvent::WebViewEngineFailed { widget_id, .. } => Some(*widget_id),
         UiEvent::MenuItemSelected { .. }
         | UiEvent::DialogResponse { .. }
         | UiEvent::FileDialogResponse { .. }

@@ -19,11 +19,15 @@
 //! `gui_calculator`, `gui_controls_lab`) and three demos
 //! (`gui_process_monitor`, `gui_socket_chat`, `gui_spin_control`). Later
 //! batches moved the remaining 15 application builders, the remaining
-//! 17 demo builders, and the 36 widget builders. Every
+//! 17 demo builders, and the widget builders. Every
 //! gallery id now lives here; the Web showcase is a thin delegate and the TUI
 //! runner mounts the same builders in-process. [`SUPPORTED_EXAMPLES`] lists
 //! the feature-independent ids; `gui_widget_image` is media-gated and reported
 //! by [`is_supported`] when `widgets-media` is active.
+
+#[cfg(any(feature = "property-grid", feature = "styled-text"))]
+mod advanced;
+mod rich_canvas;
 
 use native_gui_core::artprov::{render_stock_icon, IconSize};
 #[cfg(feature = "widgets-media")]
@@ -110,6 +114,7 @@ pub const WIDGET_EXAMPLES: &[&str] = &[
     "gui_widget_background_colors",
     "gui_widget_button",
     "gui_widget_calendar",
+    "gui_widget_canvas",
     "gui_widget_checkbox",
     "gui_widget_color_dialog",
     "gui_widget_combo_box",
@@ -129,11 +134,14 @@ pub const WIDGET_EXAMPLES: &[&str] = &[
     "gui_widget_metal_canvas",
     "gui_widget_multi_select",
     "gui_widget_progress_bar",
+    "gui_widget_property_grid",
     "gui_widget_radio_button",
+    "gui_widget_rich_text",
     "gui_widget_separator",
     "gui_widget_slider",
     "gui_widget_spin_box",
     "gui_widget_split_pane",
+    "gui_widget_styled_text",
     "gui_widget_tabs",
     "gui_widget_text_area",
     "gui_widget_text_input",
@@ -141,13 +149,14 @@ pub const WIDGET_EXAMPLES: &[&str] = &[
     "gui_widget_toolbar",
     "gui_widget_tree_view",
     "gui_widget_vulkan_canvas",
+    "gui_widget_webview",
     "gui_widget_window",
 ];
 
 /// Entries in `docs/screenshots/manifest.json`, the catalog the desktop
 /// Example Browser reads (it lists every entry except itself). Held to the
 /// manifest by `apps/native-gui-examples/tests/showcase_sqlite_scene_parity.rs`.
-pub const CATALOG_EXAMPLES: usize = 76;
+pub const CATALOG_EXAMPLES: usize = 81;
 
 /// Every gallery id [`build_scene`] can mount.
 ///
@@ -198,6 +207,7 @@ pub const SUPPORTED_EXAMPLES: &[&str] = &[
     "gui_widget_background_colors",
     "gui_widget_button",
     "gui_widget_calendar",
+    "gui_widget_canvas",
     "gui_widget_checkbox",
     "gui_widget_color_dialog",
     "gui_widget_combo_box",
@@ -217,6 +227,7 @@ pub const SUPPORTED_EXAMPLES: &[&str] = &[
     "gui_widget_multi_select",
     "gui_widget_progress_bar",
     "gui_widget_radio_button",
+    "gui_widget_rich_text",
     "gui_widget_separator",
     "gui_widget_slider",
     "gui_widget_spin_box",
@@ -240,6 +251,8 @@ pub fn is_supported(example: &str) -> bool {
     SUPPORTED_EXAMPLES.contains(&example)
         || example == "gui_sqlite_explorer/er-diagram"
         || (cfg!(feature = "widgets-media") && example == "gui_widget_image")
+        || (cfg!(feature = "property-grid") && example == "gui_widget_property_grid")
+        || (cfg!(feature = "styled-text") && example == "gui_widget_styled_text")
 }
 
 /// Returns the gallery category (`application`, `demo`, or `widget`).
@@ -324,6 +337,7 @@ pub fn build_scene<B: Backend>(ui: &mut Ui<B>, example: &str) -> GuiResult<Showc
         "gui_widget_background_colors" => scene_background_colors(ui)?,
         "gui_widget_button" => scene_button(ui)?,
         "gui_widget_calendar" => scene_calendar(ui)?,
+        "gui_widget_canvas" => rich_canvas::scene_canvas(ui)?,
         "gui_widget_checkbox" => scene_checkbox(ui)?,
         "gui_widget_color_dialog" => scene_color_dialog(ui)?,
         "gui_widget_combo_box" => scene_combo_box(ui)?,
@@ -350,7 +364,30 @@ pub fn build_scene<B: Backend>(ui: &mut Ui<B>, example: &str) -> GuiResult<Showc
         "gui_widget_metal_canvas" => scene_metal_canvas(ui)?,
         "gui_widget_multi_select" => scene_multi_select(ui)?,
         "gui_widget_progress_bar" => scene_progress_bar(ui)?,
+        #[cfg(feature = "property-grid")]
+        "gui_widget_property_grid" => advanced::scene_property_grid(ui)?,
+        #[cfg(not(feature = "property-grid"))]
+        "gui_widget_property_grid" => {
+            return Err(GuiError::Backend(
+                "gui_widget_property_grid requires the property-grid feature".to_owned(),
+            ))
+        }
+        #[cfg(feature = "styled-text")]
+        "gui_widget_styled_text" => advanced::scene_styled_text(ui)?,
+        #[cfg(not(feature = "styled-text"))]
+        "gui_widget_styled_text" => {
+            return Err(GuiError::Backend(
+                "gui_widget_styled_text requires the styled-text feature".to_owned(),
+            ))
+        }
+        "gui_widget_webview" => {
+            return Err(GuiError::UnsupportedCapability(
+                "gui_widget_webview needs a system browser engine, which the Web and TUI lanes do not host"
+                    .to_owned(),
+            ))
+        }
         "gui_widget_radio_button" => scene_radio_button(ui)?,
+        "gui_widget_rich_text" => rich_canvas::scene_rich_text(ui)?,
         "gui_widget_separator" => scene_separator(ui)?,
         "gui_widget_slider" => scene_slider(ui)?,
         "gui_widget_spin_box" => scene_spin_box(ui)?,
@@ -421,6 +458,7 @@ pub fn title_for(example: &str) -> Option<&'static str> {
         "gui_widget_background_colors" => "Widget background colors",
         "gui_widget_button" => "Button widget example",
         "gui_widget_calendar" => "Calendar widget example",
+        "gui_widget_canvas" => "Canvas widget example",
         "gui_widget_checkbox" => "Checkbox widget example",
         "gui_widget_color_dialog" => "ColorDialog widget example",
         "gui_widget_combo_box" => "ComboBox widget example",
@@ -440,7 +478,11 @@ pub fn title_for(example: &str) -> Option<&'static str> {
         "gui_widget_metal_canvas" => "Metal canvas example",
         "gui_widget_multi_select" => "MultiSelect widget example",
         "gui_widget_progress_bar" => "ProgressBar widget example",
+        "gui_widget_property_grid" => "PropertyGrid widget example",
+        "gui_widget_styled_text" => "StyledText widget example",
+        "gui_widget_webview" => "WebView widget example",
         "gui_widget_radio_button" => "RadioButton widget example",
+        "gui_widget_rich_text" => "RichText widget example",
         "gui_widget_separator" => "Separator widget example",
         "gui_widget_slider" => "Slider widget example",
         "gui_widget_spin_box" => "SpinBox widget example",
@@ -7228,7 +7270,7 @@ mod tests {
 
     #[test]
     fn every_supported_builder_matches_its_window_title() {
-        assert_eq!(SUPPORTED_EXAMPLES.len(), 75);
+        assert_eq!(SUPPORTED_EXAMPLES.len(), 77);
         for example in SUPPORTED_EXAMPLES {
             let (ui, scene) = build(example);
             assert_eq!(
@@ -7245,6 +7287,27 @@ mod tests {
         }
     }
 
+    #[cfg(all(feature = "property-grid", feature = "styled-text"))]
+    #[test]
+    fn advanced_control_scenes_mount_with_their_features() {
+        for example in ["gui_widget_property_grid", "gui_widget_styled_text"] {
+            assert!(is_supported(example), "{example}");
+            let (ui, scene) = build(example);
+            assert_eq!(title_for(example), Some(scene.title), "{example}");
+            assert!(ui.widget(scene.window).is_some(), "{example} window");
+            assert!(scene.widget_count >= 5, "{example} mounted a real tree");
+        }
+    }
+
+    #[test]
+    fn webview_scene_refuses_with_a_reason() {
+        assert!(!is_supported("gui_widget_webview"));
+        assert_eq!(category_for("gui_widget_webview"), Some("widget"));
+        let mut ui = Ui::new(MockBackend::default());
+        let error = build_scene(&mut ui, "gui_widget_webview").expect_err("no browser engine");
+        assert!(error.to_string().contains("browser engine"));
+    }
+
     #[test]
     fn categories_cover_all_three_gallery_kinds() {
         for example in APPLICATION_EXAMPLES {
@@ -7258,7 +7321,7 @@ mod tests {
         }
         assert_eq!(APPLICATION_EXAMPLES.len(), 18);
         assert_eq!(DEMO_EXAMPLES.len(), 21);
-        assert_eq!(WIDGET_EXAMPLES.len(), 37);
+        assert_eq!(WIDGET_EXAMPLES.len(), 42);
     }
 
     #[cfg(feature = "widgets-media")]

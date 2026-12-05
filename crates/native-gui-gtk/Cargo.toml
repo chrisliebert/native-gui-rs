@@ -20,6 +20,9 @@ native-gui-core = { workspace = true, default-features = false, features = ["dis
 gtk4 = { workspace = true }
 gdk4-wayland = { workspace = true }
 gdk4-x11 = { workspace = true }
+# WebKitGTK 6 bindings for the opt-in `webview` feature. The bindings are MIT;
+# the webkitgtk-6.0 library they load is LGPL-2.1 and is linked dynamically.
+webkit6 = { workspace = true, optional = true }
 
 [dev-dependencies]
 # Declarative widget-tree contracts are test-only, not backend requirements.
@@ -35,7 +38,15 @@ full = [
 # overrides in src/lib.rs, which surface semantic-native operations and live
 # readback for widgets that are mapped and allocated.
 e2e = []
-property-grid = ["native-gui-core/property-grid"]
+# The WebView widget, hosted by WebKitGTK 6 (needs libwebkitgtk-6.0-dev to build).
+webview = ["native-gui-core/webview", "dep:webkit6"]
+property-grid = [
+    "native-gui-core/property-grid",
+    "widgets-text",
+    "widgets-choice",
+    "widgets-containers",
+    "widgets-pickers",
+]
 widgets-text = ["native-gui-core/widgets-text"]
 widgets-choice = ["native-gui-core/widgets-choice"]
 widgets-range = ["native-gui-core/widgets-range"]

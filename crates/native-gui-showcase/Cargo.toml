@@ -36,6 +36,10 @@ widgets-data = ["native-gui-core/widgets-data"]
 widgets-containers = ["native-gui-core/widgets-containers"]
 widgets-pickers = ["native-gui-core/widgets-pickers"]
 widgets-text = ["native-gui-core/widgets-text"]
+# The advanced-control scenes (PropertyGrid, StyledText) mount only when the
+# lane enables the matching core family.
+property-grid = ["native-gui-core/property-grid"]
+styled-text = ["native-gui-core/styled-text"]
 
 [dev-dependencies]
 native-gui-mock = { workspace = true, default-features = true }

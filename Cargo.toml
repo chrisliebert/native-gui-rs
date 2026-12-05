@@ -72,6 +72,29 @@ windows = { version = "0.62.2", features = [
   "Win32_System_Registry",
 ] }
 windows-core = "0.62.2"
+# WebView engines for the opt-in `webview` feature. Each one is the binding
+# for the platform's own browser engine; none is used by default builds.
+webview2-com = "0.39.1"
+webkit6 = "0.6.1"
+objc2-web-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "objc2-app-kit",
+  "WKFrameInfo",
+  "WKNavigation",
+  "WKNavigationAction",
+  "WKNavigationDelegate",
+  "WKPreferences",
+  "WKScriptMessage",
+  "WKScriptMessageHandler",
+  "WKUIDelegate",
+  "WKUserContentController",
+  "WKUserScript",
+  "WKWebView",
+  "WKWebViewConfiguration",
+  "WKWindowFeatures",
+] }
+block2 = "0.6.1"
 gtk4 = { version = "0.11.4", features = ["v4_14"] }
 gdk4-wayland = "0.11.4"
 gdk4-x11 = "0.11.4"

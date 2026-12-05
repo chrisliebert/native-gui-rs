@@ -35,6 +35,7 @@ native-gui:tests/tui_contracts.rs
 native-gui-cocoa:LICENSE
 native-gui-cocoa:README.md
 native-gui-cocoa:src/lib.rs
+native-gui-cocoa:src/webview.rs
 native-gui-core:LICENSE
 native-gui-core:README.md
 native-gui-core:src/access.rs
@@ -67,13 +68,16 @@ native-gui-core:src/menus.rs
 native-gui-core:src/motion.rs
 native-gui-core:src/pickers.rs
 native-gui-core:src/properties.rs
+native-gui-core:src/property_grid.rs
 native-gui-core:src/routes.rs
 native-gui-core:src/state.rs
+native-gui-core:src/styled_text.rs
 native-gui-core:src/theme.rs
 native-gui-core:src/timer.rs
 native-gui-core:src/toolbar.rs
 native-gui-core:src/tray.rs
 native-gui-core:src/ui.rs
+native-gui-core:src/webview.rs
 native-gui-core:src/widgets.rs
 native-gui-core:src/window_handle.rs
 native-gui-core:src/window_state.rs
@@ -83,6 +87,7 @@ native-gui-gtk:README.md
 native-gui-gtk:src/drop_paths.rs
 native-gui-gtk:src/lib.rs
 native-gui-gtk:src/startup.rs
+native-gui-gtk:src/webview.rs
 native-gui-gtk:src/wrap_layout.rs
 native-gui-host:LICENSE
 native-gui-host:README.md
@@ -101,9 +106,11 @@ native-gui-mock:src/e2e/harness.rs
 native-gui-mock:src/e2e/remote.rs
 native-gui-mock:src/e2e/visual.rs
 native-gui-mock:src/lib.rs
+native-gui-mock:src/webview.rs
 native-gui-showcase:LICENSE
 native-gui-showcase:README.md
 native-gui-showcase:assets/image.png
+native-gui-showcase:src/advanced.rs
 native-gui-showcase:src/lib.rs
 native-gui-tui:LICENSE
 native-gui-tui:README.md
@@ -145,4 +152,5 @@ native-gui-win32:src/lib.rs
 native-gui-win32:src/scroll.rs
 native-gui-win32:src/timer.rs
 native-gui-win32:src/tray.rs
+native-gui-win32:src/webview.rs
 native-gui-win32:src/window.rs

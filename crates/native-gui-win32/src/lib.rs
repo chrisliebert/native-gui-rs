@@ -235,6 +235,8 @@ mod lazy_dll;
 mod scroll;
 mod timer;
 mod tray;
+#[cfg(feature = "webview")]
+mod webview;
 pub mod window;
 
 pub use crate::tray::NativeTrayState;
@@ -5240,6 +5242,10 @@ unsafe extern "system" fn window_proc(
             }
         }
 
+        #[cfg(feature = "webview")]
+        if msg == WM_SIZE {
+            webview::resize_host(hwnd);
+        }
         if msg == WM_SIZE {
             // `WM_SIZE` is a sent message, so the pump never dequeues it; re-post
             // it as a bridged message from top-level windows so the pump can
@@ -11333,9 +11339,10 @@ impl Backend for Win32Backend {
             );
         }
 
-        // SAFETY: WM_SETREDRAW with FALSE suspends control redrawing during batch formatting updates to prevent flicker.
+        // SAFETY: WM_SETREDRAW with FALSE suspends control redrawing during batch formatting updates to prevent flicker. The silent marker keeps any change notification raised by the formatting pass from reaching the app as typed input; it is removed again below.
         unsafe {
             let _ = SendMessageW(hwnd, WM_SETREDRAW, Some(WPARAM(0)), Some(LPARAM(0)));
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_EDIT_SILENT"), Some(HANDLE(hwnd.0)));
         }
 
         // SAFETY: window_text reads the current control text from the UI thread.
@@ -11504,10 +11511,20 @@ impl Backend for Win32Backend {
             );
         }
 
-        // SAFETY: WM_SETREDRAW with TRUE re-enables control redrawing, and InvalidateRect schedules a full repaint.
+        // SAFETY: WM_SETREDRAW with TRUE re-enables control redrawing on the same live HWND, and the silent marker set above is removed from it. Re-enabling redraw does not repaint by itself, and a plain invalidation can sit behind a busy message queue, so RedrawWindow paints the restyled text now.
         unsafe {
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_EDIT_SILENT"));
             let _ = SendMessageW(hwnd, WM_SETREDRAW, Some(WPARAM(1)), Some(LPARAM(0)));
-            let _ = InvalidateRect(Some(hwnd), None, true);
+            let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                Some(hwnd),
+                None,
+                None,
+                windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                    | windows::Win32::Graphics::Gdi::RDW_ERASE
+                    | windows::Win32::Graphics::Gdi::RDW_FRAME
+                    | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN
+                    | windows::Win32::Graphics::Gdi::RDW_UPDATENOW,
+            );
         }
 
         Ok(())
@@ -13617,6 +13634,22 @@ impl Backend for Win32Backend {
         if self.explicit_positions.contains_key(&widget_id) {
             return Ok(());
         }
+        // The native flow starts a group box's children below its caption
+        // band; the shared layout does not know about that band, so add it
+        // here too. Otherwise a child placed by this path sits 18 px higher
+        // than its siblings placed by the flow and slides under the row
+        // above it.
+        #[cfg(feature = "widgets-containers")]
+        let y = if self
+            .widget_parents
+            .get(&widget_id)
+            .and_then(|parent| self.widgets.get(parent))
+            .is_some_and(|parent| parent.kind == WidgetKind::GroupBox)
+        {
+            y + GROUPBOX_TITLE_INSET
+        } else {
+            y
+        };
 
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; values are validated before the synchronous native control update and no borrowed caller buffer is retained.
         unsafe {
@@ -15036,6 +15069,8 @@ impl Backend for Win32Backend {
             Some(widget) => widget.hwnd,
             None => return Err(GuiError::WidgetNotFound(widget_id.0)),
         };
+        #[cfg(feature = "webview")]
+        self.forget_webview(widget_id);
 
         // Drop the per-widget keyboard state with the widget itself.
         self.ime_preedits.remove(&widget_id);
@@ -15402,21 +15437,36 @@ impl Backend for Win32Backend {
             .widgets
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        Ok(
-            if operation == Operation::Click && widget.kind == WidgetKind::Button {
-                Capability::Supported {
-                    mode: InputMode::SemanticNative,
-                }
-            } else {
-                Capability::Unsupported {
-                    reason: format!(
-                        "{} has no Win32 E2E mapping for {:?}",
-                        operation.name(),
-                        widget.kind
-                    ),
-                }
-            },
-        )
+        #[cfg(feature = "widgets-choice")]
+        let is_checkbox = widget.kind == WidgetKind::Checkbox;
+        #[cfg(not(feature = "widgets-choice"))]
+        let is_checkbox = false;
+        #[cfg(feature = "widgets-text")]
+        let is_text_input = matches!(
+            widget.kind,
+            WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+        );
+        #[cfg(not(feature = "widgets-text"))]
+        let is_text_input = false;
+        let supported = match operation {
+            Operation::Click => widget.kind == WidgetKind::Button,
+            Operation::Check | Operation::Checked => is_checkbox,
+            Operation::TypeText | Operation::Text => is_text_input,
+            _ => false,
+        };
+        Ok(if supported {
+            Capability::Supported {
+                mode: InputMode::SemanticNative,
+            }
+        } else {
+            Capability::Unsupported {
+                reason: format!(
+                    "{} has no Win32 E2E mapping for {:?}",
+                    operation.name(),
+                    widget.kind
+                ),
+            }
+        })
     }
 
     fn e2e_click(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -15445,6 +15495,138 @@ impl Backend for Win32Backend {
             SendMessageW(widget.hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
         }
         Ok(())
+    }
+
+    fn e2e_check(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+        #[cfg(feature = "widgets-choice")]
+        {
+            let widget = self
+                .widgets
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            if widget.kind != WidgetKind::Checkbox {
+                return Err(GuiError::UnsupportedWidget("e2e.check"));
+            }
+            let hwnd = widget.hwnd;
+            // SAFETY: The backend owns this live checkbox HWND on the current UI thread; the readiness queries, BM_GETCHECK and BM_CLICK all use scalar, pointer-free payloads.
+            unsafe {
+                if !IsWindowVisible(hwnd).as_bool() || !IsWindowEnabled(hwnd).as_bool() {
+                    return Err(GuiError::Backend(
+                        "e2e.readiness: Win32 checkbox is hidden or disabled".into(),
+                    ));
+                }
+                let state = SendMessageW(hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0)));
+                let is_checked = state.0 as usize != BST_UNCHECKED;
+                if is_checked != checked {
+                    // BM_CLICK runs the same press/release path as a mouse
+                    // click, so the control toggles itself and the parent
+                    // receives BN_CLICKED.
+                    SendMessageW(hwnd, BM_CLICK, Some(WPARAM(0)), Some(LPARAM(0)));
+                }
+            }
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = (widget_id, checked);
+            Err(GuiError::UnsupportedWidget("e2e.check"))
+        }
+    }
+
+    fn e2e_checked(&self, widget_id: WidgetId) -> GuiResult<bool> {
+        #[cfg(feature = "widgets-choice")]
+        {
+            let widget = self
+                .widgets
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            if widget.kind != WidgetKind::Checkbox {
+                return Err(GuiError::UnsupportedWidget("e2e.checked"));
+            }
+            let hwnd = widget.hwnd;
+            let state =
+                // SAFETY: BM_GETCHECK is a synchronous scalar query on a live checkbox HWND owned by this backend.
+                unsafe { SendMessageW(hwnd, BM_GETCHECK, Some(WPARAM(0)), Some(LPARAM(0))) };
+            Ok(state.0 as usize != BST_UNCHECKED)
+        }
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            let _ = widget_id;
+            Err(GuiError::UnsupportedWidget("e2e.checked"))
+        }
+    }
+
+    fn e2e_type_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+        #[cfg(feature = "widgets-text")]
+        {
+            if text.contains('\0') {
+                return Err(GuiError::Backend(
+                    "e2e.invalid_argument: Win32 text cannot contain NUL".into(),
+                ));
+            }
+            let widget = self
+                .widgets
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            let native_text = match widget.kind {
+                WidgetKind::TextInput => text.to_owned(),
+                WidgetKind::TextArea | WidgetKind::RichText => to_multiline_text(text),
+                _ => return Err(GuiError::UnsupportedWidget("e2e.type_text")),
+            };
+            let hwnd = widget.hwnd;
+            const EM_REPLACESEL: u32 = 0x00C2;
+            let wide: Vec<u16> = native_text
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            // SAFETY: The edit HWND is live on the UI thread; `wide` is a NUL-terminated buffer owned by this call that outlives the synchronous EM_REPLACESEL, which replaces the selection exactly as typed input does and raises EN_CHANGE.
+            unsafe {
+                if !IsWindowVisible(hwnd).as_bool() || !IsWindowEnabled(hwnd).as_bool() {
+                    return Err(GuiError::Backend(
+                        "e2e.readiness: Win32 edit is hidden or disabled".into(),
+                    ));
+                }
+                let _ = SetFocus(Some(hwnd));
+                SendMessageW(
+                    hwnd,
+                    EM_REPLACESEL,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(wide.as_ptr() as isize)),
+                );
+            }
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = (widget_id, text);
+            Err(GuiError::UnsupportedWidget("e2e.type_text"))
+        }
+    }
+
+    fn e2e_text(&self, widget_id: WidgetId) -> GuiResult<String> {
+        #[cfg(feature = "widgets-text")]
+        {
+            let widget = self
+                .widgets
+                .get(&widget_id)
+                .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+            if !matches!(
+                widget.kind,
+                WidgetKind::TextInput | WidgetKind::TextArea | WidgetKind::RichText
+            ) {
+                return Err(GuiError::UnsupportedWidget("e2e.text"));
+            }
+            // SAFETY: The edit HWND is live on the UI thread and `window_text` copies its text into an owned buffer.
+            let text = unsafe { window_text(widget.hwnd) };
+            // Multiline edits report CRLF and rich edits may report a lone CR
+            // per paragraph; the app layer always sees `\n`.
+            Ok(from_multiline_text(&text).replace('\r', "\n"))
+        }
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = widget_id;
+            Err(GuiError::UnsupportedWidget("e2e.text"))
+        }
     }
 
     fn e2e_poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
@@ -15998,6 +16180,8 @@ impl Backend for Win32Backend {
         self.flush_pending_edit_start_resync();
         self.flush_pending_scrollbar_updates();
         self.service_due_timers()?;
+        #[cfg(feature = "webview")]
+        self.drain_webview_events();
         // Queued responses (e.g. from modal confirm dialogs or timer events) come first.
         if let Some(event) = self.pending_events.pop_front() {
             return Ok(Some(event));
@@ -16027,6 +16211,8 @@ impl Backend for Win32Backend {
             }
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
+            #[cfg(feature = "webview")]
+            self.drain_webview_events();
 
             if let Some(event) = self.map_message_to_event(&msg) {
                 return Ok(Some(event));
@@ -21543,6 +21729,16 @@ impl Win32Backend {
                         text: from_multiline_text(&window_text(source_hwnd)),
                     })
                 }
+                // RichEdit raises EN_CHANGE once `EM_SETEVENTMASK` includes
+                // `ENM_CHANGE`; programmatic text and formatting updates are
+                // marked silent, so this reports typed edits only.
+                #[cfg(feature = "widgets-text")]
+                WidgetKind::RichText if notification_code == EN_CHANGE => {
+                    Some(UiEvent::TextChanged {
+                        widget_id,
+                        text: from_multiline_text(&window_text(source_hwnd)).replace('\r', "\n"),
+                    })
+                }
                 #[cfg(feature = "widgets-range")]
                 WidgetKind::SpinBox if notification_code == EN_CHANGE => {
                     let value = window_text(source_hwnd).trim().parse::<i32>().unwrap_or(0);
@@ -21874,6 +22070,10 @@ impl Win32Backend {
                 }
             }
         }
+        #[cfg(feature = "webview")]
+        if webview::hosts_webview(widget.hwnd) {
+            return webview::capture_full_content(widget.hwnd, frame_inclusive);
+        }
         // SAFETY: The HWND and GDI/image handles are backend-owned; selected objects remain live through drawing, replacement deselects before release, and the paired cleanup path owns destruction.
         unsafe { capture_hwnd_rgba(widget.hwnd, frame_inclusive) }
     }
@@ -22076,6 +22276,16 @@ fn parse_shortcut_binding(shortcut: &str) -> Option<ShortcutBinding> {
                     "[" => 0xDB,
                     "]" => 0xDD,
                     "`" | "grave" => 0xC0,
+                    "backspace" => 0x08,
+                    "pageup" | "pgup" => 0x21,
+                    "pagedown" | "pgdn" => 0x22,
+                    "end" => 0x23,
+                    "home" => 0x24,
+                    "left" => 0x25,
+                    "up" => 0x26,
+                    "right" => 0x27,
+                    "down" => 0x28,
+                    "insert" | "ins" => 0x2D,
                     _ if other.len() == 1 => other.as_bytes()[0].to_ascii_uppercase() as u16,
                     _ => {
                         let upper = other.to_ascii_uppercase();
@@ -33348,6 +33558,25 @@ mod tests {
         assert_eq!(image_fit_from_code(fit_prop), ImageFit::Cover);
 
         ui.remove(window).ok();
+    }
+
+    /// Arrow and paging keys are valid menu shortcuts (browser-style
+    /// Alt+Left / Alt+Right history commands).
+    #[test]
+    fn navigation_keys_parse_as_shortcuts() {
+        let back = parse_shortcut_binding("Alt+Left").expect("Alt+Left");
+        assert_eq!((back.key_code, back.alt, back.ctrl), (0x25, true, false));
+        let forward = parse_shortcut_binding("Alt+Right").expect("Alt+Right");
+        assert_eq!(forward.key_code, 0x27);
+        assert_eq!(
+            parse_shortcut_binding("Ctrl+Home").map(|b| b.key_code),
+            Some(0x24)
+        );
+        assert_eq!(
+            parse_shortcut_binding("PageDown").map(|b| b.key_code),
+            Some(0x22)
+        );
+        assert!(parse_shortcut_binding("Alt+Sideways").is_none());
     }
 
     /// Runtime evidence: menu-bar captions carry only their label

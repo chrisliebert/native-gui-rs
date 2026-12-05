@@ -21,6 +21,11 @@
       "status": "captured"
     },
     {
+      "feature": "gui_widget_canvas",
+      "screenshot": "screenshots/linux/widgets/gui_widget_canvas.png",
+      "status": "captured"
+    },
+    {
       "feature": "gui_widget_checkbox",
       "screenshot": "screenshots/linux/widgets/gui_widget_checkbox.png",
       "status": "captured"
@@ -116,8 +121,18 @@
       "status": "captured"
     },
     {
+      "feature": "gui_widget_property_grid",
+      "screenshot": "screenshots/linux/widgets/gui_widget_property_grid.png",
+      "status": "captured"
+    },
+    {
       "feature": "gui_widget_radio_button",
       "screenshot": "screenshots/linux/widgets/gui_widget_radio_button.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_rich_text",
+      "screenshot": "screenshots/linux/widgets/gui_widget_rich_text.png",
       "status": "captured"
     },
     {
@@ -138,6 +153,11 @@
     {
       "feature": "gui_widget_split_pane",
       "screenshot": "screenshots/linux/widgets/gui_widget_split_pane.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_styled_text",
+      "screenshot": "screenshots/linux/widgets/gui_widget_styled_text.png",
       "status": "captured"
     },
     {
@@ -173,6 +193,11 @@
     {
       "feature": "gui_widget_vulkan_canvas",
       "screenshot": "screenshots/linux/widgets/gui_widget_vulkan_canvas.png",
+      "status": "captured"
+    },
+    {
+      "feature": "gui_widget_webview",
+      "screenshot": "screenshots/linux/widgets/gui_widget_webview.png",
       "status": "captured"
     },
     {

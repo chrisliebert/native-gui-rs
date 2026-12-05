@@ -27,6 +27,22 @@ pub enum GuiError {
     InvalidLayoutGeometry,
     /// Unsupported layout mode or feature.
     UnsupportedLayoutMode(&'static str),
+    /// A property model rejected an operation (unknown node, read-only
+    /// property, incompatible value, stale change token, ...).
+    Property(crate::properties::PropertyError),
+    /// A styled text document rejected an operation (range outside the
+    /// text, unknown line, read-only document, ...).
+    #[cfg(feature = "styled-text")]
+    StyledText(crate::styled_text::StyledTextError),
+    /// A WebView operation failed (engine missing, invalid URL, ...).
+    #[cfg(feature = "webview")]
+    WebView(crate::webview::WebViewError),
+}
+
+impl From<crate::properties::PropertyError> for GuiError {
+    fn from(error: crate::properties::PropertyError) -> Self {
+        GuiError::Property(error)
+    }
 }
 
 impl GuiError {
@@ -67,6 +83,11 @@ impl Display for GuiError {
             GuiError::InvalidNumericInput => write!(f, "Invalid numeric input in layout"),
             GuiError::InvalidLayoutGeometry => write!(f, "Invalid layout geometry constraints"),
             GuiError::UnsupportedLayoutMode(mode) => write!(f, "Unsupported layout mode: {mode}"),
+            GuiError::Property(error) => write!(f, "Property error: {error}"),
+            #[cfg(feature = "styled-text")]
+            GuiError::StyledText(error) => write!(f, "Styled text error: {error}"),
+            #[cfg(feature = "webview")]
+            GuiError::WebView(error) => write!(f, "WebView error: {error}"),
         }
     }
 }

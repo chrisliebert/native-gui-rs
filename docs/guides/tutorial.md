@@ -109,8 +109,6 @@ gtk-backend = ["native-gui/gtk-backend"]
 cocoa-backend = ["native-gui/cocoa-backend"]
 ```
 
-> **Not on crates.io yet.** The 1.0 release has not been published. Until it is, replace `version = "1.0"` with `git = "https://github.com/chrisliebert/native-gui-rs"`, or run `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`.
-
 No native backend is enabled by default: `cargo run` builds the explicit headless Mock
 fallback, and one feature flag switches in the native window without touching
 the app code. Guard a headless run with `app::has_native_backend()` (or

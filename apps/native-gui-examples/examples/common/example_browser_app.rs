@@ -468,8 +468,9 @@ impl<B: Backend> App<B> for ExampleBrowser {
             _ => "  Headless · Mock  ",
         };
         let counts = format!(
-            "{} available examples (of 76 catalog)   ·   one shared Rust API   ·   native Win32 · GTK4 · Cocoa controls",
-            self.catalog.entries.len()
+            "{} available examples (of {} catalog)   ·   one shared Rust API   ·   native Win32 · GTK4 · Cocoa controls",
+            self.catalog.entries.len(),
+            native_gui_showcase::CATALOG_EXAMPLES
         );
 
         let mut pad_header = WidgetId(0);

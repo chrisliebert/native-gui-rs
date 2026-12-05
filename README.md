@@ -13,7 +13,7 @@
     <img src="docs/screenshots/comparisons/showcase_hero.png" alt="Native GUI: one Rust codebase across Windows 11 Win32, macOS Cocoa, and Linux GTK4" width="100%">
   </a>
   <br>
-  <em>Same Rust app (<a href="apps/native-gui-examples/examples/gui_todo_board.rs"><code>gui_todo_board.rs</code></a>) running with native Windows 11 (Win32), macOS 27 (Cocoa / AppKit), and Linux (GTK4) controls — browse <a href="docs/screenshot-gallery.md">75+ examples in the Screenshot Gallery</a>.</em>
+  <em>Same Rust app (<a href="apps/native-gui-examples/examples/gui_todo_board.rs"><code>gui_todo_board.rs</code></a>) running with native Windows 11 (Win32), macOS 27 (Cocoa / AppKit), and Linux (GTK4) controls — browse <a href="docs/screenshot-gallery.md">81 examples in the Screenshot Gallery</a>.</em>
 </p>
 
 ## Startup, memory and size, measured
@@ -49,7 +49,7 @@
 </table>
 
 <p align="center">
-  👉 <strong>All 75+ runnable examples and widgets are in the <a href="docs/screenshot-gallery.md">Screenshot Gallery</a></strong> (Windows, macOS, Linux, Web, and TUI).
+  👉 <strong>All 81 runnable examples and widgets are in the <a href="docs/screenshot-gallery.md">Screenshot Gallery</a></strong> (Windows, macOS, Linux, Web, and TUI).
 </p>
 
 ---
@@ -58,12 +58,13 @@ If you are building a desktop app in Rust, you should not have to choose between
 
 ### What is Native GUI? (in 10 seconds)
 
-- ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no embedded browser runtime, and no asynchronous IPC serialization bridge. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, for real OS look-and-feel and a small memory footprint. A bare window uses an 11.8 MiB working set and shows up 12.5 ms after launch on x64 (**14.1 ms** and 16.2 MiB on ARM64), against 24.5 MiB (330.4 MiB with its WebView2 processes) and 18.2 ms for a bare Tauri 2 window on x64, whose page loads at 204.7 ms (253.5 ms on ARM64) ([x64 comparison](docs/benchmarks/comparison.md), [ARM64 comparison](docs/benchmarks/comparison-arm64.md)). On macOS the same protocol shows a usable window in 137.9 ms with a 16.11 MiB footprint, at the measured Cocoa / AppKit launch floor (a minimal Swift `NSWindow` `Floor.app` is 128.4 ms on the same helper) ([macOS comparison](docs/benchmarks/comparison-macos.md)). On Linux (GTK4 on X11, same x64 machine, CPU locked at its top turbo clocks) it shows in 102.4 ms, near the measured GTK4 launch floor (a plain C GTK4 window is 93.0 ms on the same helper), against a blank Tauri window at 68.1 ms whose page loads at 857.7 ms; with the opt-in software renderer it shows in 21.2 ms against Tauri's 50.3 ms in the same run ([Linux comparison](docs/benchmarks/comparison-linux.md)). In a 5,000-row grid on x64 an F2 edit shows on screen one display frame (16 ms) later ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)).
+- ⚡ **Zero-IPC, direct-FFI native controls:** No webview shell, no bundled browser runtime, and no asynchronous IPC serialization bridge. An opt-in `webview` feature (off by default) hosts the system engine — WebView2, WKWebView, or WebKitGTK — as a widget. Your application invokes native platform controls (`user32.dll` on Windows, GTK4 on Linux, AppKit on macOS via modern `objc2`) directly via in-process FFI, for real OS look-and-feel and a small memory footprint. A bare window uses an 11.8 MiB working set and shows up 12.5 ms after launch on x64 (**14.1 ms** and 16.2 MiB on ARM64), against 24.5 MiB (330.4 MiB with its WebView2 processes) and 18.2 ms for a bare Tauri 2 window on x64, whose page loads at 204.7 ms (253.5 ms on ARM64) ([x64 comparison](docs/benchmarks/comparison.md), [ARM64 comparison](docs/benchmarks/comparison-arm64.md)). On macOS the same protocol shows a usable window in 137.9 ms with a 16.11 MiB footprint, at the measured Cocoa / AppKit launch floor (a minimal Swift `NSWindow` `Floor.app` is 128.4 ms on the same helper) ([macOS comparison](docs/benchmarks/comparison-macos.md)). On Linux (GTK4 on X11, same x64 machine, CPU locked at its top turbo clocks) it shows in 102.4 ms, near the measured GTK4 launch floor (a plain C GTK4 window is 93.0 ms on the same helper), against a blank Tauri window at 68.1 ms whose page loads at 857.7 ms; with the opt-in software renderer it shows in 21.2 ms against Tauri's 50.3 ms in the same run ([Linux comparison](docs/benchmarks/comparison-linux.md)). In a 5,000-row grid on x64 an F2 edit shows on screen one display frame (16 ms) later ([data-grid comparison](docs/benchmarks/data-grid-comparison.md)).
 - 🎨 **Genuine OS controls:** Win32, GTK4, and Cocoa own control rendering, system font rasterization (Segoe UI, SF Pro, Cantarell), keyboard navigation, IME composition, system menus, native dialogs, and platform accessibility (MSAA/UI Automation, NSAccessibility, AT-SPI2). Not an imitation canvas engine.
 - 🔍 **Sharp on high-DPI screens:** Window layouts, fonts, icons, and canvases scale with the display: 125%, 150%, and 200% on Windows (including when the scale changes while the app is open), Retina on macOS, scale 2 on GTK4, and 2x browsers on the web backend. See the [High-DPI guide](docs/guides/high-dpi.md) for side-by-side screenshots and what your app needs to do.
 - 🧪 **Deterministic headless UI testing in CI:** The built-in `Mock` backend provides a complete, zero-GUI widget graph for deterministic UI testing in CI without a display server, virtual framebuffer (`Xvfb`), or GPU drivers. Test full application workflows, widget hierarchies, layouts, and state transitions in standard `cargo test` runs.
 - 🚀 **Compact binary & lean footprint:** The bare-window example is a **1.19 MiB** exe with the default release profile on Windows x64 (1.03 MiB on ARM64), and about **0.9 MB** with the size-optimized `release-small` profile (Linux GTK4, tools/size-probe 2026-10-03 baseline). That is small enough for lightweight system utilities and background tools.
 - 🪟 **Native GPU boundary:** `VulkanCanvas` provides a host surface for Vulkan rendering beside ordinary controls on supported Win32 and GTK4 lanes; `MetalCanvas` provides a native Apple Metal (`CAMetalLayer`) surface on macOS. Applications can discover capabilities and fall back when a surface isn't available.
+- 📋 **PropertyGrid, StyledText, and WebView:** optional widgets. `advanced-controls` enables `PropertyGrid` and `StyledText`. The separate `webview` feature (off by default) hosts the system engine — WebView2 on Windows, WKWebView on macOS, and WebKitGTK on Linux — as a widget.
 - 📜 **MIT Licensed:** No dual licensing and no commercial-use restrictions.
 
 ---
@@ -165,12 +166,10 @@ assert!(clicked);
 ### Add to Your Project
 
 ```bash
-cargo add native-gui@1.0
+cargo add native-gui
 ```
 
-> **Not on crates.io yet.** The 1.0 release has not been published. Until it is, add the git dependency instead: `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`.
-
-`Cargo.lock` records the resolved version (or, for the git dependency, the commit) for reproducible builds. Enable the matching native backend feature when you are ready to open a window.
+`Cargo.lock` records the resolved version for reproducible builds. With no backend feature, the app runs headlessly on Mock. Enable the matching native backend feature when you are ready to open a window.
 
 Both spellings work for backend features (`gtk` / `gtk-backend`, `win32` / `windows-backend`, `cocoa` / `cocoa-backend`); the examples use the `-backend` form.
 
@@ -444,8 +443,8 @@ flowchart TB
 ## Native Controls & Capabilities
 
 - **Deterministic headless Mock backend:** Built-in headless backend for deterministic UI testing in CI without a display server. Test widgets, layouts, menus, and event flows with zero display dependencies.
-- Shared widget model (34 kinds: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `MetalCanvas`, `Checkbox`, `ComboBox`, `MultiSelect`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`)
-- Shared event model (`UiEvent`) with polling and dispatch
+- Shared widget model (34 core `WidgetKind`s: `Window`, `Container`, `Label`, `Button`, `RadioButton`, `Slider`, `SpinBox`, `Separator`, `GroupBox`, `Tabs`, `Image`, `DatePicker`, `LinkLabel`, `ListView`, `TreeView`, `SplitPane`, `FileChooserDialog`, `AlertDialog`, `TextInput`, `TextArea`, `VulkanCanvas`, `MetalCanvas`, `Checkbox`, `ComboBox`, `MultiSelect`, `ProgressBar`, `DataList`, `DataGrid`, `Canvas`, `ColorDialog`, `FontDialog`, `Toolbar`, `Calendar`, `RichText`, plus `PropertyGrid`, `StyledText`, and `WebView` — 37 widgets in total)
+- Shared event model (`UiEvent`, 77 types) with polling and dispatch
 - Window callbacks (`on_window_close`, `on_window_resize`)
 - Native menu APIs with selection callbacks
 - Container direction control (`Vertical` / `Horizontal`)
@@ -649,9 +648,14 @@ See the complete [Embedding Guide](docs/guides/embedding-native-gui.md) for targ
 - `gui_widget_alert_dialog`
 - `gui_widget_text_input`
 - `gui_widget_text_area`
+- `gui_widget_rich_text`
 - `gui_widget_checkbox`
 - `gui_widget_combo_box`
 - `gui_widget_progress_bar`
+- `gui_widget_canvas`
+- `gui_widget_property_grid`
+- `gui_widget_styled_text`
+- `gui_widget_webview` — opt-in `webview` feature; uses the system engine
 - `gui_spin_control` — checkbox + speed selector control pattern
 
 ### Data Widgets

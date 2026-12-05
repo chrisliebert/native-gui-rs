@@ -189,7 +189,9 @@ a widget does not break that assumption; bypassing the model does.
   equivalence over known kinds, application-visible custom controls must be expressed
   in shared-model terms — `Canvas` scenes plus `Container`s and the existing widgets —
   not with FFI-injected custom HWNDs, GObjects, or NSViews. Lane-specific handles have
-  no Mock analogue, so they silently leave the proven envelope.
+  no Mock analogue, so they silently leave the proven envelope. The `PropertyGrid`
+  inspector (`crates/native-gui-core/src/property_grid.rs`) is a worked example: rows of
+  `Label`s and native editors inside `GroupBox`es, with its own events layered on top.
 - **The escape hatch is explicit and non-portable.** When a control genuinely cannot
   be expressed in the portable model, use the advanced-control substrate
   (`crates/native-gui-core/src/advanced.rs`): the `host_advanced_control` hook, its capability

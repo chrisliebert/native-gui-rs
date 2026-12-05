@@ -84,14 +84,20 @@ pub mod menus;
 pub mod motion;
 pub mod pickers;
 pub mod properties;
+#[cfg(feature = "property-grid")]
+pub mod property_grid;
 #[cfg(feature = "routes")]
 pub mod routes;
 pub mod state;
+#[cfg(feature = "styled-text")]
+pub mod styled_text;
 pub mod theme;
 pub mod timer;
 pub mod toolbar;
 pub mod tray;
 pub mod ui;
+#[cfg(feature = "webview")]
+pub mod webview;
 pub mod widgets;
 pub mod window_handle;
 #[cfg(feature = "window-state")]
@@ -144,8 +150,18 @@ pub use properties::{
     PropertyEvent, PropertyId, PropertyModel, PropertyNode, PropertyNodeKind, PropertyResult,
     PropertyRow, PropertyValue,
 };
+#[cfg(feature = "property-grid")]
+pub use property_grid::{
+    format_property_value, parse_property_text, PropertyEditorWidget, PropertyGridFeatures,
+    DEFAULT_PROPERTY_LABEL_WIDTH, PROPERTY_GRID_FEATURES,
+};
 #[cfg(feature = "routes")]
 pub use routes::Routes;
+#[cfg(feature = "styled-text")]
+pub use styled_text::{
+    builtin_lexer, FindOptions, IndicatorId, JsonLexer, MarkerId, PlainLexer, RustLexer, StyleId,
+    StyleTable, StyledDocument, StyledTextEdit, StyledTextError, StyledTextLexer, StyledTextResult,
+};
 pub use theme::{
     HighContrastPreset, Theme, ThemeCapabilities, ThemeColors, ThemeMode, ThemeOverride,
     ThemeSpacing, ThemeTypography,
@@ -159,6 +175,10 @@ pub use tray::{TrayEvent, TrayIconId, TrayIconSpec};
 pub use ui::{
     Backend, Capability, InputMode, LoopFlow, MetalCanvasHandle, Operation, RunStop, Ui,
     VulkanCanvasHandle,
+};
+#[cfg(feature = "webview")]
+pub use webview::{
+    WebViewBackend, WebViewCommand, WebViewContent, WebViewError, WebViewOptions, WebViewState,
 };
 pub use widgets::{
     abstractable_widget_types, apply_row_ops_to_cells, apply_row_ops_to_items,

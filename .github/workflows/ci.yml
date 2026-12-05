@@ -213,6 +213,28 @@ jobs:
         timeout-minutes: 25
         run: cargo test --features cocoa-backend
 
+      # The PropertyGrid, StyledText and WebView contracts drive the real
+      # toolkit and are behind opt-in features, so the native test runs above
+      # skip them. Windows runners ship the WebView2 Runtime and macOS has
+      # WKWebView, so the WebView contract runs here with no extra packages.
+      - name: Run advanced control contracts
+        if: matrix.backend == 'win32' || matrix.backend == 'cocoa'
+        run: cargo test -p native-gui --no-default-features --features ${{ matrix.features }},e2e,property-grid,styled-text,webview --test property_grid_native --test styled_text_native --test webview_native
+
+      # The same contracts on GTK. WebKitGTK is not on the hosted Ubuntu
+      # image (it needs libwebkitgtk-6.0-dev), so the GTK WebView contract is
+      # left out here and runs locally: see docs/reference/widget-reference.md.
+      - name: Run advanced control contracts (GTK)
+        if: matrix.backend == 'gtk'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: xvfb-run -a cargo test -p native-gui --no-default-features --features gtk-backend,e2e,property-grid,styled-text --test property_grid_native --test styled_text_native
+
+      # The WebView contract on Mock needs no engine.
+      - name: Run WebView contract (Mock)
+        if: matrix.backend == 'mock'
+        run: cargo test -p native-gui --features e2e,webview --test webview_native
+
       # GTK widgets and the backend unit tests require a display. Keep the
       # native test command identical while providing the CI Xvfb display.
       - name: Run GTK tests under Xvfb
@@ -312,11 +334,13 @@ jobs:
 
       # Dogfood report item 2: the tutorial, cookbook and e2e-guide snippets are
       # compiled as doctests (`guide_doctests` in crates/native-gui/src/lib.rs);
-      # the e2e guide needs the `e2e` feature. The drift lint catches stale MSRV
-      # claims and path dependencies on the virtual workspace root.
-      - name: Run guide doctests (e2e guide)
+      # the e2e guide needs the `e2e` feature, and the PropertyGrid, StyledText
+      # and WebView examples in the widget reference need their own features.
+      # The drift lint catches stale MSRV claims and path dependencies on the
+      # virtual workspace root.
+      - name: Run guide doctests (e2e guide, advanced controls, WebView)
         if: matrix.backend == 'mock' && runner.os == 'Linux'
-        run: cargo test -p native-gui --doc --features e2e
+        run: cargo test -p native-gui --doc --features e2e,advanced-controls,webview
 
       - name: Check user-facing doc drift
         if: matrix.backend == 'mock' && runner.os == 'Linux'

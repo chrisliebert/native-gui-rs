@@ -56,6 +56,7 @@ INTENTIONAL_EXCLUSIONS: dict[str, str] = {
     "mock_demo": "legacy scratch demo kept for manual checks only",
     "gui_gpu_paint": "GPU rendering demo; covered by the screenshot lanes",
     "gui_widget_metal_canvas": "macOS Metal canvas demo; covered by the macOS screenshot lane",
+    "gui_widget_webview": "needs the opt-in webview feature (and WebKitGTK on Linux); covered by the screenshot lanes and the webview_native contract",
 }
 
 # Example stem -> known gap with a tracking reference (warns, never fails).

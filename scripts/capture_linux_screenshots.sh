@@ -27,6 +27,16 @@ OUTPUT_DIR="${ROOT_DIR}/docs/screenshots/linux"
 LOG_DIR="${ROOT_DIR}/docs/screenshots/logs"
 STARTUP_DELAY="2.0"
 FEATURE="gtk-backend"
+
+# Cargo features for one example: the WebView example also needs the opt-in
+# `webview` feature (and, on Linux, the WebKitGTK 6.0 development package).
+example_features() {
+  if [[ "$1" == "gui_widget_webview" ]]; then
+    echo "${FEATURE},webview"
+  else
+    echo "${FEATURE}"
+  fi
+}
 CATEGORY="all"
 PREVIEW=0
 SHOWCASE=0
@@ -671,8 +681,8 @@ for example in "${examples[@]}"; do
   # Opening the GTK modal under Xvfb made the Linux atlas cell incomparable.
   auto_open_file_chooser="0"
 
-  echo "[build] cargo build --features ${FEATURE} --example ${example}"
-  if ! (cd "${ROOT_DIR}" && cargo build --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
+  echo "[build] cargo build --features $(example_features "${example}") --example ${example}"
+  if ! (cd "${ROOT_DIR}" && cargo build --features "$(example_features "${example}")" --example "${example}") >>"${log_file}" 2>&1; then
     echo "[fail] ${example}: build failed (see ${log_file})"
     failures=$((failures + 1))
     continue

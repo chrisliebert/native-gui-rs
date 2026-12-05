@@ -22,7 +22,9 @@ The plan covers the Mock, GTK4, Win32, and Cocoa backends. It verifies behaviora
 
 This document originated in September 2026 as the `ADV-003` conformance specification for six control families. Their state in `native-gui` v1.0.0:
 - `ColorDialog`, `FontDialog`, and `Toolbar` are implemented, with runtime coverage tracked in [Platform Testing Matrix](testing-matrix.md) and [Widget Reference](../reference/widget-reference.md).
-- `PropertyGrid`, `StyledText`, and `WebView` are not implemented. The sections below that cover them are the target specification for future work, not a description of shipped behavior.
+- `PropertyGrid` is implemented behind `--features property-grid` as a composition of native controls (`Ui::create_property_grid`): each property row pairs a `Label` with the native editor for its value type inside titled `GroupBox` categories, so Win32, Cocoa, and GTK render it with their own controls and no new widget kind. Section 7 lists which cases it covers today.
+- `StyledText` is implemented behind `--features styled-text` as a native `RichText` control with a shared document model (`Ui::create_styled_text`): lexer styling, undo history, find and replace, line markers and indicators live in `StyledDocument`, and the platform control handles typing, selection, the clipboard and IME. Section 8 lists which cases it covers today.
+- `WebView` is implemented behind `--features webview` on the platform engines (`Ui::create_webview`): WebView2 on Windows, `WKWebView` on macOS, and WebKitGTK 6.0 on Linux, hosted inside a native container. Navigation, history, scripts, a page-to-application message bridge and a deny-by-default navigation policy are shared; Section 9 lists which cases it covers today.
 - Sections 14, 16, 22, and 23 below specify the target JSON manifest schema, runtime capability snapshot schema, and standalone verification script layout (`docs/quality/manifests/`, `docs/quality/provider-metadata.json`, `scripts/check_capability_manifest.py`, `scripts/verify_runtime_snapshot.py`, `tests/advanced_controls/`) proposed under that specification; those standalone schema files and scripts are not shipped in the current workspace, where verification runs through `cargo test`, `scripts/check_all.py`, and the crate contract suites.
 
 ## 2. Result Vocabulary
@@ -139,6 +141,22 @@ Every pairwise family combination compiles in CI. The full Cartesian feature set
 | P9 Extensibility/appearance | PG-P9-001..006 | L1/L2/L3/L4 | Custom codec/editor registration, attributes, swatches/images, theme changes, unsupported editor fallback, and extension teardown are deterministic and panic-free. |
 | P10 Production quality | PG-P10-001..008 | L2-L4/A11Y/PERF/STRESS/COMPAT | 10,000-property fixture, state serialization, diagnostics, accessibility, repeated rebuild, schema migration, examples, and WYSIWYG migration pass on every backend. |
 
+### Current PropertyGrid coverage
+
+The shipped grid covers part of this specification. Unit tests live in `crates/native-gui-core/src/property_grid.rs`; the cross-backend contract is `crates/native-gui/tests/property_grid_native.rs`, which runs the same assertions on Mock and on the host's native backend (GTK under Xvfb, Win32, or Cocoa) and can save a window capture.
+
+| Capability | State | Evidence |
+|---|---|---|
+| P1 Typed property model | Covered | Every built-in value type maps to an editor and round-trips through `format_property_value` / `parse_property_text`; unparsable text emits `PropertyEditRejected` and leaves the model unchanged. |
+| P2 Hierarchy/categories | Partial | Categories render as titled frames, nested categories indent, and the category-free projection keeps IDs and values. Expand and collapse are programmatic (`set_property_expanded`); there is no user-facing disclosure toggle yet. |
+| P3 Native editors | Partial | Text, number, path, and aggregate values use `TextInput` (commit on Enter or focus loss, Escape restores); booleans use `Checkbox`, enums `ComboBox`, flags `MultiSelect`, dates `DatePicker`, colors a `ColorDialog` button. Read-only rows are disabled. Custom editors are not supported. |
+| P4 Mutation/lookup | Partial | `update_property_grid` refreshes editors in place and rebuilds rows when the shape changes; stale IDs fail with `PropertyError`. |
+| P5 Validation/events | Covered | `PropertyChanging` precedes `PropertyChanged` when veto is on; `resolve_property_change` accepts or rolls back; rejected edits never emit `PropertyChanged`; programmatic writes are silent. |
+| P6 Selection | Partial | Single selection through `select_property` and editor focus (`PropertySelected`). Multi-selection is not supported. |
+| P7 Columns/splitters | Partial | Two columns with a configurable label width (`set_property_grid_label_width`); no draggable splitter. |
+| P8 Sort/filter/batch | Partial | Categorized and category-free views in model order; batch edits go through one `update_property_grid` call. No sorting or filtering. |
+| P9, P10 | Not covered | No custom codecs or editors, no virtualization (every row is a native control), no state serialization. |
+
 Initial performance targets to ratify on the first reference run: populate 10,000 simple properties in at most 1,000 ms, commit a visible edit at p95 at most 50 ms, and avoid work proportional to 10,000 for a single visible-row edit. Accepted baselines then carry the no-regression gate.
 
 ## 8. StyledText Cases
@@ -166,6 +184,27 @@ Initial performance targets to ratify on the first reference run: populate 10,00
 
 Fixed performance fixture: UTF-8 source corpus of at least 5 MiB and 200,000 logical lines with long lines, mixed EOLs, combining marks, emoji, CJK, and foldable syntax. Initial targets to ratify: load at most 2 seconds, visible edit-to-paint p95 at most 50 ms, incremental style request p95 at most 100 ms, and resident memory at most 10 times UTF-8 input size excluding the shared provider binary.
 
+### Current StyledText coverage
+
+The shipped editor covers part of this specification. Unit tests live in `crates/native-gui-core/src/styled_text.rs`; the cross-backend contract is `crates/native-gui/tests/styled_text_native.rs`, which runs the same assertions on Mock and on the host's native backend (GTK under Xvfb, Win32, or Cocoa) and can save a window capture.
+
+| Capability | State | Evidence |
+|---|---|---|
+| S1 Document editing | Covered | Insert, delete, replace, append, set and load with character positions; NUL and out-of-range edits are rejected; read-only documents refuse edits and revert typing in the control. |
+| S2 Caret/selection | Partial | Line/column conversion, caret query, go to line, and the selection through `Ui::text_selection`. No point mapping or ensure-visible API. |
+| S3 Undo/save points | Covered | Undo and redo, nested groups, keystroke coalescing that breaks at word starts, redo truncation, and save-point dirty transitions; native typing and API edits share one history. The platform's own undo shortcut stays with the native control and arrives as a user edit. |
+| S4 Search/replace | Partial | Forward and backward find with case and whole-word options, wrapping find from the selection, and replace-all as one undo step. No regular expressions. |
+| S5 Clipboard/commands | Platform | Cut, copy, paste and select-all are the native control's own commands. No custom keymap. |
+| S6 EOL/tabs/indentation | Partial | CRLF and CR normalize to LF on load, insert and paste; indent and dedent of line ranges with a configurable unit. No visible whitespace or indent guides. |
+| S7 View control | Not covered | Wrapping, zoom and scrolling follow the native control's defaults. |
+| S8 Style definitions | Covered | Named style table with foreground, background, bold, italic, underline and strikethrough; the application's definitions win over a lexer's suggestions. |
+| S9 Lexing | Partial | Plain, Rust and JSON lexers and a `StyledTextLexer` trait for custom ones; the whole document is restyled after each edit and only changed runs are pushed. No Markdown lexer and no incremental lexing. |
+| S10 Core events | Partial | `StyledTextModified` (position, deleted, inserted) and `StyledTextSavePointChanged`; programmatic changes are silent. No before-change event or event masks. |
+| S11 Margins/markers | Partial | Line markers shade a line's background, move with edits, and support next/previous queries. No margins or line numbers. |
+| S12 Indicators/annotations | Partial | Range indicators layer a style, track edits, disappear with their text, and support hit-testing. No line annotations. |
+| S13-S17 | Not covered | Folding, completion lists, call tips, multiple selections and shared documents. |
+| S18 Production quality | Partial | IME, accessibility and Unicode input come from the native control; no performance baseline yet. |
+
 ## 9. WebView Cases
 
 All network-independent CI cases use a repository-owned local HTTP fixture bound to loopback on an ephemeral port. External internet access is forbidden in required tests.
@@ -186,6 +225,25 @@ All network-independent CI cases use a repository-owned local HTTP fixture bound
 | W12 Production quality | WV-W12-001..012 | L0-L4/A11Y/SEC/PERF/STRESS/COMPAT | Runtime loss/crash report, accessibility, offline determinism, data-clear result, documentation/OAuth examples, 24-hour soak, provider upgrade/rollback, deployment, SBOM, screenshot, and support matrix pass. |
 
 Initial local-fixture targets to ratify: created-to-ready p95 at most 3 seconds, local simple-page load p95 at most 2 seconds after provider warm-up, script and host-message round-trip p95 at most 100 ms for a 1 KiB payload, and no unbounded queue growth during a 10,000-message flood test.
+
+### Current WebView coverage
+
+The shipped WebView covers part of this specification. Unit tests live in `crates/native-gui-core/src/webview.rs`; the cross-backend contract is `crates/native-gui/tests/webview_native.rs`, which runs the same assertions on Mock and on the host's engine (WebKitGTK under Xvfb, WebView2, or `WKWebView`) and reports the engine and version it ran against. The contract loads `data:` URLs and inline HTML only, so it needs no network; a refused loopback port stands in for an offline server.
+
+| Capability | State | Evidence |
+|---|---|---|
+| W1 Lifecycle/capabilities | Partial | `webview_engine` reports the engine name and version; a missing WebView2 Runtime returns `RuntimeUnavailable` with install guidance; WebView2 calls made before the engine is ready are queued in order; removing the host closes the view. No profile report or recreate-after-crash test. |
+| W2 Navigation/content | Partial | URL and HTML loads with a base URL, reload, stop, URL, title and loading state, URL validation, and load failure with the engine's message. No redirect, relative-asset or file-URL cases. |
+| W3 Policy/errors | Partial | Page-started navigations are checked against URL prefixes and refused with `WebViewNavigationBlocked`; new-window requests are always refused; permission requests are denied. No download, fullscreen or close-request handling. |
+| W4 History | Covered | Back and forward state and commands across two loads, with no policy check on history moves. On WebKitGTK an inline HTML document is not a history entry. |
+| W5 Page interaction | Not covered | No find, zoom, selection or clipboard API. |
+| W6 Async scripts | Partial | Results return as JSON, exceptions as text, matched to the call by `OperationId`. No timeout, cancellation or size limit. |
+| W7 Messaging/user scripts | Partial | `window.nativeGui` is injected at document start in the top frame; page-to-application and application-to-page messages; subframe messages are ignored. No per-origin allow list or flood control. |
+| W8 Local content | Partial | Inline HTML served at an application-chosen base URL (WebView2 answers it through a resource handler). No custom scheme or virtual host mapping. |
+| W9 Security/profiles | Partial | Custom user agent; WebView2 keeps its data folder under the per-user local application data directory. No ephemeral or separate profiles and no clear-data API. |
+| W10 Browser controls | Partial | Developer tools can be turned on. No API to open them or to change accelerators or the context menu. |
+| W11 Print/PDF | Not covered | |
+| W12 Production quality | Partial | Content-process termination is reported as `WebViewEngineFailed`; gallery screenshots on all three desktop lanes. No soak, accessibility audit or deployment guide. |
 
 ## 10. ColorDialog Cases
 

@@ -201,7 +201,7 @@ impl fmt::Display for OperationId {
 
 impl<B: Backend> Ui<B> {
     /// Allocates the next operation id and marks it pending.
-    #[cfg(feature = "property-grid")]
+    #[cfg(any(feature = "property-grid", feature = "webview"))]
     pub(crate) fn allocate_operation_id(&mut self) -> OperationId {
         let id = OperationId(self.next_operation_id);
         self.next_operation_id = self.next_operation_id.saturating_add(1);

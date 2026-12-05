@@ -28,7 +28,14 @@ full = [
 ]
 e2e = ["serde"]
 serde = ["dep:serde", "dep:serde_json", "native-gui-core/serde"]
-property-grid = ["native-gui-core/property-grid"]
+property-grid = [
+    "native-gui-core/property-grid",
+    "widgets-text",
+    "widgets-choice",
+    "widgets-containers",
+    "widgets-pickers",
+]
+webview = ["native-gui-core/webview"]
 windows-backend = []
 gtk-backend = []
 cocoa-backend = []

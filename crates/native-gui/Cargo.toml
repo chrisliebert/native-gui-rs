@@ -192,14 +192,28 @@ tui-backend = ["tui", "e2e"]
 # longer depends on `ash`, so this flag is a no-op compatibility shim.
 vulkan-demo = []
 property-grid = [
+    "widgets-text",
+    "widgets-choice",
+    "widgets-containers",
+    "widgets-pickers",
     "native-gui-core/property-grid",
     "native-gui-mock?/property-grid",
     "native-gui-gtk?/property-grid",
     "native-gui-win32?/property-grid",
 ]
-styled-text = ["native-gui-core/styled-text"]
-webview = ["native-gui-core/webview"]
-advanced-controls = ["native-gui-core/advanced-controls", "property-grid"]
+styled-text = ["widgets-text", "native-gui-core/styled-text"]
+# The WebView widget uses each platform's own browser engine: WebView2 on
+# Windows, WKWebView on macOS and WebKitGTK 6 on Linux (which needs the
+# libwebkitgtk-6.0-dev package to build). It stays out of `advanced-controls`
+# so that aggregate never needs a browser engine.
+webview = [
+    "native-gui-core/webview",
+    "native-gui-mock?/webview",
+    "native-gui-gtk?/webview",
+    "native-gui-win32?/webview",
+    "native-gui-cocoa?/webview",
+]
+advanced-controls = ["native-gui-core/advanced-controls", "property-grid", "styled-text"]
 bench = ["dep:criterion"]
 
 [[bench]]
@@ -248,6 +262,21 @@ required-features = ["e2e", "widgets-text", "widgets-choice", "widgets-range", "
 [[test]]
 name = "file_dialog"
 required-features = ["mock", "widgets-pickers"]
+
+[[test]]
+name = "property_grid_native"
+harness = false
+required-features = ["e2e", "property-grid"]
+
+[[test]]
+name = "styled_text_native"
+harness = false
+required-features = ["e2e", "styled-text"]
+
+[[test]]
+name = "webview_native"
+harness = false
+required-features = ["e2e", "webview"]
 
 [[test]]
 name = "functional_flow"

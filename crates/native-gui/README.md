@@ -2,7 +2,7 @@
 
 **Native cross-platform GUI framework in Rust using real operating-system controls.**
 
-Write one Rust application against `native_gui::prelude::*` and compile directly to **Win32** (Windows), **GTK4** (Linux), **Cocoa/AppKit** (macOS), **Web/DOM** (`wasm32-unknown-unknown`), **TUI** (headless cell grid), or the deterministic **Mock** backend for unit and end-to-end testing—with no JavaScript runtime, browser engine, or custom software rasterizer bundled into desktop builds.
+Write one Rust application against `native_gui::prelude::*` and compile directly to **Win32** (Windows), **GTK4** (Linux), **Cocoa/AppKit** (macOS), **Web/DOM** (`wasm32-unknown-unknown`), **TUI** (headless cell grid), or the deterministic **Mock** backend for unit and end-to-end testing—with no JavaScript runtime or custom software rasterizer bundled into desktop builds. An opt-in `webview` feature (off by default) hosts the system engine (WebView2, WKWebView, or WebKitGTK).
 
 ## Installation
 
@@ -10,8 +10,6 @@ Write one Rust application against `native_gui::prelude::*` and compile directly
 [dependencies]
 native-gui = "1.0"
 ```
-
-> **Not on crates.io yet.** The 1.0 release has not been published. Until it is, add the git dependency instead: `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`.
 
 Default features include the core widget set and the headless `MockBackend` so `cargo test` runs everywhere out of the box. Enable the native backend feature for your target platform when building desktop binaries:
 

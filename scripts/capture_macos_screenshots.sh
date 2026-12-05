@@ -196,6 +196,16 @@ EXTRA_WIDGET_EXAMPLES=(gui_dialog_confirm)
 # lane skips it rather than reporting a permanent failure.
 MACOS_UNSUPPORTED_EXAMPLES=(gui_widget_vulkan_canvas)
 
+# Cargo features for one example: the WebView example also needs the opt-in
+# `webview` feature (and, on Linux, the WebKitGTK 6.0 development package).
+example_features() {
+  if [[ "$1" == "gui_widget_webview" ]]; then
+    echo "${FEATURE},webview"
+  else
+    echo "${FEATURE}"
+  fi
+}
+
 # True when the argument is one of the macOS-unsupported examples.
 is_unsupported_example() {
   local candidate="$1" skipped
@@ -811,8 +821,8 @@ for example in "${examples[@]+"${examples[@]}"}"; do
   fi
 
   if [[ "${SKIP_BUILD}" != "1" ]]; then
-    echo "[build] cargo build -p native-gui-examples --features ${FEATURE} --example ${example}"
-    if ! (cd "${ROOT_DIR}" && cargo build -p native-gui-examples --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
+    echo "[build] cargo build -p native-gui-examples --features $(example_features "${example}") --example ${example}"
+    if ! (cd "${ROOT_DIR}" && cargo build -p native-gui-examples --features "$(example_features "${example}")" --example "${example}") >>"${log_file}" 2>&1; then
       echo "[fail] ${example}: build failed (see ${log_file})"
       failures=$((failures + 1))
       continue
@@ -895,7 +905,7 @@ for example in "${examples[@]+"${examples[@]}"}"; do
     wait "${app_pid}" 2>/dev/null || true
     if (( launch_attempt == 1 )) && grep -q "requires a native backend" "${log_file}" 2>/dev/null; then
       echo "[retry] ${example}: staged binary was rebuilt with default features; rebuilding"
-      if (cd "${ROOT_DIR}" && cargo build -p native-gui-examples --features "${FEATURE}" --example "${example}") >>"${log_file}" 2>&1; then
+      if (cd "${ROOT_DIR}" && cargo build -p native-gui-examples --features "$(example_features "${example}")" --example "${example}") >>"${log_file}" 2>&1; then
         cp -f "${exe}" "${staged_exe}"
         launch_example
         launch_attempt=$((launch_attempt + 1))

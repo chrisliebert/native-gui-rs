@@ -45,6 +45,8 @@ native-gui-showcase = { path = "../../crates/native-gui-showcase", features = [
   "widgets-containers",
   "widgets-pickers",
   "widgets-text",
+  "property-grid",
+  "styled-text",
 ] }
 
 [target.'cfg(windows)'.dev-dependencies]
@@ -101,6 +103,16 @@ property-grid = ["native-gui/property-grid"]
 styled-text = ["native-gui/styled-text"]
 webview = ["native-gui/webview"]
 advanced-controls = ["native-gui/advanced-controls"]
+
+# The WebView example needs the opt-in `webview` feature (a system web
+# engine; on Linux the webkitgtk-6.0 development package).
+[[example]]
+name = "gui_widget_webview"
+required-features = ["webview"]
+
+[[example]]
+name = "mock_widget_webview"
+required-features = ["webview"]
 
 # These suites are meaningful only with `e2e`. Declaring
 # the requirement makes cargo fail loudly ("target `<name>` in package

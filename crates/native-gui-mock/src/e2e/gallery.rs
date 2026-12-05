@@ -82,7 +82,7 @@ pub fn standard_gallery_scenarios() -> Vec<GalleryScenarioSpec> {
             title: "ColorPickerDialog",
             category: "widget",
             description: "Color picker dialog featuring custom palette swatches, RGB channel controls, and live color preview.",
-            widget_doc: "reference/widget-reference.md#color-dialog",
+            widget_doc: "reference/widget-reference.md#colordialog",
         },
         #[cfg(feature = "widgets-pickers")]
         GalleryScenarioSpec {
@@ -90,7 +90,7 @@ pub fn standard_gallery_scenarios() -> Vec<GalleryScenarioSpec> {
             title: "FontPickerDialog",
             category: "widget",
             description: "Font chooser dialog selecting family, point size, bold/italic styles, and live preview rendering.",
-            widget_doc: "reference/widget-reference.md#font-dialog",
+            widget_doc: "reference/widget-reference.md#fontdialog",
         },
         GalleryScenarioSpec {
             id: "gui_form_validation",

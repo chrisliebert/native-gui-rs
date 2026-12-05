@@ -1,6 +1,6 @@
 {
   "version": "1.0",
-  "last_updated": "2026-11-30T17:33:06.968459+00:00",
+  "last_updated": "2026-12-04T23:34:53.282635+00:00",
   "platforms": [
     {
       "id": "windows",
@@ -40,24 +40,24 @@
   ],
   "summary": {
     "windows": {
-      "captured": 75,
-      "total": 76
+      "captured": 80,
+      "total": 81
     },
     "macos": {
-      "captured": 75,
-      "total": 76
+      "captured": 80,
+      "total": 81
     },
     "linux": {
-      "captured": 75,
-      "total": 76
+      "captured": 80,
+      "total": 81
     },
     "web": {
-      "captured": 76,
-      "total": 76
+      "captured": 80,
+      "total": 81
     },
     "tui": {
-      "captured": 76,
-      "total": 76
+      "captured": 80,
+      "total": 81
     }
   },
   "entries": [
@@ -100,7 +100,7 @@
       "title": "Stock Art Provider",
       "category": "demo",
       "description": "Role-based stock icons resolved per DPI variant (small/large) and theme mode (light/dark), plus the lane's native system-art tier with typed `UnsupportedCapability` gaps.",
-      "widget_doc": "reference/widget-reference.md#stock-art-and-icon-provider-cap-004d",
+      "widget_doc": "reference/widget-reference.md#stock-art-and-icon-provider",
       "platforms": {
         "windows": {
           "status": "captured",
@@ -1329,7 +1329,7 @@
         "windows": {
           "status": "captured",
           "path": "screenshots/windows/widgets/gui_tray_icon.png",
-          "size_bytes": 11915
+          "size_bytes": 8321
         },
         "macos": {
           "status": "captured",
@@ -1486,6 +1486,40 @@
           "status": "captured",
           "path": "screenshots/tui/widgets/gui_widget_calendar.png",
           "size_bytes": 983567
+        }
+      }
+    },
+    {
+      "id": "gui_widget_canvas",
+      "title": "Canvas",
+      "category": "widget",
+      "description": "Retained drawing surface with shapes, lines and text; clicking drops a marker through pointer events.",
+      "widget_doc": "reference/widget-reference.md#canvas",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_canvas.png",
+          "size_bytes": 6802
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_canvas.png",
+          "size_bytes": 96417
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_canvas.png",
+          "size_bytes": 11251
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_canvas.png",
+          "size_bytes": 14229
+        },
+        "tui": {
+          "status": "captured",
+          "path": "screenshots/tui/widgets/gui_widget_canvas.png",
+          "size_bytes": 1452
         }
       }
     },
@@ -2136,6 +2170,40 @@
       }
     },
     {
+      "id": "gui_widget_property_grid",
+      "title": "PropertyGrid",
+      "category": "widget",
+      "description": "Inspector-style name/value grid with categories, typed native editors, validation, and categorized or flat views.",
+      "widget_doc": "reference/widget-reference.md#propertygrid",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_property_grid.png",
+          "size_bytes": 14336
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_property_grid.png",
+          "size_bytes": 96758
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_property_grid.png",
+          "size_bytes": 34374
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_property_grid.png",
+          "size_bytes": 29453
+        },
+        "tui": {
+          "status": "captured",
+          "path": "screenshots/tui/widgets/gui_widget_property_grid.png",
+          "size_bytes": 2901
+        }
+      }
+    },
+    {
       "id": "gui_widget_radio_button",
       "title": "RadioButton",
       "category": "widget",
@@ -2166,6 +2234,40 @@
           "status": "captured",
           "path": "screenshots/tui/widgets/gui_widget_radio_button.png",
           "size_bytes": 983567
+        }
+      }
+    },
+    {
+      "id": "gui_widget_rich_text",
+      "title": "RichText",
+      "category": "widget",
+      "description": "Editable styled document with bold, italic, underline, links and highlights, plus a format toolbar that styles the selection.",
+      "widget_doc": "reference/widget-reference.md#richtext",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_rich_text.png",
+          "size_bytes": 8798
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_rich_text.png",
+          "size_bytes": 72631
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_rich_text.png",
+          "size_bytes": 20474
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_rich_text.png",
+          "size_bytes": 20701
+        },
+        "tui": {
+          "status": "captured",
+          "path": "screenshots/tui/widgets/gui_widget_rich_text.png",
+          "size_bytes": 2280
         }
       }
     },
@@ -2302,6 +2404,40 @@
           "status": "captured",
           "path": "screenshots/tui/widgets/gui_widget_split_pane.png",
           "size_bytes": 983567
+        }
+      }
+    },
+    {
+      "id": "gui_widget_styled_text",
+      "title": "StyledText",
+      "category": "widget",
+      "description": "Code editor with built-in lexers, line markers, range indicators, find, and grouped undo/redo.",
+      "widget_doc": "reference/widget-reference.md#styledtext",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_styled_text.png",
+          "size_bytes": 13538
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_styled_text.png",
+          "size_bytes": 115840
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_styled_text.png",
+          "size_bytes": 33990
+        },
+        "web": {
+          "status": "captured",
+          "path": "screenshots/web/widgets/gui_widget_styled_text.png",
+          "size_bytes": 30570
+        },
+        "tui": {
+          "status": "captured",
+          "path": "screenshots/tui/widgets/gui_widget_styled_text.png",
+          "size_bytes": 3319
         }
       }
     },
@@ -2540,6 +2676,40 @@
           "status": "captured",
           "path": "screenshots/tui/widgets/gui_widget_vulkan_canvas.png",
           "size_bytes": 983567
+        }
+      }
+    },
+    {
+      "id": "gui_widget_webview",
+      "title": "WebView",
+      "category": "widget",
+      "description": "Embedded system browser engine with navigation policy, history, script evaluation, and a message bridge (opt-in `webview` feature).",
+      "widget_doc": "reference/widget-reference.md#webview",
+      "platforms": {
+        "windows": {
+          "status": "captured",
+          "path": "screenshots/windows/widgets/gui_widget_webview.png",
+          "size_bytes": 29837
+        },
+        "macos": {
+          "status": "captured",
+          "path": "screenshots/macos/widgets/gui_widget_webview.png",
+          "size_bytes": 310110
+        },
+        "linux": {
+          "status": "captured",
+          "path": "screenshots/linux/widgets/gui_widget_webview.png",
+          "size_bytes": 43792
+        },
+        "web": {
+          "status": "unsupported",
+          "path": null,
+          "size_bytes": 0
+        },
+        "tui": {
+          "status": "unsupported",
+          "path": null,
+          "size_bytes": 0
         }
       }
     },

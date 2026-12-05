@@ -45,7 +45,7 @@ In addition to core desktop rendering, Native GUI v1.0 includes an application h
 ### 2.3 Non-goals
 
 - No software-drawn widget imitation or canvas-blob rendering on desktop: Native GUI creates genuine Win32, GTK4, and AppKit controls.
-- No heavy webview or Electron shells for desktop applications: core controls are genuinely native (an optional `WebView` family under `advanced-controls` remains deferred per the internal `wv-001-webview-entry-gate-spike` doc).
+- No heavy webview or Electron shells for desktop applications: core controls are genuinely native (the optional `WebView` family hosts the system browser engine for web content inside a native window; it is off by default behind `webview`).
 - No web canvas blobs: `native-gui-web` generates authentic semantic HTML5 DOM nodes (`<button>`, `<input>`, `<dialog>`, etc.) that interact naturally with browser accessibility trees and CSS.
 - No cloud-hosted visual designer: `native-gui-builder` is distributed as a standalone local desktop application built on Native GUI itself.
 - No non-Rust language bindings in core (e.g. C FFI, Python, JavaScript): Native GUI is engineered natively for the Rust ecosystem.
@@ -100,7 +100,7 @@ The core widget model in `crates/native-gui-core/src/widgets.rs` defines **34 di
 
 Beyond those 34 `WidgetKind` variants, `native-gui-core` also provides:
 
-- **Advanced Control Substrates** (`advanced.rs` / `properties.rs`, behind `property-grid`, `styled-text`, `webview`, `advanced-controls`): `AdvancedFamily` host extension traits and `PropertyGrid` typed model/transactional substrate (`StyledText` and `WebView` are not implemented).
+- **Advanced Control Substrates** (`advanced.rs` / `properties.rs`, behind `property-grid`, `styled-text`, `webview`, `advanced-controls`): `AdvancedFamily` host extension traits, the `PropertyGrid` typed model/transactional substrate, a `PropertyGrid` inspector (`property_grid.rs`) composed from native editor widgets, a `StyledText` editor (`styled_text.rs`) that pairs a native `RichText` control with a shared document model, and a `WebView` (`webview.rs`) on the platform browser engine.
 - **System Integrations**: `TrayIcon` application service (`tray.rs`, `TrayIconSpec` for Windows notification area / FreeDesktop StatusNotifierItem / AppKit `NSStatusItem`) and `StockIcon` / `IconRole` (`artprov.rs` platform stock art provider).
 
 ### 4.2 Multi-backend engine support (Priority: P0)
@@ -223,7 +223,7 @@ The abstraction layer supports six first-party backends:
 
 ### 5.1 Entry points & first-time developer flow
 
-- Add Native GUI to any Cargo project: `cargo add native-gui` (not on crates.io yet; until the 1.0 release is published, use `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`). Default features (`default = ["full"]`) enable the core modules, all 8 widget families, and the headless `mock` backend; no native OS backend is enabled by default, so desktop builds select a backend feature such as `windows-backend`, `gtk-backend`, or `cocoa-backend`.
+- Add Native GUI to any Cargo project: `cargo add native-gui`. Default features (`default = ["full"]`) enable the core modules, all 8 widget families, and the headless `mock` backend; no native OS backend is enabled by default, so desktop builds select a backend feature such as `windows-backend`, `gtk-backend`, or `cocoa-backend`.
 - For lean applications, disable default features and pick desired families: `native-gui = { version = "1.0", default-features = false, features = ["widgets-text", "widgets-containers", "windows-backend"] }`.
 - Follow `docs/guides/tutorial.md` to construct a complete desktop window in minutes.
 - Explore 76 `gui_*` native examples (including 72 `mock_*` headless twins) in `apps/native-gui-examples/examples/`.
@@ -661,7 +661,7 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 - **Acceptance criteria**:
   - `RichText` supports text formatting runs, caret selection, and styled editing across supported backends.
   - `TrayIcon` renders stock 32-bit ARGB icons in the Windows notification area, FreeDesktop panel trays via DBusMenu, and the macOS status bar.
-  - `PropertyGrid` provides a typed property model, transactional editing, and `AdvancedFamily` host extension seam under `--features property-grid`, while native inline cell editors, `StyledText` and `WebView` are not implemented.
+  - `PropertyGrid` provides a typed property model, transactional editing, an `AdvancedFamily` host extension seam, and `Ui::create_property_grid`, which renders the model with native editor widgets (text field, checkbox, combo box, list, date picker, color button) under `--features property-grid`; `StyledText` provides lexer styling, undo history, find and replace, markers and indicators over a native rich text control under `--features styled-text`; `WebView` hosts WebView2, `WKWebView` or WebKitGTK 6.0 with loads, history, scripts, a message bridge and a navigation policy under `--features webview`.
 
 ### 10.30. Integrate with external graphics engines via Raw Window Handle 0.6
 

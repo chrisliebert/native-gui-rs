@@ -4,7 +4,7 @@
 //! headless Mock backend for tests.
 //!
 //! - **Native controls**: real Win32 `HWND`, GTK4 `GtkWidget`, and AppKit
-//!   `NSView` widgets — no embedded browser engine.
+//!   `NSView` widgets. There is no embedded browser engine unless you enable the opt-in `webview` feature, which hosts the system engine (WebView2, WKWebView, or WebKitGTK).
 //! - **One API**: an [`App`] built against [`ui::Ui`] runs unchanged on every
 //!   backend, including the headless Mock used in unit and e2e tests.
 //!
@@ -129,6 +129,9 @@ mod guide_doctests {
 
     #[doc = include_str!("../../../docs/guides/cookbook.md")]
     struct Cookbook;
+
+    #[doc = include_str!("../../../docs/reference/widget-reference.md")]
+    struct WidgetReference;
 
     #[cfg(feature = "e2e")]
     #[doc = include_str!("../../../docs/guides/e2e-guide.md")]

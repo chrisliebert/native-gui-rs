@@ -17,7 +17,12 @@ First stable release. The 1.0 API is the shared widget model in `native-gui-core
 - High-DPI support on every backend: logical-pixel layout, DPI-aware fonts and stock icons, and live scale changes on Windows.
 - `Routes` for mapping user actions to messages, bindings for reactive state, and an in-process `e2e` driver.
 - Visual GUI Builder with Rust source and runnable-project export.
-- 75+ runnable `gui_*` examples with `mock_*` twins, and a screenshot gallery for every lane.
+- 81 runnable `gui_*` examples with `mock_*` twins, and a screenshot gallery for every lane.
+- `PropertyGrid` inspector (`property-grid` feature): `Ui::create_property_grid` shows a typed `PropertyModel` as rows of native editors grouped by category, with `PropertyChanged`, `PropertyChanging` (optional veto), `PropertyEditRejected`, and `PropertySelected` events. Examples: `gui_widget_property_grid` and `mock_widget_property_grid`.
+- `StyledText` editor (`styled-text` feature): `Ui::create_styled_text` shows a `StyledDocument` in a native rich text control, with Rust, JSON and custom lexers, an undo history with a save point, find and replace, indentation, line markers and range indicators, and `StyledTextModified` and `StyledTextSavePointChanged` events. On Win32, typing in a `RichText` now reports `TextChanged` and restyled text repaints straight away; on macOS, text outside any run keeps the system text color instead of picking up the first run's color. Examples: `gui_widget_styled_text` and `mock_widget_styled_text`.
+- `WebView` (`webview` feature, off by default): `Ui::create_webview` hosts the system browser engine (WebView2 on Windows, `WKWebView` on macOS, WebKitGTK 6.0 on Linux) in a native container, with URL and HTML loads, back, forward, reload and stop, script evaluation, a `window.nativeGui` message bridge, and a navigation policy that refuses unlisted URLs and new windows. A missing WebView2 Runtime is reported with install guidance. Examples: `gui_widget_webview` and `mock_widget_webview`.
+- The PropertyGrid, StyledText and WebView examples have a menu bar and an art-provider toolbar wired to the widget's own operations, and all three are in the screenshot gallery.
+- Win32 menu shortcuts accept arrow, Home, End, Page Up, Page Down, Insert and Backspace keys (for example `Alt+Left`).
 
 ### Changed (breaking relative to 0.1.x)
 - `gtk-backend` no longer enables `e2e` (and through it the Mock backend). A crate that uses `native_gui::e2e` or Mock types with only `gtk-backend` must add `e2e` (or `mock`) explicitly. `tui-backend` is unchanged.

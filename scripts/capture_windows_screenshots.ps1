@@ -482,6 +482,11 @@ $WidgetExamples = @(
     'gui_widget_tree_view',
     'gui_widget_split_pane',
     'gui_widget_progress_bar',
+    'gui_widget_rich_text',
+    'gui_widget_canvas',
+    'gui_widget_property_grid',
+    'gui_widget_styled_text',
+    'gui_widget_webview',
     'gui_widget_data_list',
     'gui_widget_data_grid',
     'gui_widget_toolbar',
@@ -859,7 +864,9 @@ foreach ($ex in $TargetExamples) {
     if (-not $SkipBuild) {
         Write-Host "  Building $ex (windows-backend)..."
         try {
-            $buildProc = Start-Process -FilePath "cargo" -ArgumentList "build --features windows-backend --example $ex" -NoNewWindow -PassThru
+            # The WebView example also needs the opt-in `webview` feature.
+            $features = if ($ex -eq 'gui_widget_webview') { 'windows-backend,webview' } else { 'windows-backend' }
+            $buildProc = Start-Process -FilePath "cargo" -ArgumentList "build --features $features --example $ex" -NoNewWindow -PassThru
             Wait-CargoProcess $buildProc
             $buildExitCode = $buildProc.ExitCode
         }

@@ -1737,6 +1737,13 @@
       "sha256": "6e7a6bdb96cb605a7aa55d54eb4f71b5393822388d323315fb17ffd29016fc00",
       "width": 680
     },
+    "widgets/gui_widget_canvas.png": {
+      "height": 1106,
+      "mean_gray": 250.0,
+      "phash": "3d39dcc03929f8d1",
+      "sha256": "45c0ff0e3dd1776cccf3e428816c3fc8460ad48238ff11f89d6599320a807325",
+      "width": 1280
+    },
     "widgets/gui_widget_checkbox.png": {
       "height": 344,
       "mean_gray": 250.2,
@@ -1870,12 +1877,26 @@
       "sha256": "f3cab3d2e149de6547f4593bd5b58f72878207987b80e51417afbbdeb27d12e9",
       "width": 880
     },
+    "widgets/gui_widget_property_grid.png": {
+      "height": 1688,
+      "mean_gray": 247.2,
+      "phash": "3739390ccd29cccd",
+      "sha256": "8f247c2120c207553b4b2122639163bb87c1b609a6e6a39c91ac5291fb108d74",
+      "width": 1040
+    },
     "widgets/gui_widget_radio_button.png": {
       "height": 424,
       "mean_gray": 250.1,
       "phash": "f0a0bea8be0eb4e1",
       "sha256": "b74b8731655ce4e5870900d0856f82bc958bea6f1294ae839e6911664cad0bed",
       "width": 720
+    },
+    "widgets/gui_widget_rich_text.png": {
+      "height": 1006,
+      "mean_gray": 250.2,
+      "phash": "dc181e292fa978f1",
+      "sha256": "8a1f63dd8a759b40d03a020254b09d1f8ccaa85a91ce9999240f2a92c7622b3b",
+      "width": 1280
     },
     "widgets/gui_widget_separator.png": {
       "height": 384,
@@ -1904,6 +1925,13 @@
       "phash": "df89dd88ec2864a9",
       "sha256": "1027acadb7957b5d181b5799897732905269f1feeb23614d4fad335edfb6d922",
       "width": 960
+    },
+    "widgets/gui_widget_styled_text.png": {
+      "height": 1286,
+      "mean_gray": 251.5,
+      "phash": "e303f9f80f0270f9",
+      "sha256": "a786733f4976ed2d62d85a5de68db34fc4e5673abc306d85fd3cb7d6c6b8e3e9",
+      "width": 1440
     },
     "widgets/gui_widget_tabs.png": {
       "height": 664,
@@ -1947,6 +1975,13 @@
       "sha256": "dd13b3384124c551ba751a82fa25ab8cccf53c015296b7420687bc7bba2f54da",
       "width": 960
     },
+    "widgets/gui_widget_webview.png": {
+      "height": 1366,
+      "mean_gray": 222.7,
+      "phash": "262c1fc9a93d5cd1",
+      "sha256": "db6c244e03c60bfd2343067bf81105da8f3b4d747849ba40e6fb90df43da2f9e",
+      "width": 1720
+    },
     "widgets/gui_widget_window.png": {
       "height": 1024,
       "mean_gray": 253.6,
@@ -1955,7 +1990,7 @@
       "width": 1280
     }
   },
-  "generated": "2026-11-29T07:25:09Z",
+  "generated": "2026-12-04T23:28:12Z",
   "generator": "scripts/visual_regression.py",
   "lane": "macos",
   "schema": "native-gui-visual-baselines/1",

@@ -60,7 +60,9 @@ displays = []
 declarative = []
 # The embedded test backend implements display enumeration.
 mock = ["displays"]
-property-grid = []
-styled-text = []
+# The composed PropertyGrid builds its editors from these widget families.
+property-grid = ["widgets-text", "widgets-choice", "widgets-containers", "widgets-pickers"]
+# The styled text editor is a RichText widget with a shared document model.
+styled-text = ["widgets-text"]
 webview = []
 advanced-controls = ["property-grid", "styled-text", "webview"]

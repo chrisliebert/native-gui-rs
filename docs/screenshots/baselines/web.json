@@ -309,6 +309,13 @@
       "sha256": "13acea90605e62d06738e2c640131a5765accb6665b4a19a1d7eda05a64ecd32",
       "width": 340
     },
+    "widgets/gui_widget_canvas.png": {
+      "height": 498,
+      "mean_gray": 249.0,
+      "phash": "2b23d6d00f297cd9",
+      "sha256": "1f92fb1c4b0c22c0fcaef686c2731a87aa9bbc27fb11e747f11b1b2aba0c4bbc",
+      "width": 640
+    },
     "widgets/gui_widget_checkbox.png": {
       "height": 140,
       "mean_gray": 253.3,
@@ -442,12 +449,26 @@
       "sha256": "a6c46e2e612d6142f19be68f41d9e3f2d5290e8b7ca3d792e7a81126e09da7ca",
       "width": 440
     },
+    "widgets/gui_widget_property_grid.png": {
+      "height": 788,
+      "mean_gray": 244.8,
+      "phash": "5656a9164639b9c7",
+      "sha256": "a7202b64e1a3372d69b0b650190c2b70e1fdd0877b93ed35df179336d3195a22",
+      "width": 520
+    },
     "widgets/gui_widget_radio_button.png": {
       "height": 180,
       "mean_gray": 253.3,
       "phash": "0f0f1f070f07f0f1",
       "sha256": "2f4c34c2005546bfb5afb3223bfb21e076e8b6dc8ce2b39e7f67328a7bf94bcd",
       "width": 360
+    },
+    "widgets/gui_widget_rich_text.png": {
+      "height": 448,
+      "mean_gray": 248.9,
+      "phash": "a3c3561e0f83f0f1",
+      "sha256": "3eb355bf32e2b8d52098874352fe91bd11a9dd0e6240890d9c70068ca5ca489f",
+      "width": 640
     },
     "widgets/gui_widget_separator.png": {
       "height": 160,
@@ -476,6 +497,13 @@
       "phash": "df9be421242124ff",
       "sha256": "dbeb4dc3ef8830d6e49dd72d35334e602efd4ede3a8686aee0ff1322423b4ba9",
       "width": 480
+    },
+    "widgets/gui_widget_styled_text.png": {
+      "height": 588,
+      "mean_gray": 250.5,
+      "phash": "f1f0039cfc06d0f9",
+      "sha256": "36180e7bc2265008b75effaa53da3a8de3c0e4f7deab3a31c9a476338ed4c01e",
+      "width": 720
     },
     "widgets/gui_widget_tabs.png": {
       "height": 300,
@@ -534,7 +562,7 @@
       "width": 640
     }
   },
-  "generated": "2026-11-29T05:00:53Z",
+  "generated": "2026-12-04T23:28:12Z",
   "generator": "scripts/visual_regression.py",
   "lane": "web",
   "schema": "native-gui-visual-baselines/1",

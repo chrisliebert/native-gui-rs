@@ -45,8 +45,6 @@ native-gui = { version = "1.0", default-features = false, features = ["windows-b
 native-gui = { version = "1.0", default-features = false, features = ["cocoa-backend"] }
 ```
 
-> **Not on crates.io yet.** The 1.0 release has not been published. Until it is, replace `version = "1.0"` with `git = "https://github.com/chrisliebert/native-gui-rs"`, or run `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`.
-
 ### Local Checkout or Monorepo Embedding
 
 If embedding `native-gui` as a submodule, sibling workspace member, or local path
@@ -82,8 +80,6 @@ Add `native-gui` with `default-features = false, features = ["mock"]` to your `[
 [dev-dependencies]
 native-gui = { version = "1.0", default-features = false, features = ["mock"] }
 ```
-
-> **Not on crates.io yet.** The 1.0 release has not been published. Until it is, replace `version = "1.0"` with `git = "https://github.com/chrisliebert/native-gui-rs"`, or run `cargo add native-gui --git https://github.com/chrisliebert/native-gui-rs`.
 
 ### Writing Headless UI Tests
 

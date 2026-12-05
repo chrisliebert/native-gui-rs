@@ -78,3 +78,4 @@ d24e8c4ce docs/backlog.md 2026-11-29 legitimate: scripts/archive_backlog_done.py
 21baec9f9  docs/README.md  2026-11-30 reviewed and deliberate: decision records, review records and archived planning docs moved to the-native-contract (native-gui-docs/); their entries in the docs map were replaced by two pointer lines
 bbedab5ae  CHANGELOG.md  2026-12-03 PR #84 reviewed and deliberate: reset CHANGELOG.md for 1.0 release and archived pre-1.0 development log to the-native-contract
 bbedab5ae  docs/README.md  2026-12-03 PR #84 reviewed and deliberate: removed moved backlog, roadmap, spike, and audit entries from docs/README.md
+4f3a664a8  docs/design/e2e-testing-framework.md  2026-12-04 reviewed and deliberate: rewritten as a public design doc checked against the test code (816 to 263 lines); owners, deadlines and work-order notes removed

@@ -278,7 +278,7 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "title": "Stock Art Provider",
         "category": "demo",
         "description": "Role-based stock icons resolved per DPI variant (small/large) and theme mode (light/dark), plus the lane's native system-art tier with typed `UnsupportedCapability` gaps.",
-        "widget_doc": "reference/widget-reference.md#stock-art-and-icon-provider-cap-004d",
+        "widget_doc": "reference/widget-reference.md#stock-art-and-icon-provider",
     },
     "gui_calendar_planner": {
         "title": "Calendar Planner",
@@ -457,6 +457,18 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "description": "Determinate or indeterminate progress indicator representing task completion.",
         "widget_doc": "reference/widget-reference.md#progressbar",
     },
+    "gui_widget_rich_text": {
+        "title": "RichText",
+        "category": "widget",
+        "description": "Editable styled document with bold, italic, underline, links and highlights, plus a format toolbar that styles the selection.",
+        "widget_doc": "reference/widget-reference.md#richtext",
+    },
+    "gui_widget_canvas": {
+        "title": "Canvas",
+        "category": "widget",
+        "description": "Retained drawing surface with shapes, lines and text; clicking drops a marker through pointer events.",
+        "widget_doc": "reference/widget-reference.md#canvas",
+    },
     "gui_widget_data_list": {
         "title": "DataList",
         "category": "widget",
@@ -468,6 +480,24 @@ EXAMPLE_METADATA: Dict[str, Dict[str, Any]] = {
         "category": "widget",
         "description": "Multi-column tabular grid with column sorting, cell rendering, and selection models.",
         "widget_doc": "reference/widget-reference.md#datagrid",
+    },
+    "gui_widget_property_grid": {
+        "title": "PropertyGrid",
+        "category": "widget",
+        "description": "Inspector-style name/value grid with categories, typed native editors, validation, and categorized or flat views.",
+        "widget_doc": "reference/widget-reference.md#propertygrid",
+    },
+    "gui_widget_styled_text": {
+        "title": "StyledText",
+        "category": "widget",
+        "description": "Code editor with built-in lexers, line markers, range indicators, find, and grouped undo/redo.",
+        "widget_doc": "reference/widget-reference.md#styledtext",
+    },
+    "gui_widget_webview": {
+        "title": "WebView",
+        "category": "widget",
+        "description": "Embedded system browser engine with navigation policy, history, script evaluation, and a message bridge (opt-in `webview` feature).",
+        "widget_doc": "reference/widget-reference.md#webview",
     },
     "gui_widget_toolbar": {
         "title": "Toolbar",
@@ -614,6 +644,12 @@ def build_manifest_data(examples: List[str]) -> Dict[str, Any]:
                     "size_bytes": 0,
                 }
             elif pid in ("windows", "linux") and ex_id == "gui_widget_metal_canvas":
+                platform_records[pid] = {
+                    "status": "unsupported",
+                    "path": None,
+                    "size_bytes": 0,
+                }
+            elif pid in ("web", "tui") and ex_id == "gui_widget_webview":
                 platform_records[pid] = {
                     "status": "unsupported",
                     "path": None,

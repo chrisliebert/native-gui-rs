@@ -28,6 +28,9 @@ native-gui-core = { workspace = true, default-features = false, features = ["dis
 objc2 = { workspace = true }
 objc2-foundation = { workspace = true }
 objc2-app-kit = { workspace = true }
+# WKWebView bindings and blocks for the opt-in `webview` feature.
+objc2-web-kit = { workspace = true, optional = true }
+block2 = { workspace = true, optional = true }
 
 [features]
 default = ["full"]
@@ -39,6 +42,8 @@ full = [
 # overrides in src/lib.rs, which surface semantic-native operations and live
 # readback for widgets that are mapped and allocated.
 e2e = []
+# The WebView widget, hosted by the system WKWebView.
+webview = ["native-gui-core/webview", "dep:objc2-web-kit", "dep:block2"]
 widgets-text = ["native-gui-core/widgets-text"]
 widgets-choice = ["native-gui-core/widgets-choice"]
 widgets-range = ["native-gui-core/widgets-range"]

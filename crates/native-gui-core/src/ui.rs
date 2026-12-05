@@ -1555,10 +1555,19 @@ pub struct Ui<B: Backend> {
     task_handles: std::collections::HashMap<crate::async_ui::TaskId, crate::async_ui::TaskHandle>,
     /// Next advanced operation id (ADV-002 §7); allocated by the
     /// feature-gated advanced facades.
-    #[cfg(feature = "property-grid")]
+    #[cfg(any(feature = "property-grid", feature = "webview"))]
     pub(crate) next_operation_id: u64,
     /// Pending advanced operations, allocated by the facade.
     pub(crate) pending_operations: std::collections::HashSet<crate::advanced::OperationId>,
+    /// Property grids composed by `Ui::create_property_grid`.
+    #[cfg(feature = "property-grid")]
+    pub(crate) property_grids: crate::property_grid::PropertyGridRegistry,
+    /// Styled text documents created by `Ui::create_styled_text`.
+    #[cfg(feature = "styled-text")]
+    pub(crate) styled_texts: crate::styled_text::StyledTextRegistry,
+    /// WebViews created by `Ui::create_webview`.
+    #[cfg(feature = "webview")]
+    pub(crate) webviews: crate::webview::WebViewRegistry,
 }
 
 impl<B: Backend> Ui<B> {
@@ -1614,9 +1623,15 @@ impl<B: Backend> Ui<B> {
             layout_nodes: std::collections::HashMap::new(),
             auto_layout_fn: None,
             pending_events: VecDeque::new(),
-            #[cfg(feature = "property-grid")]
+            #[cfg(any(feature = "property-grid", feature = "webview"))]
             next_operation_id: 1,
             pending_operations: std::collections::HashSet::new(),
+            #[cfg(feature = "property-grid")]
+            property_grids: Default::default(),
+            #[cfg(feature = "styled-text")]
+            styled_texts: Default::default(),
+            #[cfg(feature = "webview")]
+            webviews: Default::default(),
             #[cfg(feature = "async")]
             task_channel: None,
             #[cfg(feature = "async")]
@@ -6276,6 +6291,12 @@ impl<B: Backend> Ui<B> {
         self.on_window_close.remove(&widget_id);
         self.on_window_resize.remove(&widget_id);
         self.theme_overrides.remove(&widget_id);
+        #[cfg(feature = "property-grid")]
+        self.property_grids.forget(widget_id);
+        #[cfg(feature = "styled-text")]
+        self.styled_texts.forget(widget_id);
+        #[cfg(feature = "webview")]
+        self.webviews.forget(widget_id);
         if self.focused == Some(widget_id) {
             self.focused = None;
         }
@@ -7523,7 +7544,20 @@ impl<B: Backend> Ui<B> {
                 }
             }
         }
+        #[cfg(feature = "property-grid")]
+        self.observe_property_grid_event(event);
+        #[cfg(feature = "styled-text")]
+        self.observe_styled_text_event(event);
+        #[cfg(feature = "webview")]
+        self.observe_webview_event(event);
         self.dispatch_registered_callbacks(event);
+    }
+
+    /// Queues an event produced by the shared layer; it is delivered before
+    /// the next backend event.
+    #[cfg(any(feature = "property-grid", feature = "styled-text"))]
+    pub(crate) fn queue_event(&mut self, event: UiEvent) {
+        self.pending_events.push_back(event);
     }
 
     /// Observes an event for the UI's internal bookkeeping.
@@ -7811,7 +7845,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Looks up a widget by id, returning the shared typed error when missing.
-    fn widget_spec(&self, widget_id: WidgetId) -> GuiResult<&WidgetSpec> {
+    pub(crate) fn widget_spec(&self, widget_id: WidgetId) -> GuiResult<&WidgetSpec> {
         self.widgets
             .get(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))
