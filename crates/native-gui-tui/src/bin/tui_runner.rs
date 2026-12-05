@@ -34,7 +34,7 @@ const DEFAULT_EXAMPLE: &str = "gui_calculator";
 fn print_usage() {
     println!(
         "Usage: tui_runner [OPTIONS] [EXAMPLE_ID]\n\n\
-         Interactive ANSI terminal runner for Native GUI examples (B-1480).\n\n\
+         Interactive ANSI terminal runner for Native GUI examples.\n\n\
          Arguments:\n  \
            [EXAMPLE_ID]    ID of the showcase example to run (default: {DEFAULT_EXAMPLE})\n\n\
          Options:\n  \

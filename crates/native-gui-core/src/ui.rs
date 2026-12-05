@@ -84,7 +84,7 @@ pub enum LoopFlow {
     Exit,
 }
 
-/// Why a bounded UI run stopped (MACOS-EX-003b).
+/// Why a bounded UI run stopped.
 ///
 /// Returned by [`Ui::run_bounded`] and [`Ui::run_bounded_with`], the
 /// autoclose-aware runners a capture or smoke harness uses to let an app end
@@ -214,7 +214,7 @@ impl Operation {
 /// # Operational contract (Pre / Post / Inv)
 ///
 /// Every method obeys the same operational semantics; the deterministic
-/// contract tests in `tests/functional_flow.rs` (THEOREM-001) and the unit
+/// contract tests in `tests/functional_flow.rs` and the unit
 /// tests in this module pin them:
 ///
 /// - **Pre-conditions.** The widget id names a live widget; a kind-restricted
@@ -275,8 +275,8 @@ pub trait Backend: TextMeasure {
     fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()>;
     /// Creates a submenu under `parent_id`.
     ///
-    /// `slot_id` names the submenu's row inside the parent's ordered list
-    /// (MENU-002); it is minted from the item-id space so a submenu
+    /// `slot_id` names the submenu's row inside the parent's ordered list;
+    /// it is minted from the item-id space so a submenu
     /// row can never be mistaken for a real item, and lanes that record
     /// order (Mock) store it next to the items.
     fn add_submenu(
@@ -330,11 +330,11 @@ pub trait Backend: TextMeasure {
     }
 
     /// Selects a character range (start inclusive, end exclusive) in a text
-    /// control (FS-312).
+    /// control.
     ///
     /// Backends without a native text-selection mapping report
     /// [`GuiError::UnsupportedWidget`] instead of silently dropping the
-    /// call, so per-lane coverage stays honest.
+    /// call, so per-lane coverage stays accurate.
     fn set_text_selection(
         &mut self,
         widget_id: WidgetId,
@@ -344,8 +344,7 @@ pub trait Backend: TextMeasure {
         let _ = (widget_id, start, end);
         Err(GuiError::UnsupportedWidget("set_text_selection"))
     }
-    /// Sets the completion/suggestion item list for a `TextInput`
-    /// (INPUT-001).
+    /// Sets the completion/suggestion item list for a `TextInput`.
     ///
     /// `items` is the full suggestion list; lanes filter it for the current
     /// text (case-insensitive prefix by default) and own their popup.
@@ -427,7 +426,7 @@ pub trait Backend: TextMeasure {
         let _ = (widget_id, enabled);
         Ok(())
     }
-    /// Enables/disables drop target support for files, URLs, and text (MD-004).
+    /// Enables/disables drop target support for files, URLs, and text.
     fn set_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
         self.set_file_drop_target(widget_id, enabled)
     }
@@ -499,7 +498,7 @@ pub trait Backend: TextMeasure {
         Ok(())
     }
     /// Hosts an advanced-control family inside `host` and reports the
-    /// runtime capability record for that family (ADV-002 §4).
+    /// runtime capability record for that family.
     ///
     /// The default refuses with a typed error, so a lane never silently
     /// pretends to host a family; Mock and Win32 override this behind the
@@ -526,7 +525,7 @@ pub trait Backend: TextMeasure {
             "combo_box_items".to_owned(),
         ))
     }
-    /// Sets column headers for the columned list contract (WINWIDGET-012).
+    /// Sets column headers for the columned list contract.
     ///
     /// The default reports the typed [`GuiError::UnsupportedCapability`]
     /// with the `"list_view_columns"` identifier, so a lane without a
@@ -539,7 +538,7 @@ pub trait Backend: TextMeasure {
             "list_view_columns".to_owned(),
         ))
     }
-    /// Sets row cells for the columned list contract (WINWIDGET-012).
+    /// Sets row cells for the columned list contract.
     ///
     /// Same capability contract as [`Self::set_list_columns`].
     fn set_list_rows(&mut self, widget_id: WidgetId, rows: &[Vec<String>]) -> GuiResult<()> {
@@ -548,7 +547,7 @@ pub trait Backend: TextMeasure {
             "list_view_columns".to_owned(),
         ))
     }
-    /// Clears the native selection of a row widget (DX-009).
+    /// Clears the native selection of a row widget.
     ///
     /// The default reports the typed [`GuiError::UnsupportedCapability`]
     /// with the `"clear_selection"` identifier, so `Ui::clear_selection` and
@@ -561,13 +560,13 @@ pub trait Backend: TextMeasure {
         ))
     }
     /// Reports the index of the topmost visible row of a row widget, when the
-    /// lane can observe its scroll position (DX-009, capability
+    /// lane can observe its scroll position (capability
     /// `"scroll_anchor"`).
     fn visible_anchor_index(&self, widget_id: WidgetId) -> GuiResult<Option<usize>> {
         let _ = widget_id;
         Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
     }
-    /// Scrolls a row widget so `index` is its topmost visible row (DX-009).
+    /// Scrolls a row widget so `index` is its topmost visible row.
     ///
     /// Same capability contract as [`Self::visible_anchor_index`]: a lane
     /// that cannot restore the anchor reports the typed `"scroll_anchor"`
@@ -587,7 +586,7 @@ pub trait Backend: TextMeasure {
         let _ = widget_id;
         Err(GuiError::UnsupportedCapability("scroll_anchor".to_owned()))
     }
-    /// Applies incremental row operations to a row widget (PERF-016).
+    /// Applies incremental row operations to a row widget.
     ///
     /// Backends implement this to avoid full table reconstruction on single-cell
     /// edits, inserts, removes, or moves. The default implementation returns
@@ -685,7 +684,7 @@ pub trait Backend: TextMeasure {
         ))
     }
 
-    /// Sets how an image scales into its bounds (PG-102).
+    /// Sets how an image scales into its bounds.
     ///
     /// The default returns a typed capability error so a backend without an
     /// image surface never silently ignores the request.
@@ -693,7 +692,7 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedCapability("set_image_fit".to_owned()))
     }
 
-    /// Sets what a `FileChooserDialog` lets the user pick (PG-103).
+    /// Sets what a `FileChooserDialog` lets the user pick.
     ///
     /// The default returns a typed capability error so a backend that cannot
     /// present a folder picker never silently shows the wrong dialog.
@@ -706,8 +705,7 @@ pub trait Backend: TextMeasure {
             "file_chooser_pick_folder".to_owned(),
         ))
     }
-    /// Sets the stock-art icon rendered beside a button's label
-    /// (ARTPROV-UI-005).
+    /// Sets the stock-art icon rendered beside a button's label.
     ///
     /// `None` clears the icon. The default reports the typed unsupported
     /// error: a lane without a button-art mapping must refuse instead of
@@ -715,7 +713,7 @@ pub trait Backend: TextMeasure {
     fn set_icon(&mut self, _widget_id: WidgetId, _icon: Option<IconRole>) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("set_icon"))
     }
-    /// Applies colour-dialog preferences to a live `ColorDialog` (NPC-003).
+    /// Applies colour-dialog preferences to a live `ColorDialog`.
     ///
     /// The default reports the typed unsupported error: a lane that cannot
     /// present the native chooser must refuse instead of pretending the
@@ -727,7 +725,7 @@ pub trait Backend: TextMeasure {
     ) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("color_dialog"))
     }
-    /// Applies font-dialog preferences to a live `FontDialog` (NPC-005).
+    /// Applies font-dialog preferences to a live `FontDialog`.
     ///
     /// The default reports the typed unsupported error: a lane that cannot
     /// present the native chooser must refuse instead of pretending the
@@ -739,15 +737,15 @@ pub trait Backend: TextMeasure {
     ) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("font_dialog"))
     }
-    /// Replaces the tools of a `Toolbar` widget (NPC-007).
+    /// Replaces the tools of a `Toolbar` widget.
     ///
     /// The default reports the typed unsupported error: a lane that has not
     /// composed the native toolbar refuses instead of pretending the items
-    /// took effect. GTK/Win32/Cocoa compositions land with NPC-008.
+    /// took effect. GTK/Win32/Cocoa compositions land later.
     fn set_toolbar_items(&mut self, _widget_id: WidgetId, _items: &[ToolbarItem]) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("toolbar"))
     }
-    /// Sets the orientation of a `Toolbar` widget (NPC-007).
+    /// Sets the orientation of a `Toolbar` widget.
     ///
     /// The default reports the typed unsupported error for the same reason as
     /// [`Backend::set_toolbar_items`]; a lane whose native control is
@@ -760,7 +758,7 @@ pub trait Backend: TextMeasure {
     ) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("toolbar"))
     }
-    /// Sets selected dates for a calendar widget (CAP-024).
+    /// Sets selected dates for a calendar widget.
     fn set_calendar_selected_dates(
         &mut self,
         _widget_id: WidgetId,
@@ -768,7 +766,7 @@ pub trait Backend: TextMeasure {
     ) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("calendar"))
     }
-    /// Sets selectable bounds for a calendar widget (CAP-024).
+    /// Sets selectable bounds for a calendar widget.
     fn set_calendar_bounds(
         &mut self,
         _widget_id: WidgetId,
@@ -777,7 +775,7 @@ pub trait Backend: TextMeasure {
     ) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("calendar"))
     }
-    /// Sets the first day of the week convention for a calendar widget (CAP-024).
+    /// Sets the first day of the week convention for a calendar widget.
     fn set_calendar_first_day_of_week(
         &mut self,
         _widget_id: WidgetId,
@@ -785,7 +783,7 @@ pub trait Backend: TextMeasure {
     ) -> GuiResult<()> {
         Err(GuiError::UnsupportedWidget("calendar"))
     }
-    /// Sets the selection mode for a calendar widget (CAP-024).
+    /// Sets the selection mode for a calendar widget.
     fn set_calendar_selection_mode(
         &mut self,
         _widget_id: WidgetId,
@@ -838,8 +836,8 @@ pub trait Backend: TextMeasure {
         widget_id: WidgetId,
         scene: &crate::CanvasScene,
     ) -> GuiResult<()>;
-    /// Sets the raster surface painted beneath a `WidgetKind::Canvas` scene
-    /// (PA-101a). Backends without an implementation return a typed error.
+    /// Sets the raster surface painted beneath a `WidgetKind::Canvas` scene.
+    /// Backends without an implementation return a typed error.
     fn set_canvas_surface(
         &mut self,
         _widget_id: WidgetId,
@@ -959,7 +957,7 @@ pub trait Backend: TextMeasure {
     fn clipboard_text(&mut self) -> GuiResult<Option<String>> {
         Ok(None)
     }
-    /// Reads an image from the platform clipboard (MD-004), returning RGBA pixels and PNG bytes.
+    /// Reads an image from the platform clipboard, returning RGBA pixels and PNG bytes.
     fn paste_image_from_clipboard(&mut self) -> GuiResult<Option<ClipboardImage>> {
         Ok(None)
     }
@@ -967,7 +965,7 @@ pub trait Backend: TextMeasure {
     fn data_dir(&self) -> GuiResult<PathBuf>;
     /// Sets tooltip text for a widget.
     fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()>;
-    /// Applies an accessible name to a widget (CAP-001).
+    /// Applies an accessible name to a widget.
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`]; a backend
     /// without a native accessibility bridge must not silently ignore the
@@ -977,7 +975,7 @@ pub trait Backend: TextMeasure {
             "accessible name".to_owned(),
         ))
     }
-    /// Applies an accessible description to a widget (CAP-001).
+    /// Applies an accessible description to a widget.
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`] (see
     /// [`Backend::set_accessible_name`]).
@@ -990,7 +988,7 @@ pub trait Backend: TextMeasure {
             "accessible description".to_owned(),
         ))
     }
-    /// Posts a dynamic accessibility update for a widget (CAP-001).
+    /// Posts a dynamic accessibility update for a widget.
     ///
     /// The default is deliberately best-effort: some native controls announce
     /// programmatic updates themselves, and notification delivery is not a
@@ -1004,7 +1002,7 @@ pub trait Backend: TextMeasure {
         let _ = (widget_id, notification);
         Ok(())
     }
-    /// Moves keyboard focus to a widget (CAP-002).
+    /// Moves keyboard focus to a widget.
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`]; a backend
     /// without a native focus mapping must not silently ignore the request.
@@ -1012,15 +1010,14 @@ pub trait Backend: TextMeasure {
     fn set_focus(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("focus".to_owned()))
     }
-    /// Applies the focusable flag so native traversal can honor the override
-    /// (CAP-002).
+    /// Applies the focusable flag so native traversal can honor the override.
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`] (see
     /// [`Backend::set_focus`]).
     fn set_focusable(&mut self, _widget_id: WidgetId, _focusable: bool) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("focusable".to_owned()))
     }
-    /// Applies a resolved theme so native controls can restyle (CAP-004).
+    /// Applies a resolved theme so native controls can restyle.
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`]; a backend
     /// without a native theming mapping must not silently ignore the request.
@@ -1028,7 +1025,7 @@ pub trait Backend: TextMeasure {
     fn set_theme(&mut self, _theme: &Theme) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("theme".to_owned()))
     }
-    /// Applies a per-widget theme override (CAP-004).
+    /// Applies a per-widget theme override.
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`] (see
     /// [`Backend::set_theme`]).
@@ -1039,22 +1036,22 @@ pub trait Backend: TextMeasure {
     ) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("theme override".to_owned()))
     }
-    /// Clears the per-widget theme overrides (CAP-004).
+    /// Clears the per-widget theme overrides.
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`] (see
     /// [`Backend::set_theme`]).
     fn clear_theme_overrides(&mut self, _widget_id: WidgetId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("theme override".to_owned()))
     }
-    /// Reports the backend's system light/dark detection support (CAP-004c).
+    /// Reports the backend's system light/dark detection support.
     ///
     /// Default: [`ThemeCapabilities::none`] — a capability query, so an
-    /// honest default instead of the typed error used by setters.
+    /// safe default instead of the typed error used by setters.
     fn theme_capabilities(&self) -> ThemeCapabilities {
         ThemeCapabilities::none()
     }
-    /// Returns the OS light/dark preference when the backend can detect it
-    /// (CAP-004c); `None` means unknown or unsupported.
+    /// Returns the OS light/dark preference when the backend can detect it;
+    /// `None` means unknown or unsupported.
     ///
     /// Change notifications arrive as [`UiEvent::ThemeChanged`].
     fn system_theme_mode(&self) -> Option<ThemeMode> {
@@ -1064,17 +1061,16 @@ pub trait Backend: TextMeasure {
     fn system_high_contrast(&self) -> bool {
         false
     }
-    /// Reports the lane's native stock-art support (CAP-004d).
+    /// Reports the lane's native stock-art support.
     ///
     /// The portable renderer ([`Ui::stock_icon`]) is library-owned art and is
     /// available on every backend; this describes the optional OS-native
     /// lookup served by [`Backend::native_stock_icon`]. Default: no native
-    /// art, so the capability query stays honest without a typed error.
+    /// art, so the capability query stays accurate without a typed error.
     fn art_capabilities(&self) -> ArtCapabilities {
         ArtCapabilities::none()
     }
-    /// Resolves an OS-native stock icon for a role and DPI variant
-    /// (CAP-004d).
+    /// Resolves an OS-native stock icon for a role and DPI variant.
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`] — a lane without
     /// a native mapping must not fabricate art or return a placeholder.
@@ -1086,14 +1082,14 @@ pub trait Backend: TextMeasure {
             "no native mapping on this backend",
         ))
     }
-    /// Reports the lane's display-metric support (CAP-005).
+    /// Reports the lane's display-metric support.
     ///
-    /// Capability query: [`DisplayCapabilities::none`] is an honest default
+    /// Capability query: [`DisplayCapabilities::none`] is a safe default
     /// (no detection) instead of the typed error used by setters.
     fn display_capabilities(&self) -> DisplayCapabilities {
         DisplayCapabilities::none()
     }
-    /// Reports host GPU surface and degradation support (CAP-026).
+    /// Reports host GPU surface and degradation support.
     ///
     /// The default advertises no GPU integration. A capability means the
     /// backend can provide its documented host contract, not that a
@@ -1101,7 +1097,7 @@ pub trait Backend: TextMeasure {
     fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
         GpuSurfaceCapabilities::none()
     }
-    /// Enumerates connected displays (CAP-005).
+    /// Enumerates connected displays.
     ///
     /// Default: returns [`GuiError::UnsupportedCapability`] — a lane that
     /// cannot enumerate must not fabricate monitor geometry. DPI/monitor
@@ -1113,13 +1109,13 @@ pub trait Backend: TextMeasure {
             "display_metrics".to_owned(),
         ))
     }
-    /// Returns the primary display (CAP-005); derived from [`Backend::displays`].
+    /// Returns the primary display; derived from [`Backend::displays`].
     #[cfg(feature = "displays")]
     fn primary_display(&self) -> GuiResult<Option<DisplayInfo>> {
         Ok(self.displays()?.into_iter().find(|display| display.primary))
     }
     /// Reports the display scale factor (relative to 96 DPI) of the display
-    /// hosting `widget_id` (EVENT-009).
+    /// hosting `widget_id`.
     ///
     /// [`Ui`] uses the value to project incoming pointer input: a lane that
     /// receives physical pixels from the OS (Win32 under Per-Monitor v2)
@@ -1131,7 +1127,7 @@ pub trait Backend: TextMeasure {
     /// receive logical coordinates (GTK4 gestures, Cocoa points) report `1.0`,
     /// making the projection the identity.
     ///
-    /// Default: `1.0` — an honest identity for a lane that does not report
+    /// Default: `1.0` — a neutral identity for a lane that does not report
     /// scaling, so the projection is a no-op rather than a guess. A lane must
     /// report `1.0` unless its pointer events really are in physical pixels.
     fn widget_scale_factor(&self, _widget_id: WidgetId) -> f64 {
@@ -1190,7 +1186,7 @@ pub trait Backend: TextMeasure {
         ))
     }
 
-    /// Enables or disables close-request interception for a window (PA-101f).
+    /// Enables or disables close-request interception for a window.
     ///
     /// While guarded, an OS close request (the X button, Alt+F4, the system
     /// menu) emits [`UiEvent::CloseRequested`] and the window stays open; the
@@ -1273,7 +1269,7 @@ pub trait Backend: TextMeasure {
         ))
     }
 
-    /// Relabels an existing menu item (MENU-002).
+    /// Relabels an existing menu item.
     ///
     /// State-driven menus (recent-file lists, session lists, plugin menus)
     /// relabel rows in place instead of rebuilding the whole bar. Default:
@@ -1285,7 +1281,7 @@ pub trait Backend: TextMeasure {
         ))
     }
 
-    /// Inserts a menu item at `index` inside an existing menu (MENU-002); an index past the end
+    /// Inserts a menu item at `index` inside an existing menu; an index past the end
     /// appends.
     fn insert_menu_item(
         &mut self,
@@ -1300,14 +1296,14 @@ pub trait Backend: TextMeasure {
         ))
     }
 
-    /// Removes a menu item from its menu (MENU-002).
+    /// Removes a menu item from its menu.
     fn remove_menu_item(&mut self, _item_id: MenuItemId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
             "dynamic_menu_items".to_owned(),
         ))
     }
 
-    /// Detaches a submenu from its parent and drops it (MENU-002).
+    /// Detaches a submenu from its parent and drops it.
     fn remove_submenu(&mut self, _submenu_id: MenuId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
             "dynamic_menu_items".to_owned(),
@@ -1339,14 +1335,14 @@ pub trait Backend: TextMeasure {
         ))
     }
 
-    /// Sets styled text runs for a rich text widget (MD-003a).
+    /// Sets styled text runs for a rich text widget.
     fn set_rich_text_runs(&mut self, _widget_id: WidgetId, _runs: &[TextRun]) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
             "set_rich_text_runs".to_owned(),
         ))
     }
 
-    /// Sets inline images for a rich text widget (MD-005).
+    /// Sets inline images for a rich text widget.
     fn set_rich_text_images(
         &mut self,
         _widget_id: WidgetId,
@@ -1381,34 +1377,34 @@ pub trait Backend: TextMeasure {
         Err(GuiError::UnsupportedWidget("set_row_icons"))
     }
 
-    /// Creates a native system tray icon from a specification (CAP-006).
+    /// Creates a native system tray icon from a specification.
     ///
     /// Backends without system tray support return [`GuiError::UnsupportedCapability`].
     fn create_tray_icon(&mut self, _spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
 
-    /// Destroys a native system tray icon by id (CAP-006).
+    /// Destroys a native system tray icon by id.
     fn destroy_tray_icon(&mut self, _id: TrayIconId) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
 
-    /// Sets or updates the tooltip text for a system tray icon (CAP-006).
+    /// Sets or updates the tooltip text for a system tray icon.
     fn set_tray_icon_tooltip(&mut self, _id: TrayIconId, _tooltip: &str) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
 
-    /// Attaches or detaches a context menu for a system tray icon (CAP-006).
+    /// Attaches or detaches a context menu for a system tray icon.
     fn set_tray_icon_menu(&mut self, _id: TrayIconId, _menu: Option<MenuId>) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
 
-    /// Shows or hides a system tray icon (CAP-006).
+    /// Shows or hides a system tray icon.
     fn set_tray_icon_visible(&mut self, _id: TrayIconId, _visible: bool) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability("tray_icon".to_owned()))
     }
 
-    /// Replaces the icon pixels of a system tray icon (CAP-006).
+    /// Replaces the icon pixels of a system tray icon.
     ///
     /// `None` restores the platform default image. The payload uses the same
     /// portable encoding as [`TrayIconSpec::icon_bytes`]; a backend that can
@@ -1440,23 +1436,23 @@ pub struct Ui<B: Backend> {
     /// maintained on every edge mutation (`create_with` with a configured
     /// parent, `attach`, `reparent`, `remove`) so subtree teardown visits
     /// each parent-child edge exactly once - O(N) - instead of rescanning
-    /// the whole widget map per node (PERF-007). A child appears at
+    /// the whole widget map per node. A child appears at
     /// most once, under at most one parent.
     children_index: HashMap<WidgetId, Vec<WidgetId>>,
     /// Branch roots whose subtree style seeding must be (re)applied by the
-    /// next `compute_layout` pass (PERF-006). `invalidate_layout`
+    /// next `compute_layout` pass. `invalidate_layout`
     /// keeps the schedule ancestor-free with an O(D) parent-chain walk, so
     /// the pass visits each invalidated branch exactly once and clean
     /// branches keep their layout caches, natural sizes, and geometry.
     layout_dirty: std::collections::HashSet<WidgetId>,
     /// Set when an imperative `set_position` moved a widget outside the layout
     /// engine. A warm pass must still write computed geometry back then, so
-    /// the spec does not keep an app position the flow pass owns (PERF-008).
+    /// the spec does not keep an app position the flow pass owns.
     layout_geometry_overridden: bool,
-    /// Last applied keyed rows per widget (`set_rows_keyed`, DX-009): the
+    /// Last applied keyed rows per widget (`set_rows_keyed`): the
     /// diff baseline for the next keyed apply.
     keyed_rows: HashMap<WidgetId, Vec<RowSet>>,
-    /// Selected row keys per widget (`set_rows_keyed`, DX-009).
+    /// Selected row keys per widget (`set_rows_keyed`).
     /// `set_selected_index`/`set_selected_indices` map their indices to keys
     /// while keyed rows are present, so a later apply can follow the
     /// selection by identity. Kept outside `WidgetSpec` so the
@@ -1465,10 +1461,10 @@ pub struct Ui<B: Backend> {
     menus: HashMap<MenuId, Vec<MenuItemId>>,
     menu_item_to_menu: HashMap<MenuItemId, MenuId>,
     /// Parent link for every submenu, so `remove_submenu` can detach it
-    /// from the owning bar (MENU-002).
+    /// from the owning bar.
     menu_parents: HashMap<MenuId, MenuId>,
     /// Row slot minted for each submenu, kept out of the item-id space used
-    /// by real items (MENU-002).
+    /// by real items.
     submenu_slots: HashMap<MenuId, MenuItemId>,
     next_id: u64,
     next_menu_id: u64,
@@ -1487,10 +1483,10 @@ pub struct Ui<B: Backend> {
     on_window_resize: HashMap<WidgetId, Vec<WindowResizeCallback>>,
     on_menu_item_selected: HashMap<MenuItemId, Vec<Box<dyn FnMut()>>>,
     clipboard: Option<String>,
-    /// Widget that currently holds keyboard focus (CAP-002); updated by
+    /// Widget that currently holds keyboard focus; updated by
     /// programmatic focus and by `UiEvent::FocusChanged`.
     focused: Option<WidgetId>,
-    /// Active theme tokens (CAP-004).
+    /// Active theme tokens.
     theme: Theme,
     /// Per-widget theme overrides recorded by `set_theme_override`.
     theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
@@ -1518,7 +1514,7 @@ pub struct Ui<B: Backend> {
     window_resizable: HashMap<WidgetId, bool>,
     /// Last successfully applied window options.
     window_options: HashMap<WidgetId, WindowOptions>,
-    /// CAP-009 payload formats registered with each source and target.
+    /// Drag-and-drop payload formats registered with each source and target.
     drag_sources: HashMap<WidgetId, DragSourceOptions>,
     drag_targets: HashMap<WidgetId, DragTargetOptions>,
     /// Degradation mode selected when a Vulkan canvas was created without a
@@ -1553,7 +1549,7 @@ pub struct Ui<B: Backend> {
     >,
     #[cfg(feature = "async")]
     task_handles: std::collections::HashMap<crate::async_ui::TaskId, crate::async_ui::TaskHandle>,
-    /// Next advanced operation id (ADV-002 §7); allocated by the
+    /// Next advanced operation id; allocated by the
     /// feature-gated advanced facades.
     #[cfg(any(feature = "property-grid", feature = "webview"))]
     pub(crate) next_operation_id: u64,
@@ -1695,7 +1691,7 @@ impl<B: Backend> Ui<B> {
         // A parent configured at creation time joins the adjacency index
         // exactly like an `attach` would. Validate it before the
         // backend allocates anything: a bad parent must not leave an orphan
-        // widget or an edge no widget owns (BUG-001).
+        // widget or an edge no widget owns.
         let configured_parent = spec.parent;
         if let Some(parent) = configured_parent {
             if !self.widgets.contains_key(&parent) {
@@ -1820,7 +1816,7 @@ impl<B: Backend> Ui<B> {
         if let Some(parent) = configured_parent {
             // The native lane must actually parent the control: GTK and Cocoa
             // build it unparented at creation, so recording the edge without
-            // this call left a widget the lane could never show (BUG-001).
+            // this call left a widget the lane could never show.
             if let Err(error) = self.backend.add_child(parent, id) {
                 self.discard_failed_create(id);
                 return Err(error);
@@ -1830,14 +1826,13 @@ impl<B: Backend> Ui<B> {
 
         // A creation-time size request (`WidgetSpec::with_size` and friends)
         // pins the layout style exactly like `Ui::set_size` does, so
-        // spec-configured and imperatively sized widgets lay out the same
-        // (LAYOUT-005).
+        // spec-configured and imperatively sized widgets lay out the same.
         if let Some((width, height)) = self.widgets.get(&id).and_then(|spec| spec.size) {
             self.sync_layout_size(id, width, height);
         }
 
         // A fresh node still needs its `min_size` reset and its leaf natural
-        // size seeded (PERF-006).
+        // size seeded.
         self.invalidate_layout(id);
 
         Ok(id)
@@ -1873,8 +1868,7 @@ impl<B: Backend> Ui<B> {
             .add_submenu(parent_id, submenu_id, slot_id, text)?;
         self.menus.insert(submenu_id, Vec::new());
         // Track where the submenu hangs and hold its slot in the parent's
-        // ordered item list so index math and removal stay honest
-        // (MENU-002).
+        // ordered item list so index math and removal stay correct.
         self.menu_parents.insert(submenu_id, parent_id);
         self.submenu_slots.insert(submenu_id, slot_id);
         if let Some(items) = self.menus.get_mut(&parent_id) {
@@ -1940,7 +1934,7 @@ impl<B: Backend> Ui<B> {
         self.backend.set_menu_item_enabled(item_id, enabled)
     }
 
-    /// Relabels a menu item in place (MENU-002).
+    /// Relabels a menu item in place.
     ///
     /// State-driven menus (a recent-files list, session lists, plugin menus)
     /// update existing rows instead of closing and rebuilding the bar. The
@@ -1957,7 +1951,7 @@ impl<B: Backend> Ui<B> {
         self.backend.set_menu_item_text(item_id, text)
     }
 
-    /// Inserts an item into an existing menu at `index` (MENU-002).
+    /// Inserts an item into an existing menu at `index`.
     ///
     /// An index past the end appends, matching the slice-insert rule the
     /// bookkeeping uses, so a stale index can never panic a lane.
@@ -1970,8 +1964,7 @@ impl<B: Backend> Ui<B> {
         self.insert_menu_item_with_shortcut(menu_id, index, text, None)
     }
 
-    /// Inserts an item with an optional keyboard shortcut at `index`
-    /// (MENU-002).
+    /// Inserts an item with an optional keyboard shortcut at `index`.
     pub fn insert_menu_item_with_shortcut(
         &mut self,
         menu_id: MenuId,
@@ -2004,7 +1997,7 @@ impl<B: Backend> Ui<B> {
         Ok(item_id)
     }
 
-    /// Removes a menu item from its menu (MENU-002).
+    /// Removes a menu item from its menu.
     ///
     /// Any `on_menu_item_selected` callback registered for the item is
     /// dropped with it, so a stale row cannot fire into a dead handler.
@@ -2026,7 +2019,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Detaches a submenu from its parent and drops it (MENU-002).
+    /// Detaches a submenu from its parent and drops it.
     ///
     /// The submenu's own rows and their callbacks go with it, mirroring
     /// `remove_menu_item`. Menus created with `create_menu` have no parent
@@ -2083,7 +2076,7 @@ impl<B: Backend> Ui<B> {
         self.backend.attach_context_menu(widget_id, menu_id)
     }
 
-    // System tray & status icons (CAP-006, CAP-007)
+    // System tray & status icons
 
     /// Creates a system tray icon with the given tooltip.
     ///
@@ -2094,8 +2087,7 @@ impl<B: Backend> Ui<B> {
         self.create_tray_icon_with_icon_bytes(tooltip, None)
     }
 
-    /// Creates a system tray icon with the given tooltip and icon pixels
-    /// (CAP-006).
+    /// Creates a system tray icon with the given tooltip and icon pixels.
     ///
     /// `icon_bytes` travels to the backend through
     /// [`TrayIconSpec::icon_bytes`], so the payload uses the shared encoding
@@ -2167,7 +2159,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Replaces the icon pixels of a system tray icon (CAP-006).
+    /// Replaces the icon pixels of a system tray icon.
     ///
     /// `None` restores the platform default image. The stored specification is
     /// only updated once the backend accepted the new payload, so a lane that
@@ -2708,7 +2700,7 @@ impl<B: Backend> Ui<B> {
         self.backend.text_selection(widget_id)
     }
 
-    /// Selects a character range in a text control (FS-312).
+    /// Selects a character range in a text control.
     ///
     /// Offsets are character positions (Unicode scalar values): `start`
     /// inclusive, `end` exclusive, so `(0, 0)` places a caret at the start.
@@ -2733,8 +2725,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets the completion/suggestion item list for a `TextInput`
-    /// (INPUT-001).
+    /// Sets the completion/suggestion item list for a `TextInput`.
     ///
     /// The shared model stores the full list and the backend applies it to
     /// its native completion source; the lane owns filtering and its popup
@@ -2863,7 +2854,7 @@ impl<B: Backend> Ui<B> {
         self.backend.set_spell_check(widget_id, enabled)
     }
 
-    /// Sets styled text runs on a `RichText` widget (MD-003a).
+    /// Sets styled text runs on a `RichText` widget.
     pub fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
         self.require_property(widget_id, WidgetProperty::RichTextRuns)?;
         self.backend.set_rich_text_runs(widget_id, runs)?;
@@ -2873,7 +2864,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets inline images on a `RichText` widget (MD-005).
+    /// Sets inline images on a `RichText` widget.
     pub fn set_rich_text_images(
         &mut self,
         widget_id: WidgetId,
@@ -2956,7 +2947,7 @@ impl<B: Backend> Ui<B> {
 
     /// Sets selected index for widgets that support item/page selection.
     ///
-    /// On a widget with keyed rows (DX-009), the index is also mapped to its
+    /// On a widget with keyed rows, the index is also mapped to its
     /// [`RowKey`] so a later [`Self::set_rows_keyed`] follows the selection
     /// by identity instead of by position.
     pub fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
@@ -3015,7 +3006,7 @@ impl<B: Backend> Ui<B> {
 
     /// Sets multiple selected indices for multi-select list/tree widgets.
     ///
-    /// On a widget with keyed rows (DX-009), the indices are also mapped to
+    /// On a widget with keyed rows, the indices are also mapped to
     /// their [`RowKey`]s so a later [`Self::set_rows_keyed`] keeps the
     /// surviving members selected.
     pub fn set_selected_indices(
@@ -3137,7 +3128,7 @@ impl<B: Backend> Ui<B> {
         self.set_drop_target(widget_id, enabled)
     }
 
-    /// Enables or disables drop target support on a widget for files, URLs, and text (MD-004).
+    /// Enables or disables drop target support on a widget for files, URLs, and text.
     ///
     /// When enabled, dropping files emits [`UiEvent::FilesDropped`], dropping
     /// URLs emits [`UiEvent::UrlsDropped`], and dropping plain text emits
@@ -3164,7 +3155,7 @@ impl<B: Backend> Ui<B> {
     /// spec and the backend, mirroring [`Self::set_container_direction`], so
     /// a later `compute_layout` pass honours it instead of rewriting it with
     /// the computed value (imperative and declarative authoring must produce
-    /// the same result; LAYOUT-005).
+    /// the same result).
     pub fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
         if width <= 0 || height <= 0 {
             return Err(GuiError::Backend("Widget size must be positive".to_owned()));
@@ -3695,7 +3686,7 @@ impl<B: Backend> Ui<B> {
     #[cfg(any(feature = "widgets-data", feature = "widgets-choice"))]
     pub fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
         // Store only after the lane accepts the write, so a refusal leaves the
-        // shared model and the native record in agreement (BUG-004).
+        // shared model and the native record in agreement.
         self.widget_spec(widget_id)?
             .ensure_property(WidgetProperty::DataListItems)?;
         self.backend.set_data_list_items(widget_id, items)?;
@@ -3714,7 +3705,7 @@ impl<B: Backend> Ui<B> {
         Err(GuiError::UnsupportedWidget("set_data_list_items"))
     }
 
-    /// Replaces the column headers of a columned list (WINWIDGET-012).
+    /// Replaces the column headers of a columned list.
     ///
     /// Validates the widget kind through the shared applicability table
     /// (`ListView` only), records the columns on the spec, and forwards to
@@ -3750,7 +3741,7 @@ impl<B: Backend> Ui<B> {
         Err(GuiError::UnsupportedWidget("set_list_columns"))
     }
 
-    /// Replaces the row cells of a columned list (WINWIDGET-012).
+    /// Replaces the row cells of a columned list.
     ///
     /// Row `r`, cell `c` renders column `c`'s header with the text
     /// `rows[r][c]`; missing trailing cells render empty and cells beyond
@@ -3775,7 +3766,7 @@ impl<B: Backend> Ui<B> {
         Err(GuiError::UnsupportedWidget("set_list_rows"))
     }
 
-    /// Applies a keyed row update to a row widget (DX-009).
+    /// Applies a keyed row update to a row widget.
     ///
     /// Identity is the application-owned [`RowKey`]: the submitted vector
     /// defines display order, cells replace verbatim, and the returned
@@ -3806,7 +3797,7 @@ impl<B: Backend> Ui<B> {
             .selected_index;
         // Diff against a borrowed baseline: the no-op path is common (an app
         // re-applying its model each tick) and previously cloned the whole
-        // table before discovering there was nothing to do (PERF-009).
+        // table before discovering there was nothing to do.
         let delta = match self.keyed_rows.get(&widget_id) {
             Some(previous) => diff_rows(previous, rows)?,
             None => diff_rows(&[], rows)?,
@@ -3831,7 +3822,7 @@ impl<B: Backend> Ui<B> {
 
         // Resolve the old anchor position and the index-only selection
         // fallback against the stored baseline without cloning it; only a
-        // real change needs the new baseline copy (PERF-009).
+        // real change needs the new baseline copy.
         let (anchor_old_index, selection_keys) = {
             let previous = self.keyed_rows.get(&widget_id);
             let anchor_old_index = anchor_key.and_then(|key| {
@@ -3859,7 +3850,7 @@ impl<B: Backend> Ui<B> {
             .is_some_and(|spec| !spec.selected_indices.is_empty());
         let selection_removed = !selection_keys.is_empty() && selection_indices.is_empty();
 
-        // Try applying incremental delta ops first if available (PERF-016)
+        // Try applying incremental delta ops first if available
         let mut applied_incrementally = false;
         if let Some(previous) = self.keyed_rows.get(&widget_id) {
             if let Some(ops) = crate::widgets::diff_row_ops(previous, rows, &delta) {
@@ -3905,7 +3896,7 @@ impl<B: Backend> Ui<B> {
         }
 
         if !applied_incrementally {
-            // BUG-008: Apply the rows to the backend first. On failure (backend refusal),
+            // Apply the rows to the backend first. On failure (backend refusal),
             // return Err with rows, selection, anchor, and keyed baseline all unchanged.
             match self.widget(widget_id).map(|spec| spec.kind) {
                 Some(WidgetKind::DataList) => {
@@ -3915,7 +3906,7 @@ impl<B: Backend> Ui<B> {
                 Some(WidgetKind::ListView) => {
                     // A columned ListView renders `list_rows`, not the
                     // single-column `data_list_items` contract; keyed rows must
-                    // feed the model the lane actually shows (BUG-003).
+                    // feed the model the lane actually shows.
                     let columned = self
                         .widget(widget_id)
                         .is_some_and(|spec| !spec.list_columns.is_empty());
@@ -3931,7 +3922,7 @@ impl<B: Backend> Ui<B> {
                 Some(WidgetKind::DataGrid) => {
                     // Build the shared cell matrix directly: the previous path
                     // cloned every cell into a temporary and `set_data_grid_rows`
-                    // cloned it again (PERF-009).
+                    // cloned it again.
                     let cells: Arc<Vec<Vec<String>>> =
                         Arc::new(rows.iter().map(|row| row.cells.clone()).collect());
                     self.set_data_grid_rows_shared(widget_id, cells)?;
@@ -4017,7 +4008,7 @@ impl<B: Backend> Ui<B> {
         Err(GuiError::UnsupportedWidget("set_rows_keyed"))
     }
 
-    /// Clears the selection of a row widget (DX-009).
+    /// Clears the selection of a row widget.
     ///
     /// Clears the shared index and multi-selection state, drops the keyed
     /// selection, asks the backend to clear its native selection (the
@@ -4049,7 +4040,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Returns the application-owned key of a keyed row widget's topmost
-    /// visible row (DX-009).
+    /// visible row.
     ///
     /// The backend reports the anchor row's index through the
     /// `"scroll_anchor"` capability; a lane that cannot observe its scroll
@@ -4082,7 +4073,7 @@ impl<B: Backend> Ui<B> {
         self.backend.rows_end_visible(widget_id)
     }
 
-    /// Scrolls a row widget so `index` is the topmost visible row (DX-009).
+    /// Scrolls a row widget so `index` is the topmost visible row.
     ///
     /// Forwarded to the backend's [`Backend::scroll_to_row`] capability
     /// (the same `"scroll_anchor"` family as [`Self::visible_anchor`]). A
@@ -4094,7 +4085,7 @@ impl<B: Backend> Ui<B> {
         self.backend.scroll_to_row(widget_id, index)
     }
 
-    /// Returns the keyed selection of a row widget, if any (DX-009).
+    /// Returns the keyed selection of a row widget, if any.
     ///
     /// Populated when [`Self::set_selected_index`]/[`Self::set_selected_indices`]
     /// run on a widget with keyed rows, and kept in step by
@@ -4106,8 +4097,8 @@ impl<B: Backend> Ui<B> {
             .and_then(|keys| keys.first().copied())
     }
 
-    /// Maps selection indices to row keys for a widget with keyed rows
-    /// (DX-009), so a later [`Self::set_rows_keyed`] follows the selection by
+    /// Maps selection indices to row keys for a widget with keyed rows,
+    /// so a later [`Self::set_rows_keyed`] follows the selection by
     /// identity. Out-of-range indices record nothing.
     fn record_keyed_selection(&mut self, widget_id: WidgetId, indices: &[usize]) {
         let Some(rows) = self.keyed_rows.get(&widget_id) else {
@@ -4256,7 +4247,7 @@ impl<B: Backend> Ui<B> {
         rows: Arc<Vec<Vec<String>>>,
     ) -> GuiResult<()> {
         // Same ordering as `set_data_list_items`: the spec mirrors a write the
-        // lane actually accepted (BUG-004).
+        // lane actually accepted.
         self.widget_spec(widget_id)?
             .ensure_property(WidgetProperty::DataGridRows)?;
         self.backend
@@ -4568,7 +4559,7 @@ impl<B: Backend> Ui<B> {
         }
     }
 
-    /// Pastes an image from the platform clipboard (MD-004), returning raw RGBA pixels and encoded PNG bytes.
+    /// Pastes an image from the platform clipboard, returning raw RGBA pixels and encoded PNG bytes.
     pub fn paste_image_from_clipboard(&mut self) -> GuiResult<Option<ClipboardImage>> {
         self.backend.paste_image_from_clipboard()
     }
@@ -4588,7 +4579,7 @@ impl<B: Backend> Ui<B> {
             return Err(error);
         }
         // The engine still owns flow geometry; the next pass must restore it
-        // even when the root layout cache is warm (PERF-008).
+        // even when the root layout cache is warm.
         self.layout_geometry_overridden = true;
         Ok(())
     }
@@ -4705,7 +4696,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets how an image scales into its bounds (PG-102).
+    /// Sets how an image scales into its bounds.
     ///
     /// Validates the widget kind, records the mode on the shared spec, then
     /// forwards to the backend so unsupported lanes report a typed error.
@@ -4722,7 +4713,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets what a `FileChooserDialog` lets the user pick (PG-103).
+    /// Sets what a `FileChooserDialog` lets the user pick.
     ///
     /// Validates the widget kind, records the mode on the shared spec, then
     /// forwards to the backend so an unsupported picker reports a typed
@@ -4744,8 +4735,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets the stock-art icon rendered beside a button's label
-    /// (ARTPROV-UI-005).
+    /// Sets the stock-art icon rendered beside a button's label.
     ///
     /// Validates the widget kind (`Button` and `FileChooserDialog`), records
     /// the role on the shared spec, then forwards to the backend, which
@@ -4765,7 +4755,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets the preferences of a colour-dialog widget (NPC-003).
+    /// Sets the preferences of a colour-dialog widget.
     ///
     /// Validates the widget kind, applies the shared data rules (the
     /// [`crate::MAX_CUSTOM_COLORS`] palette cap), records the data on the
@@ -4792,7 +4782,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets the preferences of a font-dialog widget (NPC-005).
+    /// Sets the preferences of a font-dialog widget.
     ///
     /// Validates the widget kind and the shared data rules (finite,
     /// non-inverted size range), records the data on the shared spec, and
@@ -4818,14 +4808,14 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Replaces the rows of a toolbar widget (NPC-007).
+    /// Replaces the rows of a toolbar widget.
     ///
     /// Validates the widget kind and the shared model rules (unique tool ids,
     /// radio groups anchored on a checkable owner) before anything is
     /// recorded, so a rejected list leaves the previous rows untouched. The
     /// accepted list is stored on the shared spec and forwarded to the
     /// backend; lanes without a native toolbar report the typed unsupported
-    /// error (NPC-008 composes them).
+    /// error (composes them).
     pub fn set_toolbar_items(
         &mut self,
         widget_id: WidgetId,
@@ -4846,7 +4836,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets the stacking orientation of a toolbar widget (NPC-007).
+    /// Sets the stacking orientation of a toolbar widget.
     pub fn set_toolbar_orientation(
         &mut self,
         widget_id: WidgetId,
@@ -4864,8 +4854,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Applies a programmatic checked-state change to a toolbar tool
-    /// (NPC-007).
+    /// Applies a programmatic checked-state change to a toolbar tool.
     ///
     /// Radio exclusivity is enforced by the shared rules: checking a member
     /// unchecks the other members of its group. This is the programmatic
@@ -4892,7 +4881,7 @@ impl<B: Backend> Ui<B> {
         Ok(changes)
     }
 
-    /// Patches one toolbar tool in place (NPC-007): label, tooltip, icon,
+    /// Patches one toolbar tool in place: label, tooltip, icon,
     /// display mode, enabled/visible state, and the dropdown flag.
     ///
     /// `checked` is deliberately not part of [`ToolUpdate`]; use
@@ -4912,7 +4901,7 @@ impl<B: Backend> Ui<B> {
         self.backend.set_toolbar_items(widget_id, &items)
     }
 
-    /// Sets the selected dates of a calendar widget (CAP-024).
+    /// Sets the selected dates of a calendar widget.
     pub fn set_calendar_selected_dates(
         &mut self,
         widget_id: WidgetId,
@@ -4935,7 +4924,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets selectable date bounds for a calendar widget (CAP-024).
+    /// Sets selectable date bounds for a calendar widget.
     pub fn set_calendar_bounds(
         &mut self,
         widget_id: WidgetId,
@@ -4976,7 +4965,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets the first day of the week convention for a calendar widget (CAP-024).
+    /// Sets the first day of the week convention for a calendar widget.
     pub fn set_calendar_first_day_of_week(
         &mut self,
         widget_id: WidgetId,
@@ -4990,7 +4979,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets the selection mode for a calendar widget (CAP-024).
+    /// Sets the selection mode for a calendar widget.
     pub fn set_calendar_selection_mode(
         &mut self,
         widget_id: WidgetId,
@@ -5061,7 +5050,7 @@ impl<B: Backend> Ui<B> {
             }
         }
         // The children's natural-width rule follows the parent's direction,
-        // so a direction change reschedules the subtree (PERF-006).
+        // so a direction change reschedules the subtree.
         self.invalidate_layout(widget_id);
         Ok(())
     }
@@ -5236,7 +5225,7 @@ impl<B: Backend> Ui<B> {
         self.auto_layout_fn = Some(Self::compute_layout);
     }
 
-    /// Computes and applies layout for `root_id` (PERF-006).
+    /// Computes and applies layout for `root_id`.
     ///
     /// The pass is bounded by the strict topological dirty flags maintained
     /// by `invalidate_layout`: only the scheduled branches are re-seeded,
@@ -5271,7 +5260,7 @@ impl<B: Backend> Ui<B> {
             if let Ok(mut root_style) = self.layout_tree.style(root_owned_node).cloned() {
                 // Value-guard the normalization: rewriting an unchanged style
                 // bumps `style_revision` and re-dirties the root, which would
-                // defeat the layout cache on every pass (PERF-008).
+                // defeat the layout cache on every pass.
                 if root_style.align_items != Some(crate::layout::AlignItems::Stretch) {
                     root_style.align_items = Some(crate::layout::AlignItems::Stretch);
                     let _ = self.layout_tree.set_style(root_owned_node, root_style);
@@ -5340,7 +5329,7 @@ impl<B: Backend> Ui<B> {
 
         // A root cache hit means no style or measurement revision in the
         // subtree changed, so the cached geometry is already applied: skip
-        // the whole-tree write-back scan (PERF-008) unless an
+        // the whole-tree write-back scan unless an
         // imperative `set_position` left a spec position the engine owns.
         if self.layout_tree.metrics().cache_hits == cache_hits_before
             || self.layout_geometry_overridden
@@ -5394,7 +5383,7 @@ impl<B: Backend> Ui<B> {
 
     fn sort_layout_updates_parent_first(&self, updates: &mut [LayoutUpdate]) {
         // `sort_by_cached_key` computes each depth once instead of walking
-        // the parent chain on every comparison (PERF-008). Tie-break by
+        // the parent chain on every comparison. Tie-break by
         // `widget_id.0` so sibling order (such as `SplitPane` panes) never
         // depends on `HashMap` iteration order.
         updates.sort_by_cached_key(|(widget_id, _, _)| {
@@ -5408,8 +5397,7 @@ impl<B: Backend> Ui<B> {
         });
     }
 
-    /// Schedules a widget's branch for style seeding at the next layout pass
-    /// (PERF-006).
+    /// Schedules a widget's branch for style seeding at the next layout pass.
     ///
     /// The propagation is strictly topological: the parent chain is walked
     /// only until an ancestor is already scheduled for a subtree recompute
@@ -5429,8 +5417,7 @@ impl<B: Backend> Ui<B> {
         self.layout_dirty.insert(widget_id);
     }
 
-    /// Pins an app-requested size into the widget's layout style
-    /// (LAYOUT-005).
+    /// Pins an app-requested size into the widget's layout style.
     ///
     /// [`Self::set_size`] and creation-time `spec.size` requests take this
     /// path so `compute_layout` and the native auto-layout agree, and
@@ -5453,7 +5440,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Applies one layout pass's computed size to the spec and the backend
-    /// without re-pinning layout styles (LAYOUT-005).
+    /// without re-pinning layout styles.
     ///
     /// Computed geometry is pass output, not an app request: routing it
     /// through [`Self::set_size`] would pin it into the layout style and stop
@@ -5522,8 +5509,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Whether `widget_id` lies inside the subtree of `root_id` (following
-    /// parent links), deciding which scheduled branches a pass consumes
-    /// (PERF-006).
+    /// parent links), deciding which scheduled branches a pass consumes.
     fn chain_reaches_root(&self, widget_id: WidgetId, root_id: WidgetId) -> bool {
         let mut cursor = Some(widget_id);
         while let Some(id) = cursor {
@@ -5536,7 +5522,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Whether an ancestor of `widget_id` is already in the scheduled set,
-    /// so its subtree walk subsumes this widget (PERF-006).
+    /// so its subtree walk subsumes this widget.
     fn has_scheduled_ancestor(
         &self,
         widget_id: WidgetId,
@@ -5552,7 +5538,7 @@ impl<B: Backend> Ui<B> {
         false
     }
 
-    /// Applies the pass's style seeding to one scheduled branch (PERF-006).
+    /// Applies the pass's style seeding to one scheduled branch.
     ///
     /// The rules are the ones the earlier whole-tree sweep used: every
     /// non-root node's `min_size` resets to zero (those natural sizes stay a
@@ -5802,7 +5788,7 @@ impl<B: Backend> Ui<B> {
     /// - **Inv:** parent links stay acyclic. `Ui::remove` cascades and
     ///   `focus_chain_enabled` walks rely on this to terminate.
     ///   Depth is bounded by the layout engine (`MAX_LAYOUT_DEPTH = 128`).
-    ///   Attaching a leaf child short-circuits cycle validation in O(1) (PERF-014);
+    ///   Attaching a leaf child short-circuits cycle validation in O(1);
     ///   attaching an internal subtree walks ancestors in O(depth).
     pub fn attach(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
         if !self.widgets.contains_key(&parent) {
@@ -5826,15 +5812,14 @@ impl<B: Backend> Ui<B> {
 
         // Attach natively first: a lane that refuses (an invalid parent kind,
         // a lost native handle) must leave the shared model untouched, so the
-        // app can retry or reparent without a phantom edge (BUG-001).
+        // app can retry or reparent without a phantom edge.
         self.backend.add_child(parent, child)?;
         self.record_parent_edge(parent, child);
         Ok(())
     }
 
     /// Rolls back a widget whose creation-time attachment the backend
-    /// refused, so a failed create leaves no phantom widget in the model
-    /// (BUG-001).
+    /// refused, so a failed create leaves no phantom widget in the model.
     fn discard_failed_create(&mut self, id: WidgetId) {
         let _ = self.backend.remove(id);
         if let Some(node) = self.layout_nodes.remove(&id) {
@@ -5874,7 +5859,7 @@ impl<B: Backend> Ui<B> {
             self.style_tab_page(child);
         }
         // The new parent's direction can wake an auto axis of the child's
-        // leaves (PERF-006).
+        // leaves.
         self.invalidate_layout(child);
     }
 
@@ -5949,7 +5934,7 @@ impl<B: Backend> Ui<B> {
         }
 
         // Same ordering as `attach`: the lane decides first, the shared model
-        // records only what the lane actually did (BUG-001).
+        // records only what the lane actually did.
         self.backend.reparent(child, new_parent)?;
         self.record_parent_edge(new_parent, child);
         Ok(())
@@ -5964,7 +5949,7 @@ impl<B: Backend> Ui<B> {
         if child == new_parent {
             return true;
         }
-        // If child has no children in the index, it cannot be an ancestor of any node (PERF-014).
+        // If child has no children in the index, it cannot be an ancestor of any node.
         if self.children_index.get(&child).is_none_or(|c| c.is_empty()) {
             return false;
         }
@@ -6001,7 +5986,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Removes one parent-child edge from the adjacency index, dropping the
-    /// parent's key once it has no children left (PERF-007).
+    /// parent's key once it has no children left.
     fn detach_child_edge(&mut self, parent: WidgetId, child: WidgetId) {
         let became_empty = match self.children_index.get_mut(&parent) {
             Some(children) => {
@@ -6111,7 +6096,7 @@ impl<B: Backend> Ui<B> {
     /// or by having an ancestor that is hidden.
     pub fn is_effectively_hidden(&self, widget_id: WidgetId) -> bool {
         // Most UIs never hide anything; avoid walking the parent chain for
-        // every widget on every layout pass (PERF-008).
+        // every widget on every layout pass.
         if self.hidden_widgets.is_empty() {
             return false;
         }
@@ -6224,7 +6209,7 @@ impl<B: Backend> Ui<B> {
     /// The child walk follows the adjacency index (`children_index`), so
     /// tearing down a subtree of size `N` visits each parent-child edge
     /// exactly once: `O(N)` in the subtree size, independent of the total
-    /// widget count (PERF-007). Descendants are still removed first
+    /// widget count. Descendants are still removed first
     /// so no child outlives its parent, and index edges are only released
     /// after a removal has actually succeeded, so a backend refusal leaves
     /// the surviving edges intact for a retry.
@@ -6234,7 +6219,7 @@ impl<B: Backend> Ui<B> {
         }
 
         // Snapshot and clear this node's children from the index in one O(1) pass.
-        // This avoids quadratic sibling scanning (PERF-010).
+        // This avoids quadratic sibling scanning.
         let children = self.children_index.remove(&widget_id).unwrap_or_default();
         let mut all_children = children;
         for popup in self.transient_popups(widget_id) {
@@ -6287,7 +6272,7 @@ impl<B: Backend> Ui<B> {
         self.layout_root_sizes.remove(&widget_id);
         // Registered callbacks and theme overrides are keyed by widget id;
         // dropping them here keeps repeated dialog/multi-window teardown from
-        // retaining every closed window's closures (BUG-002).
+        // retaining every closed window's closures.
         self.on_window_close.remove(&widget_id);
         self.on_window_resize.remove(&widget_id);
         self.theme_overrides.remove(&widget_id);
@@ -6354,7 +6339,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets the accessible name announced by assistive technology (CAP-001).
+    /// Sets the accessible name announced by assistive technology.
     ///
     /// Updates the shared spec and forwards to the backend; a backend whose
     /// native accessibility bridge has not landed returns
@@ -6376,7 +6361,7 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
-    /// Sets the accessible description announced after the name (CAP-001).
+    /// Sets the accessible description announced after the name.
     pub fn set_accessible_description(
         &mut self,
         widget_id: WidgetId,
@@ -6405,7 +6390,7 @@ impl<B: Backend> Ui<B> {
         self.widget(widget_id).map(|spec| &spec.accessibility)
     }
 
-    /// Marks a widget as focusable (or not) for tab traversal (CAP-002).
+    /// Marks a widget as focusable (or not) for tab traversal.
     pub fn set_focusable(&mut self, widget_id: WidgetId, focusable: bool) -> GuiResult<()> {
         let Some(spec) = self.widgets.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -6561,12 +6546,12 @@ impl<B: Backend> Ui<B> {
         Ok(Some(next))
     }
 
-    /// Replaces the active theme (CAP-004).
+    /// Replaces the active theme.
     ///
     /// Switches to the given theme.
     ///
     /// The resolved theme is stored on the `Ui` record only after the backend
-    /// accepts it; on failure the previous theme is preserved (BUG-007).
+    /// accepts it; on failure the previous theme is preserved.
     pub fn set_theme(&mut self, theme: Theme) -> GuiResult<()> {
         self.backend.set_theme(&theme)?;
         self.theme = theme;
@@ -6588,17 +6573,17 @@ impl<B: Backend> Ui<B> {
         self.theme.mode
     }
 
-    /// Returns the backend's system theme detection capabilities (CAP-004c).
+    /// Returns the backend's system theme detection capabilities.
     pub fn theme_capabilities(&self) -> ThemeCapabilities {
         self.backend.theme_capabilities()
     }
 
-    /// Reports the active backend's GPU host-surface capabilities (CAP-026).
+    /// Reports the active backend's GPU host-surface capabilities.
     pub fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
         self.backend.gpu_surface_capabilities()
     }
 
-    /// Tests a standard CAP-026 capability identifier. Unknown identifiers
+    /// Tests a standard GPU-surface capability identifier. Unknown identifiers
     /// return `false`.
     pub fn supports_capability(&self, capability: &str) -> bool {
         self.gpu_surface_capabilities().supports(capability)
@@ -6616,12 +6601,12 @@ impl<B: Backend> Ui<B> {
         self.gpu_degraded.contains_key(&widget_id)
     }
 
-    /// Returns the backend's display-metric capabilities (CAP-005).
+    /// Returns the backend's display-metric capabilities.
     pub fn display_capabilities(&self) -> DisplayCapabilities {
         self.backend.display_capabilities()
     }
 
-    /// Enumerates the connected displays (CAP-005).
+    /// Enumerates the connected displays.
     ///
     /// On lanes that cannot enumerate this returns the typed
     /// [`GuiError::UnsupportedCapability`]; check [`Ui::display_capabilities`]
@@ -6632,7 +6617,7 @@ impl<B: Backend> Ui<B> {
         self.backend.displays()
     }
 
-    /// Returns the primary display (CAP-005), or `None` when enumeration
+    /// Returns the primary display, or `None` when enumeration
     /// succeeds but reports no primary.
     #[cfg(feature = "displays")]
     pub fn primary_display(&self) -> GuiResult<Option<DisplayInfo>> {
@@ -6640,7 +6625,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Projects a pointer coordinate from the display's native pixel space
-    /// into logical (96-DPI) coordinates for `widget_id` (EVENT-009).
+    /// into logical (96-DPI) coordinates for `widget_id`.
     ///
     /// [`Ui`] already applies this to every [`UiEvent::PointerDown`],
     /// [`UiEvent::PointerMove`], and [`UiEvent::PointerUp`] it dispatches, so
@@ -6661,8 +6646,7 @@ impl<B: Backend> Ui<B> {
         crate::logical_pointer_projection(x, y, scale)
     }
 
-    /// Returns the OS light/dark preference when the backend can detect it
-    /// (CAP-004c).
+    /// Returns the OS light/dark preference when the backend can detect it.
     pub fn system_theme_mode(&self) -> Option<ThemeMode> {
         self.backend.system_theme_mode()
     }
@@ -6672,7 +6656,7 @@ impl<B: Backend> Ui<B> {
         self.backend.system_high_contrast()
     }
 
-    /// Resolves a portable stock icon at the 96 dpi baseline (CAP-004d).
+    /// Resolves a portable stock icon at the 96 dpi baseline.
     ///
     /// The icon's palette follows the active theme (light/dark), so callers
     /// re-resolve after [`Ui::set_theme_mode`]; see
@@ -6692,8 +6676,7 @@ impl<B: Backend> Ui<B> {
         crate::artprov::render_stock_icon(role, size, self.theme.mode, scale)
     }
 
-    /// Resolves an OS-native stock icon when the lane provides one
-    /// (CAP-004d).
+    /// Resolves an OS-native stock icon when the lane provides one.
     ///
     /// Lanes without a native mapping return the typed
     /// [`GuiError::UnsupportedCapability`]; portable art is always available
@@ -6702,15 +6685,15 @@ impl<B: Backend> Ui<B> {
         self.backend.native_stock_icon(role, size)
     }
 
-    /// Returns the lane's native stock-art capabilities (CAP-004d).
+    /// Returns the lane's native stock-art capabilities.
     pub fn art_capabilities(&self) -> ArtCapabilities {
         self.backend.art_capabilities()
     }
 
-    /// Adds a theme override for one widget (CAP-004).
+    /// Adds a theme override for one widget.
     ///
     /// The override is stored on the `Ui` record only after the backend accepts
-    /// it, so a refusing backend never leaves a phantom override (BUG-007).
+    /// it, so a refusing backend never leaves a phantom override.
     pub fn set_theme_override(
         &mut self,
         widget_id: WidgetId,
@@ -6800,7 +6783,7 @@ impl<B: Backend> Ui<B> {
     /// shared specs and native widgets stay in sync; a command for a removed
     /// widget is rejected instead of panicking and emits a
     /// [`TaskEvent::Aborted`] dead-letter notification, so a teardown race
-    /// can never swallow a worker's commit silently (ASYNC-009). Lifecycle
+    /// can never swallow a worker's commit silently. Lifecycle
     /// commands queue `UiEvent::Task` notifications for the next `wait_event`
     /// / `poll_event` call. The event functions call this automatically; call
     /// it directly before screenshots or assertions.
@@ -7024,7 +7007,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Records one command's outcome, emitting the dead-letter event for
-    /// widget commands that did not apply (ASYNC-009): counting them
+    /// widget commands that did not apply: counting them
     /// in `rejected` alone hid teardown races from applications.
     #[cfg(feature = "async")]
     fn note_task_outcome(
@@ -7210,7 +7193,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Projects a pointer event's coordinates onto the logical (96-DPI) space
-    /// every app hit-tests against (EVENT-009).
+    /// every app hit-tests against.
     ///
     /// Applied once per event, on the single path out of `Ui` — every
     /// `wait_event`/`poll_event` return and therefore every dispatch API and
@@ -7257,7 +7240,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Drains queued events, running registered callbacks and invoking
-    /// `handler` with `&mut Ui` so it can mutate widgets inline (DX-003).
+    /// `handler` with `&mut Ui` so it can mutate widgets inline.
     ///
     /// Returns the number of dispatched events. Each event gets the same
     /// pre-handler treatment as [`Self::dispatch_events`] — layout-root
@@ -7303,7 +7286,7 @@ impl<B: Backend> Ui<B> {
 
     /// Runs the application event loop until a `WindowClosed` event arrives,
     /// handing `handler` both the UI and the event so it can mutate widgets
-    /// inline (DX-003).
+    /// inline.
     ///
     /// Blocks efficiently (no poll loop): `wait_event` parks the backend
     /// until an event is ready. Each event gets the same pre-handler
@@ -7339,7 +7322,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Runs the application event loop until it closes, with an optional
-    /// autoclose budget (MACOS-EX-003b).
+    /// autoclose budget.
     ///
     /// `budget == None` is exactly [`Self::run_until_closed`]: the loop parks
     /// in `wait_event` with no polling and returns once a
@@ -7374,7 +7357,7 @@ impl<B: Backend> Ui<B> {
     }
 
     /// [`Self::run_until_closed_with`], bounded by an optional autoclose
-    /// budget (MACOS-EX-003b).
+    /// budget.
     ///
     /// Drop-in for the `&mut Ui` runner: without a budget it forwards to
     /// [`Self::run_until_closed_with`] unchanged, so the blocking,
@@ -8695,7 +8678,7 @@ mod tests {
 
         // A 125 % display fixture makes the Mock simulate a physical-pixel
         // lane: every pointer event is divided before the app sees it, so
-        // hit-testing lines up with the logical layout targets (EVENT-009).
+        // hit-testing lines up with the logical layout targets.
         ui.backend_mut().set_displays(vec![DisplayInfo::new(
             1,
             "mock-primary",
@@ -9510,8 +9493,8 @@ mod tests {
         assert_eq!(err, GuiError::UnsupportedWidget("set_layout_root"));
     }
 
-    /// `(size writes, position writes)` recorded for one widget (PERF-006
-    /// layout-bound assertions).
+    /// `(size writes, position writes)` recorded for one widget
+    /// (layout-bound assertions).
     fn widget_write_counts(backend: &MockBackend, id: WidgetId) -> (usize, usize) {
         (
             backend.size_writes.get(&id).copied().unwrap_or(0),
@@ -9949,7 +9932,7 @@ mod tests {
         assert_eq!(delta.inserted, 2);
 
         // The columned lane renders `list_rows`; the single-column model must
-        // not be the one updated behind its back (BUG-003).
+        // not be the one updated behind its back.
         let spec = ui.widget(list).expect("spec");
         assert_eq!(
             spec.list_rows,
@@ -10146,7 +10129,7 @@ mod tests {
             Some(10)
         );
 
-        // The layout tree stays in sync for `compute_layout` (DX-006b parity
+        // The layout tree stays in sync for `compute_layout` (parity
         // with `set_container_direction`).
         let node = ui
             .layout_nodes
@@ -10299,7 +10282,7 @@ mod tests {
         );
     }
 
-    /// LAYOUT-005: an app-requested size must survive a `compute_layout`
+    /// An app-requested size must survive a `compute_layout`
     /// pass instead of losing to layout's computed value (the
     /// `gui_photo_gallery` tile overwrite). The column parent stretches
     /// auto-sized children on the cross axis, so without the layout sync the
@@ -10341,7 +10324,7 @@ mod tests {
         );
     }
 
-    /// LAYOUT-005: imperative `set_size`, spec-based `create_with` and
+    /// Imperative `set_size`, spec-based `create_with` and
     /// declarative `Node::size` authoring must produce the same result.
     #[test]
     #[cfg(all(feature = "declarative", feature = "widgets-media"))]
@@ -10414,7 +10397,7 @@ mod tests {
         );
     }
 
-    /// LAYOUT-005: computed geometry is pass output, not an app request - an
+    /// Computed geometry is pass output, not an app request - an
     /// auto-sized leaf must keep recomputing with the window instead of
     /// having the last pass's size pinned into its layout style.
     #[test]
@@ -10815,7 +10798,7 @@ mod tests {
         assert_eq!(recorded.background_color, Some(Color::rgb(10, 20, 30)));
     }
 
-    /// FS-312: text selection is mirrored in the spec and forwarded to the
+    /// Text selection is mirrored in the spec and forwarded to the
     /// backend, and non-text kinds are rejected with the operation name.
     #[test]
     #[cfg(feature = "widgets-text")]
@@ -10890,7 +10873,7 @@ mod tests {
         );
     }
 
-    /// ARTPROV-UI-005: the icon role is mirrored in the spec and
+    /// The icon role is mirrored in the spec and
     /// forwarded to the backend for button-capable kinds, cleared by `None`,
     /// and non-button kinds are rejected with the operation name.
     #[test]
@@ -11026,7 +11009,7 @@ mod tests {
         let backend = MockBackend::default();
         let mut ui = Ui::new(backend);
 
-        // Honest default: no capabilities, no fabricated geometry.
+        // Safe default: no capabilities, no fabricated geometry.
         assert_eq!(ui.display_capabilities(), DisplayCapabilities::none());
         assert!(matches!(
             ui.displays(),
@@ -12583,7 +12566,7 @@ mod tests {
         );
         assert!(ui.widget(doomed).is_none());
 
-        // ASYNC-009: the rejection is never silent - the aborted
+        // The rejection is never silent - the aborted
         // command surfaces as a dead-letter event instead.
         let event = ui.poll_event().expect("poll").expect("abort event");
         assert_eq!(
@@ -12774,7 +12757,7 @@ mod tests {
         );
     }
 
-    /// THEOREM-001 helper: every parent link points at a live widget, no
+    /// helper: every parent link points at a live widget, no
     /// link is self-referential, and walking a parent chain always terminates
     /// inside the live set (strict acyclic forest, single parentage).
     fn assert_acyclic_parentage(ui: &Ui<MockBackend>) {
@@ -12862,7 +12845,7 @@ mod tests {
         );
     }
 
-    /// THEOREM-001 helper: the shared map and the Mock's native record
+    /// helper: the shared map and the Mock's native record
     /// describe the same widget set, and every spec compares equal to its
     /// native record (the Mock lane's spec-native coherence invariant).
     fn assert_mock_mirror_is_exact(ui: &Ui<MockBackend>) {
@@ -13392,7 +13375,7 @@ mod tests {
         assert_mock_mirror_is_exact(&ui);
     }
 
-    /// ASYNC-008: lifecycle completion tokens survive a saturated
+    /// Lifecycle completion tokens survive a saturated
     /// bounded queue, the way the lossy/lossless taxonomy promises.
     ///
     /// The worker provably saturates the 256-slot queue first (the 257th
@@ -13639,7 +13622,7 @@ mod tests {
             Some((123, 45))
         );
 
-        // PERF-008: skipping the write-back on a warm pass must not let an
+        // Skipping the write-back on a warm pass must not let an
         // imperative position outlive the flow pass that owns it.
         ui.compute_layout(window, 640.0, 480.0).expect("warm pass");
         assert_eq!(
@@ -13747,7 +13730,7 @@ mod tests {
             .expect("create with parent");
 
         // GTK and Cocoa build the native control unparented, so the shared
-        // model may only record the edge after the lane accepted it (BUG-001).
+        // model may only record the edge after the lane accepted it.
         assert_eq!(ui.backend().add_child_calls, 1);
         assert_eq!(ui.widget(child).and_then(|spec| spec.parent), Some(window));
         assert_eq!(
@@ -13917,7 +13900,7 @@ mod tests {
         assert_eq!(ui.selected_row_key(list), Some(RowKey(1)));
 
         // Refused row write: attempting to update to rows where RowKey(1) is removed.
-        // Previously this cleared the selection before failing the row write (BUG-008).
+        // Previously this cleared the selection before failing the row write.
         ui.backend_mut().reject_row_writes = true;
         let new_rows = vec![RowSet::new(2, &["row2_updated"]), RowSet::new(3, &["row3"])];
         let err = ui
@@ -13983,7 +13966,7 @@ mod tests {
         let geometry: Vec<Option<(i32, i32)>> =
             ui.widgets.values().map(|spec| spec.position).collect();
 
-        // PERF-008: neither the Window normalization nor the child
+        // Neither the Window normalization nor the child
         // normalization may rewrite an unchanged style, and the write-back
         // scan is skipped entirely on a root cache hit.
         ui.compute_layout(window, 640.0, 480.0)

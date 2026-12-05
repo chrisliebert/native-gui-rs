@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Example coverage checker (TOOL-001).
+"""Example coverage checker.
 
 Guards the repository conventions that keep examples discoverable and runnable:
 
@@ -218,14 +218,14 @@ def self_test() -> int:
         assert "  ERROR: mock_unwired is not wired into" in err_out, err_out
 
         # 3. TRACKED_GAPS stays a real warning (not downgraded to note).
-        TRACKED_GAPS["gui_widget_orphan"] = "B-9999 pending twin"
+        TRACKED_GAPS["gui_widget_orphan"] = "pending twin"
         try:
             gap_buf = io.StringIO()
             with redirect_stdout(gap_buf):
                 rc_gap = main(["--repo-root", str(broken_repo)])
             assert rc_gap == 1  # mock_unwired still errors
             gap_out = gap_buf.getvalue()
-            assert "  warning: gui_widget_orphan: B-9999 pending twin" in gap_out, gap_out
+            assert "  warning: gui_widget_orphan: pending twin" in gap_out, gap_out
         finally:
             TRACKED_GAPS.pop("gui_widget_orphan", None)
 

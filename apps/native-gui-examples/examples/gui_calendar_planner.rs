@@ -163,7 +163,7 @@ fn build<B: Backend>(ui: &mut Ui<B>, planner: &CalendarPlanner) -> GuiResult<Ids
     ui.attach(root, delete)?;
     ui.set_position(delete, 170, 436)?;
     ui.set_min_size(delete, 140, 32)?;
-    // ARTPROV-UI-005: native art beside the verb labels.
+    // Native art beside the verb labels.
     ui.set_icon(delete, Some(IconRole::Delete))?;
     let save = ui.create(WidgetKind::Button, Some("Save"))?;
     ui.attach(root, save)?;

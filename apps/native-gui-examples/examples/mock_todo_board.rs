@@ -76,8 +76,8 @@ fn main() {
     let status = board.widgets.status;
     assert_eq!(ui.widget(todo_list).unwrap().data_list_items.len(), 3);
 
-    // Idle render is a no-op: retained bindings skip unchanged values (F5/
-    // DX-005; the old per-column dirty flags are gone).
+    // Idle render is a no-op: retained bindings skip unchanged values (the
+    // old per-column dirty flags are gone).
     assert_eq!(board.render(&mut ui).expect("idle render"), 0);
 
     // The status label uses the canonical shared formatter (F6).

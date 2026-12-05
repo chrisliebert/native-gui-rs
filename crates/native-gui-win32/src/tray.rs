@@ -1,4 +1,4 @@
-//! Win32 system tray (notification-area) service (CAP-006).
+//! Win32 system tray (notification-area) service.
 //!
 //! Implements the portable tray contract (see
 //! [`native_gui_core::tray`]) on the Win32 shell notification API:
@@ -18,13 +18,13 @@
 //! A secondary click on an icon without a bound [`MenuId`] reports no event,
 //! matching the GTK StatusNotifierItem backend, which ignores
 //! `SecondaryActivate`; a click that a bound context menu consumes is never
-//! duplicated (CAP-006 section 4.2). The tray icon is not a `WidgetId` and
-//! never enters the layout tree (CAP-006 section 4.1).
+//! duplicated. The tray icon is not a `WidgetId` and
+//! never enters the layout tree.
 //!
 //! Explorer-restart recovery: `TaskbarCreated` is registered once per process
 //! and the host window answers the broadcast by re-issuing `NIM_ADD` for every
 //! cached [`TrayIconSpec`] state, so an icon reappears without application
-//! involvement (CAP-006 section 5.1).
+//! involvement.
 
 use std::ffi::c_void;
 use std::mem::size_of;
@@ -81,7 +81,7 @@ const WM_CONTEXTMENU: u32 = 0x007B;
 /// the `windows` crate does not export at 0.62.
 const NIN_KEYSELECT: u32 = 1025;
 
-/// Native state of one active tray icon (CAP-006): the Win32 mirror of
+/// Native state of one active tray icon: the Win32 mirror of
 /// the GTK backend's `NativeTrayState`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NativeTrayState {
@@ -117,8 +117,7 @@ impl TrayIconArt {
         })
     }
 
-    /// Rasterizes straight RGBA8 bytes into a premultiplied-BGRA Win32 icon
-    /// (CAP-006 section 4.3).
+    /// Rasterizes straight RGBA8 bytes into a premultiplied-BGRA Win32 icon.
     ///
     /// The byte buffer is a square, top-down, 4-bytes-per-pixel image: the
     /// portable [`TrayIconSpec`] carries no separate dimensions, so the edge
@@ -254,7 +253,7 @@ pub(crate) struct NativeTrayIcon {
 
 impl Win32Backend {
     /// Reports whether this host currently exposes a notification area
-    /// (CAP-006 capability gate).
+    /// (tray capability gate).
     ///
     /// `NATIVE_GUI_DISABLE_SYSTEM_TRAY` forces a refusal and
     /// `NATIVE_GUI_FORCE_SYSTEM_TRAY` forces acceptance, mirroring the GTK backend's
@@ -321,7 +320,7 @@ impl Win32Backend {
             .and_then(|icon| icon.art.as_ref().map(TrayIconArt::handle))
     }
 
-    /// Reads back the native pixels of a registered tray icon as straight-alpha RGBA (CAP-006).
+    /// Reads back the native pixels of a registered tray icon as straight-alpha RGBA.
     ///
     /// Mirrors Cocoa's `tray_icon_native_state` readback for verifying that pixel
     /// bytes reach the underlying native Win32 icon.
@@ -434,7 +433,7 @@ impl Win32Backend {
             }
         }
         // `icon` drops here: an owned HICON and its bitmaps are destroyed, so
-        // no ghost icon art outlives the tray icon (CAP-006 section 4.1).
+        // no ghost icon art outlives the tray icon.
         Ok(())
     }
 
@@ -577,7 +576,7 @@ impl Win32Backend {
     }
 
     /// Re-issues `NIM_ADD` for every cached icon after Explorer restarted and
-    /// broadcast `TaskbarCreated` (CAP-006 section 5.1).
+    /// broadcast `TaskbarCreated`.
     fn recover_tray_icons(&mut self) {
         let Some(host) = self.tray_host else {
             return;
@@ -629,7 +628,7 @@ impl Win32Backend {
             WM_CONTEXTMENU | WM_RBUTTONUP => {
                 // A bound menu is presented natively and reports its selection
                 // through `MenuItemSelected`; the click itself is consumed, so
-                // no duplicate click event follows (CAP-006 section 4.2).
+                // no duplicate click event follows.
                 self.tray_icons.get(&id).and_then(|icon| icon.state.menu)?;
                 let (mut x, mut y) = decode_point(wparam);
                 if x == 0 && y == 0 {
@@ -649,8 +648,8 @@ impl Win32Backend {
     /// Pops the icon's bound menu at the click point and maps the selected
     /// command to [`UiEvent::MenuItemSelected`].
     ///
-    /// Implements the documented Win32 notification-icon menu idiom (CAP-006
-    /// section 5.1): foreground the owning window, run `TrackPopupMenuEx`, then
+    /// Implements the documented Win32 notification-icon menu idiom:
+    /// foreground the owning window, run `TrackPopupMenuEx`, then
     /// post `WM_NULL` so a click outside the menu dismisses it.
     fn show_tray_menu(&mut self, id: TrayIconId, x: i32, y: i32) -> Option<UiEvent> {
         let menu_id = self.tray_icons.get(&id).and_then(|icon| icon.state.menu)?;

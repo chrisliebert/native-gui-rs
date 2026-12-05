@@ -1,6 +1,6 @@
 #![cfg(all(target_os = "linux", feature = "gtk-backend"))]
 
-//! CAP-002b GTK evidence: the shared focus API drives the GTK focus
+//! GTK evidence: the shared focus API drives the GTK focus
 //! implementation end to end through `Ui<GtkBackend>` - two buttons, a
 //! programmatic grab on the first reports its focus-in, and the next grab
 //! reports the loss before the sibling's gain.

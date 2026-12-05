@@ -16,7 +16,7 @@ use preferences_core::{
 use std::fs;
 use std::path::PathBuf;
 
-/// Maps a settings `Theme` to the concrete `ThemeMode` for the current platform (CAP-004).
+/// Maps a settings `Theme` to the concrete `ThemeMode` for the current platform.
 fn resolve_theme_mode<B: Backend>(ui: &Ui<B>, theme: Theme) -> ThemeMode {
     match theme {
         Theme::Light => ThemeMode::Light,
@@ -26,7 +26,7 @@ fn resolve_theme_mode<B: Backend>(ui: &Ui<B>, theme: Theme) -> ThemeMode {
 }
 
 /// Applies a theme result, setting `prefs.message` to "Theme applies on supported platforms"
-/// on failure (CAP-004).
+/// on failure.
 fn apply_theme_result(res: GuiResult<()>, prefs: &mut Preferences) -> bool {
     match res {
         Ok(()) => true,
@@ -37,7 +37,7 @@ fn apply_theme_result(res: GuiResult<()>, prefs: &mut Preferences) -> bool {
     }
 }
 
-/// Applies the selected theme to `ui` (CAP-004).
+/// Applies the selected theme to `ui`.
 fn apply_theme_to_ui<B: Backend>(ui: &mut Ui<B>, theme: Theme, prefs: &mut Preferences) -> bool {
     let mode = resolve_theme_mode(ui, theme);
     apply_theme_result(ui.set_theme_mode(mode), prefs)

@@ -881,9 +881,7 @@ fn main() -> GuiResult<()> {
     println!("  [OK] SQL query execution, expressions, Unicode, and tricky identifiers");
 
     test_b1472_count_star_semicolon_and_multiple_statements();
-    println!(
-        "  [OK] B-1472 COUNT(*) scalar aggregate, statement split, and multi-statement rejection"
-    );
+    println!("  [OK] COUNT(*) scalar aggregate, statement split, and multi-statement rejection");
 
     test_joins();
     println!("  [OK] Join query execution across tables");

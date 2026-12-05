@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RBE-001: formal safety evidence for the full safety boundary.
+# Formal safety evidence for the full safety boundary.
 #
 # The library's safety boundary is: 0 unsafe blocks in the shared core and the
 # Mock backend; the Win32, GTK, and Cocoa backends carry the FFI surface. The

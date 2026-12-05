@@ -70,7 +70,7 @@ function Wait-CargoProcess([System.Diagnostics.Process]$Process) {
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
-# Restores per-example capture-hook environment (GALLERY-013).
+# Restores per-example capture-hook environment.
 function Restore-CaptureEnv {
     param([hashtable]$Map)
     foreach ($name in $Map.Keys) {
@@ -887,7 +887,7 @@ foreach ($ex in $TargetExamples) {
         continue
     }
 
-    # GALLERY-013: the photo-gallery example documents
+    # The photo-gallery example documents
     # `NATIVE_GUI_GALLERY_FOLDER` as the capture hook (its header, lines 11-14), so
     # seed a deterministic synthetic sample set and pin APPDATA before
     # launch. A documented re-capture must never scan (or commit) the
@@ -943,7 +943,7 @@ foreach ($ex in $TargetExamples) {
         $env:APPDATA = $fixture
     }
     elseif ($ex -eq 'gui_file_manager') {
-        # GALLERY-016: the file manager defaults to the machine's real
+        # The file manager defaults to the machine's real
         # home directory; seed a deterministic fixture tree and pin APPDATA
         # (bookmarks live under it) so captures contain no personal state and
         # stay reproducible across machines. The fixture lives under the
@@ -1253,8 +1253,7 @@ foreach ($ex in $TargetExamples) {
     }
     # Restore any per-example capture-hook environment.
     Restore-CaptureEnv $envRestore
-    # The file-manager fixture is scratch state; leave no trace
-    # (GALLERY-016).
+    # The file-manager fixture is scratch state; leave no trace.
     if ($ex -eq 'gui_file_manager' -or $ex -eq 'gui_preferences' -or $ex -eq 'gui_wysiwyg_editor' -or $ex -eq 'gui_download_manager') {
         if ($fixture) {
             Remove-Item -Path $fixture -Recurse -Force -ErrorAction SilentlyContinue

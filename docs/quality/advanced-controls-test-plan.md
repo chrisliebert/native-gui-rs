@@ -1,6 +1,6 @@
 # Advanced Controls Test Plan
 
-> **Version:** 1.1 | **Date:** 2026-09-28 | **Owner:** advanced-controls program (ADV-003 conformance & test infrastructure) | **Execution record:** section 24
+> **Version:** 1.1 | **Date:** 2026-09-28 | **Owner:** advanced-controls program (conformance & test infrastructure) | **Execution record:** section 24
 
 Navigation: [documentation map](../README.md) | [general test plan](test-plan.md) | [platform matrix](testing-matrix.md)
 
@@ -20,7 +20,7 @@ The plan covers the Mock, GTK4, Win32, and Cocoa backends. It verifies behaviora
 
 ### Implementation state & historical conformance specification
 
-This document originated in September 2026 as the `ADV-003` conformance specification for six control families. Their state in `native-gui` v1.0.0:
+This document originated in September 2026 as the conformance specification for six control families. Their state in `native-gui` v1.0.0:
 - `ColorDialog`, `FontDialog`, and `Toolbar` are implemented, with runtime coverage tracked in [Platform Testing Matrix](testing-matrix.md) and [Widget Reference](../reference/widget-reference.md).
 - `PropertyGrid` is implemented behind `--features property-grid` as a composition of native controls (`Ui::create_property_grid`): each property row pairs a `Label` with the native editor for its value type inside titled `GroupBox` categories, so Win32, Cocoa, and GTK render it with their own controls and no new widget kind. Section 7 lists which cases it covers today.
 - `StyledText` is implemented behind `--features styled-text` as a native `RichText` control with a shared document model (`Ui::create_styled_text`): lexer styling, undo history, find and replace, line markers and indicators live in `StyledDocument`, and the platform control handles typing, selection, the clipboard and IME. Section 8 lists which cases it covers today.
@@ -1195,7 +1195,7 @@ Each executable test function begins with its lowercase capability test ID, for 
 
 ### Advanced-Control Program Updates (2026-09-14 through 2026-09-28)
 
-1. **ADV-002 Substrate Spike (2026-09-14):** Landed minimum `Backend::host_advanced_control` hook, `OperationId`, `DecisionToken` default-deny, and `BatchScope` coalescing in `crates/native-gui-core/src/ui.rs` and `crates/native-gui-mock/src/lib.rs` / `windows_win32.rs`.
-2. **PG-001 & PG-002 (2026-09-14 - 2026-09-16):** Delivered `crates/native-gui-core/src/properties.rs` typed property model, hierarchical categories, projections, mutation, and `PropertyEvent` validation/veto state machine with 34 comprehensive tests.
-3. **NPC-001 through NPC-003 (2026-09-14 - 2026-09-16):** Delivered `crates/native-gui-core/src/pickers.rs` RGBA and font foundations plus `WidgetKind::ColorDialog` shared contract.
-4. **ADV-003 Conformance Specification (2026-09-28):** Established complete versioned capability manifest specification (`capability_manifest.v1.schema.json`), reusable generic backend contract suites architecture (`AdvancedControlContractFixture`), runtime capability snapshot format (`runtime_snapshot.v1.schema.json`), async/policy/batch test harnesses, performance budgets, accessibility bridges, SBOM requirements, and CI matrix configuration.
+1. **Substrate spike (2026-09-14):** Landed minimum `Backend::host_advanced_control` hook, `OperationId`, `DecisionToken` default-deny, and `BatchScope` coalescing in `crates/native-gui-core/src/ui.rs` and `crates/native-gui-mock/src/lib.rs` / `windows_win32.rs`.
+2. **Property model (2026-09-14 - 2026-09-16):** Delivered `crates/native-gui-core/src/properties.rs` typed property model, hierarchical categories, projections, mutation, and `PropertyEvent` validation/veto state machine with 34 comprehensive tests.
+3. **Picker foundations (2026-09-14 - 2026-09-16):** Delivered `crates/native-gui-core/src/pickers.rs` RGBA and font foundations plus `WidgetKind::ColorDialog` shared contract.
+4. **Conformance specification (2026-09-28):** Established complete versioned capability manifest specification (`capability_manifest.v1.schema.json`), reusable generic backend contract suites architecture (`AdvancedControlContractFixture`), runtime capability snapshot format (`runtime_snapshot.v1.schema.json`), async/policy/batch test harnesses, performance budgets, accessibility bridges, SBOM requirements, and CI matrix configuration.

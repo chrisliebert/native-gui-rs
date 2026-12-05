@@ -1,6 +1,6 @@
 //! Canvas damage, repaint scheduling, and surface update efficiency helpers.
 //!
-//! # Architecture & Background (PA-101g / DRAW-009)
+//! # Architecture & Background
 //!
 //! Drawing surfaces (`WidgetKind::Canvas`) support retained display-list scenes
 //! and raw RGBA raster surfaces (`CanvasSurface`). In high-frequency interactive
@@ -96,7 +96,7 @@ impl CanvasRect {
 
 /// Describes the damaged region of a Canvas for repaint scheduling and partial updates.
 ///
-/// Implements the DRAW-009 invalidation contract.
+/// Implements the invalidation contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CanvasDamage {
     /// The entire canvas area requires redraw.
@@ -155,7 +155,7 @@ impl CanvasDamage {
 
     /// Evaluates whether this damage region should be promoted to `CanvasDamage::Full`.
     ///
-    /// Per DRAW-009 Section 5 Rule 3: if the bounding box of accumulated rectangular
+    /// Damage-scheduling rule: if the bounding box of accumulated rectangular
     /// damage exceeds the promotion threshold ratio (default 60%) of the total canvas area,
     /// partial rasterization overhead exceeds full redraw efficiency.
     pub fn should_promote_to_full(
@@ -269,7 +269,7 @@ impl CanvasDamageAccumulator {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CanvasStrokeCoalescingPolicy {
     /// Ratio of canvas area (0.0..=1.0) above which rectangular damage promotes to `Full`.
-    /// Defaults to 0.60 (60%) per DRAW-009 Section 5.
+    /// Defaults to 0.60 (60%).
     pub promotion_threshold: f64,
     /// Target maximum refresh rate in Hz for paced stroke/animation updates.
     /// Defaults to 60 Hz.
@@ -300,7 +300,7 @@ impl CanvasStrokeCoalescingPolicy {
     }
 }
 
-/// Analytical cost and bandwidth model for canvas raster buffer transfers (PA-101g).
+/// Analytical cost and bandwidth model for canvas raster buffer transfers.
 pub struct CanvasBufferCost;
 
 impl CanvasBufferCost {

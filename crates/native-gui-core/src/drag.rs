@@ -3,7 +3,7 @@ use crate::{GuiError, GuiResult};
 /// Maximum UTF-8 text or custom-MIME payload size accepted by a drag session.
 pub const MAX_DRAG_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
 
-/// Payload formats a CAP-009 drag source can offer.
+/// Payload formats a drag source can offer.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum DragPayloadKind {
     Text,
@@ -29,7 +29,7 @@ impl DragPayloadKind {
     }
 }
 
-/// Payload delivered by a CAP-009 drag session.
+/// Payload delivered by a drag-and-drop session.
 ///
 /// Row and file values preserve their existing event shape and are not
 /// accepted by the text/custom-MIME session setters.

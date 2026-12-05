@@ -1,4 +1,4 @@
-//! Shared MarkPad application shell (MD-006; PRD `docs/prds/prd-markpad.md`).
+//! Shared MarkPad application shell (PRD `docs/prds/prd-markpad.md`).
 //!
 //! Backend-agnostic application shell for the live Markdown word processor:
 //!
@@ -2883,7 +2883,7 @@ mod tests {
         app.save(&mut ui).expect("save prompt");
         assert!(
             !cwd_untitled.exists(),
-            "Save on untitled must not silently write Untitled.md in cwd (B-1458)"
+            "Save on untitled must not silently write Untitled.md in cwd"
         );
         assert!(
             app.is_dirty(),

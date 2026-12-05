@@ -1,4 +1,4 @@
-//! Native keyboard/IME demo: the key/char/IME ordering contract (CAP-002c).
+//! Native keyboard/IME demo: the key/char/IME ordering contract.
 //!
 //! The shared model lives in `examples/common/keyboard_core.rs`; the headless
 //! counterpart is `examples/mock_keyboard.rs`. Focus the message field and

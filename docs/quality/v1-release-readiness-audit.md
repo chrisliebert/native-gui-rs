@@ -60,7 +60,7 @@ Every widget kind in `widgets::ALL_KINDS` (`crates/native-gui-core/src/widgets.r
 | 33 | `RichText` | Full | Native (`RichEdit50W`) | Native (`GtkTextView` Runs/Images) | Native (`NSTextView` Runs/Delegate) | **A** |
 | 34 | `MultiSelect` | Full | Native (`LISTBOX` `LBS_MULTIPLESEL`) | Native (`GtkListBox` Multiple) | Native (`NSTableView` Multi-Select) | **A** |
 
-*Note on `VulkanCanvas` and `MetalCanvas`*: Per library policy (`CAP-026`, `RBE-004`), platform-exclusive GPU surface kinds return structured `GuiError::UnsupportedCapability` errors (`"vulkan_surface"` on Cocoa; `"metal_surface"` on Win32 and GTK4) rather than panicking or silently failing. `ColorDialog` and `FontDialog` implement native OS pickers across all three desktop backends (Win32 `ChooseColorW` documents an explicit `color_dialog_alpha` capability limit).
+*Note on `VulkanCanvas` and `MetalCanvas`*: Per library policy, platform-exclusive GPU surface kinds return structured `GuiError::UnsupportedCapability` errors (`"vulkan_surface"` on Cocoa; `"metal_surface"` on Win32 and GTK4) rather than panicking or silently failing. `ColorDialog` and `FontDialog` implement native OS pickers across all three desktop backends (Win32 `ChooseColorW` documents an explicit `color_dialog_alpha` capability limit).
 
 ---
 

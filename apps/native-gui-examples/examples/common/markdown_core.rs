@@ -1,4 +1,4 @@
-//! MarkPad document engine (MD-002; PRD `docs/prds/prd-markpad.md`).
+//! MarkPad document engine (PRD `docs/prds/prd-markpad.md`).
 //!
 //! Backend-free semantics for the live Markdown word processor:
 //!
@@ -456,7 +456,7 @@ fn heading_prefix_len(line: &str) -> usize {
     }
 }
 
-/// What the user dropped on the editor (MD-004 delivers the native events).
+/// What the user dropped on the editor (the backend drop bridges deliver the native events).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DropPayload {
     Files(Vec<PathBuf>),

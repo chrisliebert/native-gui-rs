@@ -1,4 +1,4 @@
-//! Headless walkthrough of the wizard core (WXEX-003).
+//! Headless walkthrough of the wizard core.
 //!
 //! Exercises every route and validation boundary the native `gui_wizard`
 //! exposes interactively: blocked forward navigation, conditional routing
@@ -355,7 +355,7 @@ fn main() {
         harness.check(state.is_closed(), "cancelled wizard is marked closed");
     }
 
-    // 10. The summary masks the card and reports free billing honestly.
+    // 10. The summary masks the card and reports free billing accurately.
     {
         let mut state = valid_details();
         state.set_plan(Plan::Pro);

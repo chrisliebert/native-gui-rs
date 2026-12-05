@@ -1,5 +1,4 @@
-//! Backend-agnostic socket-chat model for the socket-chat example pair
-//! (ASYNC-006).
+//! Backend-agnostic socket-chat model for the socket-chat example pair.
 //!
 //! A worker thread owns one line-oriented chat connection (a real TCP socket
 //! or the deterministic scripted double) and a shared transcript. Socket

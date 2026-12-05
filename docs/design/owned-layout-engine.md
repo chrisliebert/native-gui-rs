@@ -433,7 +433,7 @@ A critical discovery of this inventory is the disparity between advertised decla
    - The owned layout engine preserves `Display::Grid` on nodes configured as grids.
    - Sizing functions supported: `Fixed(px)`, `Percent(%)`, `Flex(fr)`, `Auto`, and `MinMax(min, max)`.
    - Grid placement: explicit column and row placement with 1-based indexing and multi-track spans.
-   - Flow: sequential row-major or column-major placement. Dense auto-packing is explicitly rejected because it reorders items in violation of native keyboard accessibility/tab navigation invariants (CAP-002).
+   - Flow: sequential row-major or column-major placement. Dense auto-packing is explicitly rejected because it reorders items in violation of native keyboard accessibility/tab navigation invariants.
    - Subgrid, named grid areas, and complex CSS line expressions are rejected.
 
 ### 8.4 Coordinate Space, Numeric Rules and Rounding Invariants

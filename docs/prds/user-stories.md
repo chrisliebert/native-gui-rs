@@ -40,7 +40,7 @@ As a Windows developer, I want a high-performance Win32 backend using `windows-r
 - Building with `--features windows-backend` enables the Win32 backend (`native-gui-win32`) on Windows.
 - Standard Win32 control classes (`STATIC`, `BUTTON`, `EDIT`, `SysListView32`, `SysTreeView32`, `msctls_trackbar32`, `msctls_progress32`) instantiate directly from shared widget definitions.
 - In-window menu bars adjust client area geometry dynamically via `AdjustWindowRectEx` preventing menu bar client area theft.
-- Win32 `WM_DROPFILES` / `DragAcceptFiles` shell file drops and subclassed row/CAP-009 drag sessions handle file drops and transfers cleanly.
+- Win32 `WM_DROPFILES` / `DragAcceptFiles` shell file drops and subclassed row and drag-and-drop sessions handle file drops and transfers cleanly.
 - System notification area icons render stock 32-bit ARGB pixmaps with native context menus.
 
 ## Persona 4: Library maintainer

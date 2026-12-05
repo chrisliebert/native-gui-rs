@@ -1,4 +1,4 @@
-//! Backend-agnostic paint shell state and command mapping (PA-101e).
+//! Backend-agnostic paint shell state and command mapping.
 //!
 //! `gui_paint` used to drive everything inline: shortcut letters, save-path
 //! decisions, shell text, and the surface-refresh policy all lived in the

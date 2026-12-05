@@ -209,7 +209,7 @@ Open changed or suspect PNGs **at actual size** across peer platforms (`docs/scr
 | **Scale / Crop Discrepancy** | 1280×800 viewport wrapping a tiny widget vs. clipped dialog edge | Medium (Visual) |
 | **Coordinate / Alignment Inversion** | Unflipped AppKit bottom-left (`isFlipped = false`) placements diverging from top-left peers | High (Parity) |
 | **Blank / Contamination / Dead Zone** | Solid empty window, background desktop/IDE bleeding through, wrong window captured | Critical (Tooling/Render) |
-| **Layout Gutter / Missing Children / Degenerate Geometry** | 60%+ dead-zone gutter, missing pane/sibling, 0px/1px collapsed child (`B-1520`: check `ThemeOverride::FontSize` min bounds) | Critical/High (Layout) |
+| **Layout Gutter / Missing Children / Degenerate Geometry** | 60%+ dead-zone gutter, missing pane/sibling, 0px/1px collapsed child (check `ThemeOverride::FontSize` min bounds) | Critical/High (Layout) |
 | **Contrast Defect** | Dark-on-dark text or unstyled bright `#f4f4f4` trough in dark mode | High (Theme) |
 | **Stale Asset** | Image predates a landed code fix | Medium (Stale) |
 
@@ -248,7 +248,7 @@ Compare fresh scratch frame vs. committed asset (`HEAD`):
 
 1. **Backlog hygiene (`$NATIVE_GUI_PLANNING_DIR/backlog.md`):**
    - Check `$NATIVE_GUI_PLANNING_DIR/backlog.md` **and** `$NATIVE_GUI_PLANNING_DIR/backlog-archive.md` to avoid duplicates (never claim or reopen archived IDs; claim only `open` rows in `$NATIVE_GUI_PLANNING_DIR/backlog.md` using the next free `B-xxx` ID).
-   - Group related defects by root cause (`B-209`/`B-210…B-218`/`B-230`/`B-252` Win32; `B-227`/`B-254` GTK4; `B-446…B-448` Cocoa; `B-1213` Web; `B-1192` TUI; `B-1448` dialog wrap/clipping; `B-1319` single-option examples).
+   - Group related defects by root cause (for example, Win32 GTK4 Cocoa Web TUI dialog wrap/clipping single-option examples).
    - Mark host-unverifiable findings as `lane-pending (<closing OS/CI lane>)`, never as confirmed runtime passes.
    - Before closing a `done` visual row, confirm the committed capture post-dates the fix commit and was inspected at actual size (`docs/guides/agent-verification-contract.md` §4 & §8).
 2. **Regenerate & verify metadata when captures change:**

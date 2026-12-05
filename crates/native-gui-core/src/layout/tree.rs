@@ -321,7 +321,7 @@ impl LayoutTree {
         Ok(())
     }
 
-    /// Detaches all children of `parent` in one pass without placing them into `roots` (PERF-010).
+    /// Detaches all children of `parent` in one pass without placing them into `roots`.
     pub fn detach_all_children(&mut self, parent: LayoutNodeId) -> GuiResult<Vec<LayoutNodeId>> {
         self.validate_node_id(parent)?;
         let p = self.slots[parent.index].node.as_mut().unwrap();
@@ -1397,7 +1397,7 @@ mod tests {
         );
         let _ = tree.compute_layout(root, space).unwrap();
 
-        // BUG-006: Only root entry should be present in cache, non-root nodes must not pollute it
+        // Only root entry should be present in cache, non-root nodes must not pollute it
         assert_eq!(
             tree.cache.len(),
             1,

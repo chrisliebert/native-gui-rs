@@ -1,4 +1,4 @@
-//! Builder coverage ledger (PLAN-006).
+//! Builder coverage ledger.
 //!
 //! One row per `WidgetKind` recording how the WYSIWYG builder ingests it:
 //! the palette group (or `None` when it is not placeable), the canvas scene

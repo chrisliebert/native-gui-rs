@@ -1,4 +1,4 @@
-//! Retained, change-only widget property writers (DX-005).
+//! Retained, change-only widget property writers.
 //!
 //! [`Bindings`] memoizes the last value written per widget and performs the
 //! `Ui::set_*` call only when the new value differs. A render pass that

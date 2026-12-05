@@ -5,11 +5,11 @@
 //! It prototypes the remaining candidate library additions without touching
 //! the core:
 //!
-//! 1. [`Routes`] — lifted into the library (DX-004, `native_gui::Routes`);
+//! 1. [`Routes`] — lifted into the library (`native_gui::Routes`);
 //!    the prototype now imports it, and the route translation tests moved to
 //!    `src/routes.rs`.
-//! 2. [`Bindings`] — lifted into the library (DX-005,
-//!    `native_gui::Bindings`); the prototype now imports it, and the
+//! 2. [`Bindings`] — lifted into the library
+//!    (`native_gui::Bindings`); the prototype now imports it, and the
 //!    writer tests moved to `src/bindings.rs`. The app-level `sync` flow below
 //!    still shows how a model render pass uses it.
 //! 3. [`step`] — a message-driven update step where the app's `update` and
@@ -29,7 +29,7 @@ use native_gui::{Backend, Bindings, GuiResult, Routes, Ui, UiEvent, WidgetId, Wi
 // Candidate 1: `Routes<M>` — typed event routes.
 // ---------------------------------------------------------------------------
 
-// `Routes<M>` lives in the library now (`native_gui::Routes`, DX-004); the
+// `Routes<M>` lives in the library now (`native_gui::Routes`); the
 // prototype consumes it directly and its translation tests moved to
 // `src/routes.rs`. The rest of this file still exercises the table end to end
 // through `step`/`drain`.
@@ -38,7 +38,7 @@ use native_gui::{Backend, Bindings, GuiResult, Routes, Ui, UiEvent, WidgetId, Wi
 // Candidate 2: `Bindings` — retained, change-only property writers.
 // ---------------------------------------------------------------------------
 
-// `Bindings` lives in the library now (`native_gui::Bindings`, DX-005); the
+// `Bindings` lives in the library now (`native_gui::Bindings`); the
 // prototype consumes it directly and the writer tests moved to
 // `src/bindings.rs`. `DemoApp::sync` below still shows the app-level flow.
 

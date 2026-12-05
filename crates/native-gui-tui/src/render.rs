@@ -1055,7 +1055,7 @@ impl<'c, 'a> Painter<'c, 'a> {
     }
 
     /// Draws a window frame and its child flow.
-    /// Draws one honest labeled row per visible tray request in the reserved
+    /// Draws one labeled row per visible tray request in the reserved
     /// footer at the bottom of the frame.
     ///
     /// The TUI lane has no OS notification area, so the footer is the visible

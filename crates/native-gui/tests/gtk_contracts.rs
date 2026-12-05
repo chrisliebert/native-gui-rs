@@ -650,7 +650,7 @@ fn gtk_color_and_font_dialog_contracts() {
     ui.remove(window).expect("remove window cascades");
 }
 
-/// THEOREM-001b: GTK native contract verification.
+/// GTK native contract verification.
 ///
 /// Asserts that the GTK backend honors the refusal taxonomy and tree invariants
 /// without crashing or corrupting the OS native record. Shared logic is exhaustively
@@ -1426,7 +1426,7 @@ fn gtk_layout_placed_flow_child_keeps_positioned_children_visible_b970() {
     ui.remove(window).ok();
 }
 
-/// CAP-006: Linux GTK StatusNotifierItem system tray contract.
+/// Linux GTK StatusNotifierItem system tray contract.
 ///
 /// Mirrors the structure of `win32_system_tray_contract` in `crates/native-gui/tests/win32_contracts.rs`.
 /// The refusal path is deterministic on any Linux host by toggling `NATIVE_GUI_DISABLE_SYSTEM_TRAY=1`.
@@ -1484,7 +1484,7 @@ fn gtk_system_tray_contracts() {
         .expect("attach menu");
     assert_eq!(ui.backend().tray_icon_menu(tray_id), Some(Some(menu)));
 
-    // CAP-006: verify DBusMenu and stock tray icon on D-Bus session bus.
+    // Verify DBusMenu and stock tray icon on D-Bus session bus.
     if let Ok(conn) =
         gtk::gio::bus_get_sync(gtk::gio::BusType::Session, gtk::gio::Cancellable::NONE)
     {
@@ -1691,7 +1691,7 @@ fn gtk_system_tray_contracts() {
         Err(GuiError::WidgetNotFound(424_242))
     ));
 
-    // Pixel swap (CAP-006): valid RGBA raster updates spec and backend.
+    // Pixel swap: valid RGBA raster updates spec and backend.
     let valid_rgba = [0, 0, 255, 255].repeat(4); // 2x2 blue raster
     ui.set_tray_icon_icon(tray_id, Some(valid_rgba.clone()))
         .expect("update tray icon pixels");

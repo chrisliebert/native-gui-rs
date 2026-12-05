@@ -1,4 +1,4 @@
-//! Native productivity picker-dialog foundation (NPC-002).
+//! Native productivity picker-dialog foundation.
 //!
 //! The always-compiled, backend-agnostic data vocabulary shared by the
 //! `ColorDialog` and `FontDialog` families (`docs/widget-expansion-roadmap.md`
@@ -197,7 +197,7 @@ impl FontWeight {
 
 /// A portable font description: family, size, weight, and slant.
 ///
-/// This descriptor is also the base the Canvas text work (DRAW-008)
+/// This descriptor is also the base the Canvas text work
 /// consumes; fallback chains, stretch, and variable-font axes stay out of the
 /// portable tier.
 #[derive(Debug, Clone, PartialEq)]

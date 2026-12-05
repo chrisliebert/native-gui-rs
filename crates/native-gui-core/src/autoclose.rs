@@ -1,4 +1,4 @@
-//! Bounded-run budgets for unattended capture and smoke harnesses (MACOS-EX-003b).
+//! Bounded-run budgets for unattended capture and smoke harnesses.
 //!
 //! A capture or CI runner has to photograph an app's window and then have the
 //! process go away *by itself*: a `TERM` from the script always looks like a

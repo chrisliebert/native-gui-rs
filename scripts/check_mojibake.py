@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mojibake (UTF-8 / code-page corruption) checker and repairer (IRB-002).
+"""Mojibake (UTF-8 / code-page corruption) checker and repairer.
 
 Text written through a cp1252/latin-1 code-page round trip accumulates
 multi-generation mojibake: ``—`` becomes ``â€"`` after one generation,

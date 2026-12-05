@@ -43,7 +43,7 @@ fn main() -> GuiResult<()> {
     assert_eq!(
         ui.widget(window).and_then(|spec| spec.size),
         Some((1040, 720)),
-        "declarative Window::new(..).size(..) sets the window size via render (B-1055)"
+        "declarative Window::new(..).size(..) sets the window size via render"
     );
     assert_eq!(
         ui.backend().size_writes.get(&window).copied(),
@@ -1276,7 +1276,7 @@ mod tests_b708 {
         assert_eq!(
             ui.widget(ids.undo).and_then(|w| w.enabled),
             Some(true),
-            "Undo button must be enabled after cell edit (B-1459)"
+            "Undo button must be enabled after cell edit"
         );
     }
 }

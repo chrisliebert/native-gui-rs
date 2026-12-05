@@ -1,4 +1,4 @@
-//! Portable toolbar model (NPC-007).
+//! Portable toolbar model.
 //!
 //! Shared, backend-agnostic model for `WidgetKind::Toolbar` per
 //! `docs/widget-expansion-roadmap.md` §14: stable [`ToolId`]s that survive
@@ -20,7 +20,7 @@
 //!   the events.
 //!
 //! The native compositions (GTK `gtk::Box`, Win32 `TOOLBARCLASSNAME`, Cocoa
-//! `NSToolbar`) land with NPC-008; until then every backend refuses
+//! `NSToolbar`) land later; until then every backend refuses
 //! the kind and the toolbar setters with the typed unsupported error instead
 //! of faking a toolbar.
 
@@ -102,7 +102,7 @@ pub struct ToolSpec {
     /// Visible label (also the accessible name unless overridden by
     /// [`ToolSpec::accessible_label`]).
     pub label: String,
-    /// Optional accessible name for assistive technology (DEFENSE2-003), for tools whose visible
+    /// Optional accessible name for assistive technology, for tools whose visible
     /// label is absent or not meaningful —
     /// most importantly icon-only tools. [`ToolSpec::accessible_name`]
     /// resolves the announcement as this value, else [`ToolSpec::label`],
@@ -158,7 +158,7 @@ impl ToolSpec {
     }
 
     /// Sets the assistive-technology name, overriding [`ToolSpec::label`] for
-    /// icon-only or abbreviated tools (DEFENSE2-003).
+    /// icon-only or abbreviated tools.
     pub fn with_accessible_label(mut self, label: impl Into<String>) -> Self {
         self.accessible_label = Some(label.into());
         self
@@ -166,8 +166,7 @@ impl ToolSpec {
 
     /// Resolves the name assistive technology should announce for this tool.
     ///
-    /// The fallback order is fixed so every lane announces the same string
-    /// (DEFENSE2-003):
+    /// The fallback order is fixed so every lane announces the same string:
     ///
     /// 1. [`ToolSpec::accessible_label`] when it is set and not blank;
     /// 2. otherwise [`ToolSpec::label`] when it is not blank — the visible
@@ -291,7 +290,7 @@ impl ToolbarItem {
 pub struct ToolUpdate {
     /// New label.
     pub label: Option<String>,
-    /// New assistive-technology name (DEFENSE2-003).
+    /// New assistive-technology name.
     pub accessible_label: Option<String>,
     /// New tooltip.
     pub tooltip: Option<String>,
@@ -319,7 +318,7 @@ impl ToolUpdate {
         self
     }
 
-    /// Replaces the assistive-technology name (DEFENSE2-003).
+    /// Replaces the assistive-technology name.
     pub fn with_accessible_label(mut self, label: impl Into<String>) -> Self {
         self.accessible_label = Some(label.into());
         self

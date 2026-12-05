@@ -45,7 +45,7 @@
 //!
 //! A page that fails to mount an example never sets the boolean; it publishes
 //! `window.__NATIVE_GUI_CAPTURE_ERROR__` instead, so the capture harness fails
-//! honestly instead of saving a fabricated image.
+//! plainly instead of saving a fabricated image.
 
 use native_gui_core::{Backend, ContainerDirection, GuiResult, Ui, WidgetId, WidgetKind};
 // The failure scene still uses the shared container/attach helpers; every
@@ -395,7 +395,7 @@ impl SettleTracker {
 ///
 /// The returned window is not shown; callers call [`Ui::show`] and then mount
 /// its DOM element into the bare root. Unknown ids return a typed error so the
-/// Web mount can render an honest failure instead of a one-control stand-in.
+/// Web mount can render a clear failure instead of a one-control stand-in.
 pub fn build_scene<B: Backend>(ui: &mut Ui<B>, example: &str) -> GuiResult<ShowcaseScene> {
     // Every builder is shared with the TUI runner (and the desktop side of the
     // extraction), so the Web lane cannot drift from the shared implementation.

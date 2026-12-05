@@ -777,7 +777,7 @@ fn test_wasm_font_dialog_renders_semantic_picker_affordance() {
     assert!(!element.class_name().contains("ng-capability-placeholder"));
     assert_eq!(element.get_attribute("data-degraded"), None);
 
-    // Verify presence of semantic font controls per RFC CAP-029
+    // Verify presence of semantic font controls
     let family_select = element
         .query_selector(".ng-font-family-select")
         .unwrap()

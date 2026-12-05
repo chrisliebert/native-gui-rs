@@ -1,4 +1,4 @@
-//! Theming demonstration (CAP-004): applies a resolved `Theme` so the
+//! Theming demonstration: applies a resolved `Theme` so the
 //! backend restyles native controls, switches light/dark at runtime from the
 //! toggle button, and shows per-widget `ThemeOverride`s.
 //!
@@ -56,7 +56,7 @@ const TUI_LANE: bool = cfg!(all(
     )),
 ));
 
-/// Applies a resolved theme mode (CAP-004).
+/// Applies a resolved theme mode.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -80,7 +80,7 @@ fn apply_theme_mode(ui: &mut Ui<platform_backend::NativeBackend>, mode: ThemeMod
     }
 }
 
-/// Applies one per-widget theme override (CAP-004).
+/// Applies one per-widget theme override.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),

@@ -1,4 +1,4 @@
-//! Backend-agnostic model for the tab-order example pair (CAP-002d).
+//! Backend-agnostic model for the tab-order example pair.
 //!
 //! Both `gui_taborder` and `mock_taborder` drive this module: it builds the
 //! demo form on any backend, describes the traversal order the shared focus

@@ -1,7 +1,7 @@
 //! Headless walkthrough for the accessibility model (default features,
 //! CI-runnable).
 //!
-//! Drives `examples/common/access_core.rs` through the CAP-001 contract:
+//! Drives `examples/common/access_core.rs` through the accessibility contract:
 //! portable role mapping, accessible name/description round trips, the derived
 //! state projection, role action vocabularies, the live inspector readout, and
 //! the state flip when the Disable-Delete checkbox drives `set_enabled` — the
@@ -227,7 +227,7 @@ fn main() {
             && readout_size.1 >= 200
             && readout_pos.1 + readout_size.1 < status_pos.1
             && status_pos.1 + status_size.1 <= window_size.1,
-        "readout_list height accommodates all 9 rows above status inside window bounds (B-1760)",
+        "readout_list height accommodates all 9 rows above status inside window bounds",
     );
 
     if harness.failures == 0 {

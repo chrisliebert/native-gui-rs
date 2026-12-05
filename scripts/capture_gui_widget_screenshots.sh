@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Automated Linux (GTK4) screenshot capture for every gui_widget_* example.
 #
-# Contamination guard (CAPTURE-001): captures are always taken from a headless
+# Contamination guard: captures are always taken from a headless
 # Xvfb display and cropped to the launched example's own top-level window:
 #   1. the script re-executes itself under xvfb-run and refuses to run without
 #      it, so an editor/terminal window on a live desktop can never be captured,

@@ -1,16 +1,16 @@
-//! PropertyGrid typed property model (PG-001/PG-002) — capability groups
+//! PropertyGrid typed property model — capability groups
 //! P1, P2, P4, and P5.
 //!
 //! A backend-agnostic, Rust-owned model for hierarchical typed properties:
 //! stable [`PropertyId`]s, the portable value/editor vocabulary, categories
 //! and nested children, expansion state, and categorized / category-free
-//! projections (PG-001), plus the mutation/lookup surface, the staged
+//! projections, plus the mutation/lookup surface, the staged
 //! [`PropertyEvent::Changing`] veto protocol with default-deny answers, the
-//! ordered [`PropertyEvent`] log, and per-node dirty/validation state
-//! (PG-002). No widget, no backend method, and no editor rendering lives
-//! here — the future `property-grid` facade (ADV-002 RFC) wraps this
+//! ordered [`PropertyEvent`] log, and per-node dirty/validation state.
+//! No widget, no backend method, and no editor rendering lives
+//! here — the future `property-grid` facade (advanced-control RFC) wraps this
 //! model. See `docs/widget-expansion-roadmap.md` ("PropertyGrid typed
-//! property model (PG-001)" and its PG-002 paragraphs) for the design
+//! property model" and its paragraphs) for the design
 //! and evidence rules.
 //!
 //! # Edit paths
@@ -352,11 +352,11 @@ pub struct PropertyRow<'a> {
 }
 
 /// One-shot handle for a staged [`PropertyModel::request_change`] decision
-/// (PG-002/P5).
+/// (P5).
 ///
 /// The model mints the token, the application answers it exactly once, and an
 /// unanswered, superseded, or withdrawn token can never apply the change —
-/// the same default-deny shape as the ADV-002
+/// the same default-deny shape as the advanced-control
 /// [`DecisionToken`](crate::advanced::DecisionToken) vocabulary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ChangeToken(pub u64);
@@ -367,7 +367,7 @@ impl fmt::Display for ChangeToken {
     }
 }
 
-/// Why a staged change was discarded (PG-002/P5).
+/// Why a staged change was discarded (P5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DenialReason {
     /// The application vetoed the edit ([`PropertyModel::deny_change`]).
@@ -395,7 +395,7 @@ impl DenialReason {
     }
 }
 
-/// A staged user edit awaiting a one-shot decision (PG-002/P5).
+/// A staged user edit awaiting a one-shot decision (P5).
 ///
 /// Nothing has been applied while a change is pending: `previous` is still
 /// the stored value, so a denial is a pure rollback that emits no `Changed`
@@ -412,7 +412,7 @@ pub struct PendingChange {
     pub proposed: PropertyValue,
 }
 
-/// One ordered model event (PG-002/P5).
+/// One ordered model event (P5).
 ///
 /// Events are appended in the exact order transitions happen and are drained
 /// with [`PropertyModel::drain_events`]; rejected operations emit nothing at
@@ -1944,7 +1944,7 @@ mod tests {
         );
     }
 
-    // --- PG-002: P4 mutation/lookup and P5 validation/events ---
+    // --- P4 mutation/lookup and P5 validation/events ---
 
     fn text_property(model: &mut PropertyModel, label: &str, text: &str) -> PropertyId {
         model

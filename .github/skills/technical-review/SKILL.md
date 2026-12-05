@@ -90,7 +90,7 @@ Express architectural guarantees and reflow invariants cleanly (using LaTeX/KaTe
 - Algebraic mappings: $\Phi_T : G \longrightarrow H_T$.
 - Multi-root dynamic propagation: $R \subseteq V_{\text{Windows}}, \forall r \in R : \Delta_{\text{Resize}}(r, w, h) \Longrightarrow \operatorname{ComputeLayout}(r, w, h)$.
 - Non-overlap guarantees: $\operatorname{Box}(L_{\text{message}}) \cap \operatorname{Box}(B_{\text{Cancel}}) = \emptyset$.
-- Empirical claim ledger falsifiability rule (RBE-004):
+- Empirical claim ledger falsifiability rule:
   $$ \operatorname{Supported}(f) \iff (\operatorname{Level}(f) \ge \text{L2}) \land (\operatorname{DefectCount}(f) = 0) \land (\operatorname{HostTested}(f) = \text{True}) $$
 
 ### Step 6: Formulate Work Orders & File Backlog Rows
@@ -108,7 +108,7 @@ Translate every finding into a concrete remediation plan:
 3. **File Rows in `$NATIVE_GUI_PLANNING_DIR/backlog.md`:**
    - Follow the 8-cell table format strictly:
      `| ID | Priority | Item | Source | Status | Claimed by | Plan | Notes / Result |`
-   - Assign next available sequential IDs (e.g. `B-650..B-655`) and set `Source: technical-review <YYYY-MM-DD>`.
+   - Assign next available sequential backlog IDs (the `B-` prefix plus the next free numbers) and set `Source: technical-review <YYYY-MM-DD>`.
 
 ### Step 7: Validate Backlog Hygiene & Archive the Record
 1. Run backlog validation:

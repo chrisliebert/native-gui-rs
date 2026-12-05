@@ -2,9 +2,9 @@
 //! features, no display).
 //!
 //! Proves the "open an image, edit it, save it" loop of
-//! `examples/common/paint_core.rs` (PA-100) on real files in the
+//! `examples/common/paint_core.rs` on real files in the
 //! system temp directory, plus the GH-059 keyboard-first, save-decision, and
-//! close-guard flows of `examples/common/paint_shell_core.rs` (PA-101e). Design:
+//! close-guard flows of `examples/common/paint_shell_core.rs`. Design:
 //! `docs/prds/prd-paint-app.md`.
 
 #[path = "common/drawing_board_core.rs"]

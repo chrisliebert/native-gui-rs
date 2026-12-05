@@ -7,7 +7,7 @@
 - PRD: native-gui paint application
 - Version: 1.0
 - Date: 2026-09-12
-- Epic design for `PA-100`–`PA-103`.
+- Epic design for the paint app work.
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) (`GH-001`–`GH-019`), the file manager PRD (`GH-020`–`GH-034`), the WYSIWYG editor (`GH-035`), and the photo gallery PRD (`GH-036`–`GH-049`); this epic starts at `GH-050`.
 
@@ -196,7 +196,7 @@ flowchart LR
 | State | Presentation |
 |-------|--------------|
 | No document (launch) | New 800×600 white canvas; status "New image" |
-| Image opening/decoding | Status "Opening…"; UI stays responsive (decode off the UI thread after PA-101) |
+| Image opening/decoding | Status "Opening…"; UI stays responsive (decode off the UI thread once the native shell lands) |
 | Dirty document | `*` in the title; status shows "modified" |
 | Save succeeded | `*` clears; status "Saved <name>" |
 | Save failed | In-window error (alert/status); document stays dirty; no data loss |
@@ -347,8 +347,8 @@ Acceptance criteria:
 
 ```
 apps/native-gui-examples/examples/common/paint_core.rs   — RGBA document, tools, stroke sessions, history, raster ops, file I/O
-apps/native-gui-examples/examples/gui_paint.rs           — native shell (toolbar, palette, canvas surface, shortcuts)  [PA-101]
-apps/native-gui-examples/examples/mock_paint.rs          — headless open-edit-save walkthrough (default features)      [PA-100]
+apps/native-gui-examples/examples/gui_paint.rs           — native shell (toolbar, palette, canvas surface, shortcuts)
+apps/native-gui-examples/examples/mock_paint.rs          — headless open-edit-save walkthrough (default features)
 ```
 
 The shell owns no pixel logic: it translates events into engine calls and renders the engine's result.
@@ -398,7 +398,7 @@ Public operations: `begin_stroke`, `stroke_to`, `end_stroke`, `cancel_stroke`, `
 - Scanline (stack-based) flood fill over 4-connected exact RGBA matches, bounded by a visited bitmap to avoid revisits.
 - All writes flow through `set_pixel_if_changed` so no-op writes never mark pixels or the document dirty by accident.
 
-### 7.5 Canvas integration (PA-101)
+### 7.5 Canvas integration
 
 ```mermaid
 sequenceDiagram
@@ -414,7 +414,7 @@ sequenceDiagram
     C-->>U: retained replay of the updated scene
 ```
 
-- The document's RGBA buffer is published as a Canvas image resource (`Ui::load_canvas_image` per the canvas-api-rfc). If the landed API cannot update a resource's pixels in place, the shell re-mints a resource per commit and submits a new scene with `CanvasDamage::Rect`; the PRD requires one of these two paths to exist before PA-101 closes.
+- The document's RGBA buffer is published as a Canvas image resource (`Ui::load_canvas_image` per the canvas-api-rfc). If the landed API cannot update a resource's pixels in place, the shell re-mints a resource per commit and submits a new scene with `CanvasDamage::Rect`; the PRD requires one of these two paths to exist before the native shell closes.
 - Pointer mapping consumes Canvas metrics: viewport size, scale factor, and orientation; image coordinates are computed at 1:1 zoom or through the fit transform and clamped to bounds.
 - Preview damage may coalesce per event-loop tick; commit damage is always exact.
 
@@ -422,16 +422,16 @@ sequenceDiagram
 
 | Dependency | Status | Needed for | Notes |
 |------------|--------|-----------|-------|
-| `image` dev-dependency (PNG/JPEG/GIF/BMP/WebP decode, PNG/JPEG encode) | land in PA-100 | open/save | Example-level only; never library code |
-| CanvasRecorder core | open | PA-101 display | Recorder + retained scene; ellipses/paths useful for previews |
-| Native renderer parity | open | PA-101 display | Replay across expose/resize; damage correctness |
-| Typed Canvas image resources | open | PA-101 display | In-memory RGBA resource; update or re-mint per commit |
-| Damage/scheduling | open | PA-101 updates | Rect damage + coalescing policy |
+| `image` dev-dependency (PNG/JPEG/GIF/BMP/WebP decode, PNG/JPEG encode) | land with the engine | open/save | Example-level only; never library code |
+| CanvasRecorder core | open | shell display | Recorder + retained scene; ellipses/paths useful for previews |
+| Native renderer parity | open | shell display | Replay across expose/resize; damage correctness |
+| Typed Canvas image resources | open | shell display | In-memory RGBA resource; update or re-mint per commit |
+| Damage/scheduling | open | shell updates | Rect damage + coalescing policy |
 | GTK image replay | open | Linux lane | GTK currently skips `Image` primitives |
-| Pointer events | done | PA-101 input | `PointerDown/Move/Up` already exist on Canvas |
-| Lifecycle/API RFC | done | PA-101 mapping | DIP coordinates, metrics, invalidation semantics |
+| Pointer events | done | shell input | `PointerDown/Move/Up` already exist on Canvas |
+| Lifecycle/API RFC | done | shell mapping | DIP coordinates, metrics, invalidation semantics |
 
-PA-100 deliberately has **no** row dependency: the engine is pure Rust and fully headless.
+The engine deliberately has **no** library dependency: the engine is pure Rust and fully headless.
 
 ### 7.7 Performance budgets
 
@@ -453,21 +453,21 @@ PA-100 deliberately has **no** row dependency: the engine is pure Rust and fully
 
 ## 8. Library deltas required
 
-1. **Canvas image resource updates** (part of image resources and damage scheduling): either `update_canvas_image(id, rect, rgba)` or documented resource re-minting plus rect damage. PA-101 must not invent a temp-file workaround; if the landed API lacks an update path, file a follow-up row under the drawing program and gate PA-101 on it.
+1. **Canvas image resource updates** (part of image resources and damage scheduling): either `update_canvas_image(id, rect, rgba)` or documented resource re-minting plus rect damage. The native shell must not invent a temp-file workaround; if the landed API lacks an update path, file a follow-up row under the drawing program and gate the native shell on it.
 2. **Canvas rect damage on retained scenes**: required for stroke-rate updates without full-scene replacement.
 3. **GTK image primitive replay**: required for the Linux lane to show the document at all.
 4. **No new widget kinds**: the toolbar, palette, and status bar compose existing widgets only.
 
 ## 9. Delivery plan
 
-| Phase | Task rows | Content | Gate |
+| Phase | Work | Content | Gate |
 |-------|-----------|---------|------|
-| A — Engine (headless) | PA-100 | `paint_core.rs` (document, tools, history, raster ops, PNG/JPEG I/O), `mock_paint.rs` walkthrough, runner wiring | `cargo test`, `cargo check --examples`, `mock_paint` PASS |
-| B — Shell | PA-101 | `gui_paint.rs`: toolbar, palette, canvas surface, pointer mapping, damage-based display updates, shortcuts, unsaved-changes guard | native smoke on Windows/Linux + screenshots; consumes the recorder, renderer parity, image resources, damage scheduling and GTK image replay |
-| C — Docs | PA-102 | README example matrix, testing matrix, runner scripts, gallery capture, tutorial section, CHANGELOG | gallery verify + link checks |
-| D — Stretch | PA-103 | selection/crop, text tool, zoom/pan, canvas resize | per-feature gates; text consumes the drawing API's text layout |
+| A — Engine (headless) | headless engine | `paint_core.rs` (document, tools, history, raster ops, PNG/JPEG I/O), `mock_paint.rs` walkthrough, runner wiring | `cargo test`, `cargo check --examples`, `mock_paint` PASS |
+| B — Shell | native shell | `gui_paint.rs`: toolbar, palette, canvas surface, pointer mapping, damage-based display updates, shortcuts, unsaved-changes guard | native smoke on Windows/Linux + screenshots; consumes the recorder, renderer parity, image resources, damage scheduling and GTK image replay |
+| C — Docs | docs and gallery | README example matrix, testing matrix, runner scripts, gallery capture, tutorial section, CHANGELOG | gallery verify + link checks |
+| D — Stretch | stretch features | selection/crop, text tool, zoom/pan, canvas resize | per-feature gates; text consumes the drawing API's text layout |
 
-The epic closes when Phases A–C land and GH-050–GH-060 pass; PA-103 is optional.
+The epic closes when Phases A–C land and GH-050–GH-060 pass; Phase D is optional.
 
 ## 10. Success metrics
 
@@ -495,12 +495,12 @@ The epic closes when Phases A–C land and GH-050–GH-060 pass; PA-103 is optio
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| Drawing-API rows slip | GUI shell remains blocked after PA-100 | PA-100 delivers the complete engine headlessly; PA-101 is explicitly gated and no temp-file workaround is allowed |
+| Drawing-API rows slip | GUI shell remains blocked after the engine lands | The engine is complete and headless; the native shell is explicitly gated and no temp-file workaround is allowed |
 | Canvas image updates at stroke rate are too slow | Painting feels laggy | Rect damage, commit-only resource updates, preview coalescing per tick; budgets in section 7.7 |
 | Memory growth from history on large images | App bloats or OOMs | Byte-capped patches, default 64 MB, oldest-first eviction, unit-tested |
 | Decode bombs / malformed files | Crashes or huge allocations | Dimension/pixel caps before decode acceptance, typed errors, tests with malformed bytes |
-| GTK image replay hidden-skip returns | Linux shows a blank canvas | PA-101 blocked on GTK image replay; typed capability error remains the fallback rather than a silent blank |
-| Scope creep (layers, filters, selections) | Epic never closes | Non-goals explicit; stretch items only in PA-103 |
+| GTK image replay hidden-skip returns | Linux shows a blank canvas | The native shell is blocked on GTK image replay; typed capability error remains the fallback rather than a silent blank |
+| Scope creep (layers, filters, selections) | Epic never closes | Non-goals explicit; stretch items only in Phase D |
 | Preview/commit divergence for shapes | User commits something other than the preview | Preview pixels and commit use the same drawing routine; unit test asserts equality |
 
 ## 12. Open decisions

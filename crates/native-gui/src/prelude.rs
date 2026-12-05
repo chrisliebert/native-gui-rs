@@ -1,4 +1,4 @@
-//! Convenience re-exports for application code (DX-008).
+//! Convenience re-exports for application code.
 //!
 //! `use native_gui::prelude::*;` pulls in the names a typical app refers
 //! to in every file: the [`Ui`] manager and its [`Backend`] contract, the

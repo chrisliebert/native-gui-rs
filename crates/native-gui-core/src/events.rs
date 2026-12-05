@@ -91,7 +91,7 @@ pub enum UiEvent {
         widget_id: WidgetId,
         text: String,
     },
-    /// The user accepted a `TextInput` completion suggestion (INPUT-001).
+    /// The user accepted a `TextInput` completion suggestion.
     ///
     /// Emitted at most once per popup session, when the user commits a
     /// suggestion with Enter or a click. The application applies `text`
@@ -102,7 +102,7 @@ pub enum UiEvent {
         widget_id: WidgetId,
         text: String,
     },
-    /// The completion popup closed without acceptance (INPUT-001): Escape,
+    /// The completion popup closed without acceptance: Escape,
     /// blur, or a click elsewhere. Never follows a `SuggestionSelected` for
     /// the same popup session.
     SuggestionDismissed {
@@ -142,7 +142,7 @@ pub enum UiEvent {
         token: u64,
         paths: Vec<std::path::PathBuf>,
     },
-    /// Live colour preview from an open `ColorDialog` (NPC-003).
+    /// Live colour preview from an open `ColorDialog`.
     ///
     /// Capability-gated: lanes advertise whether the native chooser emits
     /// previews, and a lane without one never sends this event. Receiving it
@@ -153,7 +153,7 @@ pub enum UiEvent {
         widget_id: WidgetId,
         color: Rgba,
     },
-    /// Final answer from a `ColorDialog` (NPC-003): the accepted colour, or
+    /// Final answer from a `ColorDialog`: the accepted colour, or
     /// `None` when the user cancelled.
     ///
     /// Exactly one of these is delivered per activation, and an accept also
@@ -163,7 +163,7 @@ pub enum UiEvent {
         widget_id: WidgetId,
         color: Option<Rgba>,
     },
-    /// Live font preview from an open `FontDialog` (NPC-005).
+    /// Live font preview from an open `FontDialog`.
     ///
     /// Capability-gated like [`UiEvent::ColorChanged`]: it arrives while the
     /// dialog is open, so applications that render the candidate must restore
@@ -173,7 +173,7 @@ pub enum UiEvent {
         widget_id: WidgetId,
         descriptor: FontDescriptor,
     },
-    /// Final answer from a `FontDialog` (NPC-005): the accepted descriptor and
+    /// Final answer from a `FontDialog`: the accepted descriptor and
     /// effects, or `None` when the user cancelled.
     ///
     /// Exactly one of these is delivered per activation. An accept refreshes
@@ -185,11 +185,11 @@ pub enum UiEvent {
         selection: Option<(FontDescriptor, FontEffects)>,
     },
     /// The user asked for help from a picker dialog whose lane offers a help
-    /// affordance (NPC-005, capability `font_dialog_help`).
+    /// affordance (capability `font_dialog_help`).
     HelpRequested {
         widget_id: WidgetId,
     },
-    /// A toolbar tool was activated by the user (NPC-007).
+    /// A toolbar tool was activated by the user.
     ///
     /// A checkable tool reports [`UiEvent::ToolToggled`] instead, a dropdown
     /// tool reports [`UiEvent::ToolDropdown`], and a disabled or hidden tool
@@ -198,8 +198,7 @@ pub enum UiEvent {
         widget_id: WidgetId,
         tool_id: ToolId,
     },
-    /// A user toggled a checkable toolbar tool; `checked` is the new state
-    /// (NPC-007).
+    /// A user toggled a checkable toolbar tool; `checked` is the new state.
     ///
     /// One event is delivered per changed tool: checking a radio member
     /// unchecks the previous member, which arrives as its own event in
@@ -210,7 +209,7 @@ pub enum UiEvent {
         tool_id: ToolId,
         checked: bool,
     },
-    /// The user asked a dropdown tool to open its menu (NPC-007).
+    /// The user asked a dropdown tool to open its menu.
     ///
     /// The application composes the menu with the existing menu API after
     /// receiving this event; the shared model never builds popup content.
@@ -219,14 +218,13 @@ pub enum UiEvent {
         tool_id: ToolId,
     },
     /// The pointer entered (`Some`) or left (`None`) a toolbar tool
-    /// (NPC-007, capability-gated: lanes that cannot report hot-item changes
+    /// (capability-gated: lanes that cannot report hot-item changes
     /// never send it).
     ToolHovered {
         widget_id: WidgetId,
         tool_id: Option<ToolId>,
     },
-    /// A toolbar tool was right-clicked, asking for a context menu
-    /// (NPC-007).
+    /// A toolbar tool was right-clicked, asking for a context menu.
     ToolContext {
         widget_id: WidgetId,
         tool_id: ToolId,
@@ -249,13 +247,13 @@ pub enum UiEvent {
         widget_id: WidgetId,
         paths: Vec<String>,
     },
-    /// URLs dropped onto a window or widget (e.g. from an external browser or link drag; MD-004).
+    /// URLs dropped onto a window or widget (e.g. from an external browser or link drag).
     UrlsDropped {
         widget_id: WidgetId,
         urls: Vec<String>,
         offset: Option<usize>,
     },
-    /// Plain text dropped onto a window or widget (MD-004).
+    /// Plain text dropped onto a window or widget.
     TextDropped {
         widget_id: WidgetId,
         text: String,
@@ -312,8 +310,8 @@ pub enum UiEvent {
         extent: i32,
     },
     /// An OS close request (the window's X button, Alt+F4, the system menu)
-    /// for a window with close interception enabled (`Ui::set_close_guard`,
-    /// PA-101f). The window stays open until the app approves the close —
+    /// for a window with close interception enabled (`Ui::set_close_guard`).
+    /// The window stays open until the app approves the close —
     /// typically after asking through `Ui::show_confirm_dialog` (GH-056).
     CloseRequested {
         widget_id: WidgetId,
@@ -346,7 +344,7 @@ pub enum UiEvent {
     },
     /// Pointer input on a canvas widget.
     ///
-    /// Coordinate contract (EVENT-009): `x` and `y` are **logical**
+    /// Coordinate contract: `x` and `y` are **logical**
     /// (96-DPI) coordinates matching the space the layout engine lays the widget out in.
     /// A lane that receives physical pixels from the OS (Win32 under
     /// Per-Monitor v2) reports its display scale through
@@ -377,7 +375,7 @@ pub enum UiEvent {
         y: f32,
         button: u8,
     },
-    /// Raw keyboard input on a focusable widget (CAP-002c). `key` is the
+    /// Raw keyboard input on a focusable widget. `key` is the
     /// backend's logical key name for the pressed key and is not layout-
     /// committed text: use [`UiEvent::Char`] for text input.
     ///
@@ -387,7 +385,7 @@ pub enum UiEvent {
     /// instead and produces no `KeyDown` or `Char`; its `KeyUp` is still
     /// delivered so apps can clear pressed-key state.
     ///
-    /// Text-editing strokes are the accelerator exception (FS-312): while a
+    /// Text-editing strokes are the accelerator exception: while a
     /// `TextInput`/`TextArea` holds focus, clipboard and undo commands
     /// (Ctrl+C/X/V/Z/Y/A), Delete, and Backspace stay with the control and
     /// never fire a registered accelerator — otherwise a rename field could
@@ -408,7 +406,7 @@ pub enum UiEvent {
         shift: bool,
         alt: bool,
     },
-    /// Committed text input for a widget (CAP-002c): direct keyboard input
+    /// Committed text input for a widget: direct keyboard input
     /// and IME commits both report through this event. `text` may contain
     /// more than one scalar (IME result strings, dead-key sequences).
     ///
@@ -425,7 +423,7 @@ pub enum UiEvent {
         widget_id: WidgetId,
         text: String,
     },
-    /// IME composition state changed for a widget (CAP-002c).
+    /// IME composition state changed for a widget.
     ///
     /// `Some(preedit)` carries the live preedit string while a composition
     /// is active (it may be empty for a just-started composition); `None`
@@ -442,7 +440,7 @@ pub enum UiEvent {
         text: Option<String>,
     },
     /// Keyboard focus moved to (`focused: true`) or away from
-    /// (`focused: false`) a widget (CAP-002). Programmatic
+    /// (`focused: false`) a widget. Programmatic
     /// `Ui::focus`/`Ui::focus_next`/`Ui::focus_previous` report through this
     /// event, and native focus changes produce it; `Ui` keeps its
     /// focus record in sync from it.
@@ -450,7 +448,7 @@ pub enum UiEvent {
         widget_id: WidgetId,
         focused: bool,
     },
-    /// The OS light/dark preference changed (CAP-004c).
+    /// The OS light/dark preference changed.
     ///
     /// Reported by backends whose `Backend::theme_capabilities().change_events`
     /// is true when the system setting transitions; the backend de-duplicates
@@ -462,7 +460,7 @@ pub enum UiEvent {
         mode: ThemeMode,
         high_contrast: bool,
     },
-    /// The window's display metrics changed (CAP-005): a DPI or monitor
+    /// The window's display metrics changed: a DPI or monitor
     /// transition was observed.
     ///
     /// Reported by backends whose `Backend::display_capabilities()` has
@@ -481,13 +479,13 @@ pub enum UiEvent {
     /// See `TaskEvent` for the per-task payloads.
     #[cfg(feature = "async")]
     Task(TaskEvent),
-    /// A date was selected in a calendar widget (CAP-024).
+    /// A date was selected in a calendar widget.
     CalendarDateSelected {
         widget_id: WidgetId,
         date: crate::widgets::CalendarDate,
         selected_dates: Vec<crate::widgets::CalendarDate>,
     },
-    /// The visible month in a calendar widget changed (CAP-024).
+    /// The visible month in a calendar widget changed.
     CalendarMonthChanged {
         widget_id: WidgetId,
         year: i32,

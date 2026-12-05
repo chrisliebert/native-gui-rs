@@ -96,9 +96,9 @@ fn main() -> GuiResult<()> {
 }
 ```
 
-The DX program behind this — `app::run` (DX-002), handler context (DX-003),
-typed `Routes` (DX-004), memoized `Bindings` (DX-005), and the
-`native_gui::prelude` (DX-008) — is documented in the
+The DX program behind this — `app::run`, handler context,
+typed `Routes`, memoized `Bindings`, and the
+`native_gui::prelude` — is documented in the
 App-Authoring DX Research and applied
 by the [tutorial](guides/tutorial.md) and [cookbook](guides/cookbook.md). Existing
 examples remain valid: manual `Ui` loops are still the right tool for

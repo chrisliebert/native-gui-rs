@@ -395,7 +395,7 @@ mod tests {
                 .and_then(|r| r.first())
                 .map(String::as_str),
             Some("deal_id"),
-            "next-page row 0 must retain column header deal_id (B-1366)"
+            "next-page row 0 must retain column header deal_id"
         );
         assert_eq!(
             grid_widget
@@ -404,7 +404,7 @@ mod tests {
                 .and_then(|r| r.get(1))
                 .map(String::as_str),
             Some("company"),
-            "next-page row 0 column 1 must retain company header (B-1366)"
+            "next-page row 0 column 1 must retain company header"
         );
         assert_eq!(
             grid_widget
@@ -413,7 +413,7 @@ mod tests {
                 .and_then(|r| r.first())
                 .map(String::as_str),
             Some("D-2416"),
-            "next-page row 1 must be record D-2416 below column headers (B-1366)"
+            "next-page row 1 must be record D-2416 below column headers"
         );
         assert_eq!(
             grid_widget
@@ -422,7 +422,7 @@ mod tests {
                 .and_then(|r| r.get(1))
                 .map(String::as_str),
             Some("Cyberdyne Systems"),
-            "next-page row 1 column 1 must be Cyberdyne Systems below column headers (B-1366)"
+            "next-page row 1 column 1 must be Cyberdyne Systems below column headers"
         );
     }
 }

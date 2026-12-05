@@ -350,7 +350,7 @@ pub struct WebBackend {
     closures: EventClosures,
     list_items: HashMap<WidgetId, Vec<String>>,
     row_icons: HashMap<WidgetId, Vec<Option<IconRole>>>,
-    /// Last `scroll_to_row` index for list widgets (DX-009).
+    /// Last `scroll_to_row` index for list widgets.
     list_scroll_anchors: HashMap<WidgetId, usize>,
     tab_items: HashMap<WidgetId, Vec<String>>,
     selected_indices: HashMap<WidgetId, usize>,
@@ -6544,7 +6544,7 @@ mod tests {
     fn web_backend_widget_kind_coverage_and_capability_placeholders() {
         let mut backend = WebBackend::new();
 
-        // Every kind has a real DOM mapping or an honest labeled placeholder;
+        // Every kind has a real DOM mapping or a labeled placeholder;
         // on native test hosts without a browser DOM each call fails with
         // GuiError::Backend (no document), NOT UnsupportedWidget.
         let supported_kinds = [
@@ -6604,7 +6604,7 @@ mod tests {
             WidgetKind::FontDialog,
             #[cfg(feature = "widgets-text")]
             WidgetKind::RichText,
-            // The GPU kinds are honest labeled placeholders, never fake
+            // The GPU kinds are labeled placeholders, never fake
             // surfaces, but they are recognized kinds (not UnsupportedWidget).
             // FontDialog is likewise a labeled placeholder: browsers expose
             // no native font dialog.
@@ -6646,7 +6646,7 @@ mod tests {
             );
             assert!(label.contains(reason), "label missing reason: {label}");
         }
-        // FontDialog has graduated to a real semantic affordance mapping per RFC CAP-029.
+        // FontDialog has graduated to a real semantic affordance mapping per the picker RFC.
         #[cfg(feature = "widgets-pickers")]
         assert!(
             crate::widgets_remaining::placeholder_label(WidgetKind::FontDialog).is_none(),

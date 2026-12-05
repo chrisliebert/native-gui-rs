@@ -99,7 +99,7 @@ pub struct TuiMenu {
     pub submenus: Vec<TuiSubmenu>,
 }
 
-/// A tray icon request retained as an honest capability placeholder.
+/// A tray icon request retained as a labeled capability placeholder.
 ///
 /// The TUI lane has no OS notification area. Instead of pretending to create
 /// one, [`TuiBackend`] records the request and renders a labeled row that
@@ -1377,7 +1377,7 @@ impl TuiBackend {
     /// The TUI lane renders with its fixed cell palette, so a theme request
     /// is stored for diagnostics and readback instead of being applied as
     /// native control styling. Returning the request rather than claiming a
-    /// restyle keeps the degradation honest.
+    /// restyle keeps the degradation visible.
     pub fn theme_request(&self) -> Option<&Theme> {
         self.theme_request.as_ref()
     }
@@ -3008,7 +3008,7 @@ mod tests {
     }
 
     #[test]
-    fn tray_placeholder_updates_are_reflected_and_visibility_is_honest() {
+    fn tray_placeholder_updates_are_reflected_and_visibility_is_reported() {
         let mut backend = TuiBackend::default();
         let id = backend
             .create_tray_icon(&TrayIconSpec::new(TrayIconId(7), "Before"))

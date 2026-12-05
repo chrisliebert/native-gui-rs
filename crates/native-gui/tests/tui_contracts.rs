@@ -234,7 +234,7 @@ fn readback_agrees_with_the_backend_and_the_projected_spec() {
 }
 
 #[test]
-fn capability_is_honest_and_refused_actions_are_transactional() {
+fn capability_is_accurate_and_refused_actions_are_transactional() {
     let mut fixture = build_fixture();
     let button = fixture
         .driver

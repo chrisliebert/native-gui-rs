@@ -1,7 +1,7 @@
 //! Thumbnail pipeline: deterministic cache keys, 320x240 cover-crop JPEGs,
-//! and a bounded worker pool (PG-111; PRD sections 7.3-7.4).
+//! and a bounded worker pool (PRD sections 7.3-7.4).
 //! Also implements EXIF orientation-aware processing, affine matrix
-//! calculations, decode-size limits, and orientation cache keys (PG-116).
+//! calculations, decode-size limits, and orientation cache keys.
 //!
 //! The cache lives under an injected root (the shell passes
 //! `Ui::app_data_dir()`); nothing here touches a `Ui` directly. Workers post
@@ -129,22 +129,22 @@ pub const THUMB_QUALITY: u8 = 82;
 /// Worker cap (the PRD allows at most two decode workers).
 pub const MAX_WORKERS: usize = 2;
 
-/// Hard decode dimension ceiling per PG-116 Section 3.2.
+/// Hard decode dimension ceiling.
 pub const HARD_DIMENSION_CEILING: u32 = 8192;
 
-/// Maximum buffer allocated for any single thumbnail generation step (PG-116 Section 8.2: 32 MB).
+/// Maximum buffer allocated for any single thumbnail generation step (32 MB).
 pub const MAX_BUFFER_ALLOCATION_BYTES: usize = 32 * 1024 * 1024;
 
-/// Maximum allowable memory buffer for downscaled decode (PG-116 Section 4.1 & PG116-010: 16 MB).
+/// Maximum allowable memory buffer for downscaled decode (16 MB).
 pub const MAX_DOWNSCALED_DECODE_BUFFER_BYTES: usize = 16 * 1024 * 1024;
 
-/// Maximum allowable pixel count for small files to contain decompression bombs (PG-116 Section 8.1).
+/// Maximum allowable pixel count for small files to contain decompression bombs.
 pub const DECOMPRESSION_BOMB_MAX_PIXELS: u64 = 100_000_000;
 
 /// File size threshold under which decompression bomb checks are enforced (100 KB).
 pub const DECOMPRESSION_BOMB_MIN_FILE_SIZE: u64 = 100 * 1024;
 
-/// The 8 standard EXIF orientation tags per TIFF/EXIF tag `0x0112` (PG-116 Section 2).
+/// The 8 standard EXIF orientation tags per TIFF/EXIF tag `0x0112`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[repr(u16)]
 pub enum ExifOrientation {
@@ -171,7 +171,7 @@ impl ExifOrientation {
     /// Maps a raw 16-bit integer orientation tag (0x0112) to `ExifOrientation`.
     ///
     /// Malformed or unmapped values (e.g. 0, 9, 65535) safely default to `Normal` (Tag 1)
-    /// per PG-116 Section 6 fault tolerance rules.
+    /// per the decoder fault-tolerance rules.
     pub const fn from_tag(tag: u16) -> Self {
         match tag {
             1 => Self::Normal,
@@ -234,7 +234,7 @@ impl ExifOrientation {
         }
     }
 
-    /// Returns the 2x2 linear matrix operator $T$ specified in PG-116 Section 2.
+    /// Returns the 2x2 linear matrix operator $T$ for the EXIF orientation.
     pub const fn matrix_operator(&self) -> Matrix2x2 {
         match self {
             Self::Normal => Matrix2x2 {
@@ -350,7 +350,7 @@ impl ExifOrientation {
     }
 }
 
-/// 2x2 linear matrix operator $T$ representing rotation and reflection (PG-116 Section 2).
+/// 2x2 linear matrix operator $T$ representing rotation and reflection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Matrix2x2 {
     pub m11: i32,
@@ -388,7 +388,7 @@ impl AffineTransform2D {
     }
 }
 
-/// Configuration options for thumbnail generation (PG-116 Section 9).
+/// Configuration options for thumbnail generation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ThumbnailOptions {
     pub target_size: u32,
@@ -438,7 +438,7 @@ impl std::fmt::Display for ThumbnailError {
 
 impl std::error::Error for ThumbnailError {}
 
-/// Probed image header metadata (PG-116 Section 3.2).
+/// Probed image header metadata.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ImageHeaderInfo {
     pub width: u32,
@@ -446,7 +446,7 @@ pub struct ImageHeaderInfo {
     pub orientation: ExifOrientation,
 }
 
-/// 64-bit thumbnail cache key incorporating orientation identity (PG-116 Section 5.2).
+/// 64-bit thumbnail cache key incorporating orientation identity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ThumbnailCacheKey {
     pub hash: u64,
@@ -501,7 +501,7 @@ pub fn cache_key(path: &Path, modified_ns: u128, size: u64) -> String {
     format!("{hash:016x}")
 }
 
-/// FNV-1a over `canonical_path | modified_ns | size | geometry | orientation` (PG-116 Section 5).
+/// FNV-1a over `canonical_path | modified_ns | size | geometry | orientation`.
 pub fn cache_key_with_orientation(
     path: &Path,
     modified_ns: u128,
@@ -620,7 +620,7 @@ impl ThumbnailCache {
     }
 }
 
-/// Discrete Cosine Transform (DCT) downscale sub-sampling factor $S \in \{1, 2, 4, 8\}$ (PG-116 Section 3.2).
+/// Discrete Cosine Transform (DCT) downscale sub-sampling factor $S \in \{1, 2, 4, 8\}$.
 ///
 /// In frequency-domain JPEG decoding, the Discrete Cosine Transform can decompress directly
 /// at 1/1 (full), 1/2, 1/4, or 1/8 scale, cutting pixel decode count and allocation by up to $64\times$.
@@ -693,7 +693,7 @@ impl SubsamplingFactor {
         }
     }
 
-    /// Computes the integer power-of-two downscale subsampling factor $S \in \{1, 2, 4, 8\}$ (PG-116 Section 3.2):
+    /// Computes the integer power-of-two downscale subsampling factor $S \in \{1, 2, 4, 8\}$:
     /// $$S = \max\left(1, 2^{\lfloor \log_2(\min(W_{\text{src}}, H_{\text{src}}) / D_{\text{thumb}}) \rfloor}\right)$$
     pub fn from_dimensions(src_width: u32, src_height: u32, target_thumb_size: u32) -> Self {
         let raw = compute_subsampling_factor(src_width, src_height, target_thumb_size);
@@ -716,7 +716,7 @@ impl SubsamplingFactor {
     }
 
     /// Computes the uncompressed memory buffer size in bytes for downscaled dimensions
-    /// using checked arithmetic (PG-116 Section 8.3).
+    /// using checked arithmetic.
     pub fn required_buffer_size(
         &self,
         width: u32,
@@ -740,7 +740,7 @@ impl SubsamplingFactor {
     }
 }
 
-/// Computes integer power-of-two downscale sub-sampling factor $S$ (PG-116 Section 3.2):
+/// Computes integer power-of-two downscale sub-sampling factor $S$:
 /// $$S = \max\left(1, 2^{\lfloor \log_2(\min(W_{\text{src}}, H_{\text{src}}) / D_{\text{thumb}}) \rfloor}\right)$$
 pub fn compute_subsampling_factor(src_width: u32, src_height: u32, target_thumb_size: u32) -> u32 {
     let min_dim = src_width.min(src_height);
@@ -764,13 +764,13 @@ pub fn compute_dct_subsampling_factor(
     SubsamplingFactor::from_dimensions(src_width, src_height, target_thumb_size)
 }
 
-/// Computes the required uncompressed pixel buffer size in bytes with checked arithmetic (PG-116 Section 8.3).
+/// Computes the required uncompressed pixel buffer size in bytes with checked arithmetic.
 pub fn checked_buffer_size(width: u32, height: u32, bytes_per_pixel: usize) -> Option<usize> {
     let pixels = (width as usize).checked_mul(height as usize)?;
     pixels.checked_mul(bytes_per_pixel)
 }
 
-/// Validates that decoding with subsampling does not exceed safe memory ceilings (PG-116 Sections 3.2, 4.1 & 8.2).
+/// Validates that decoding with subsampling does not exceed safe memory ceilings.
 pub fn validate_decode_memory_ceiling(
     width: u32,
     height: u32,
@@ -789,7 +789,7 @@ pub fn validate_decode_memory_ceiling(
     Ok(bytes)
 }
 
-/// Axis-aligned integer bounding rectangle in image coordinate space (PG-116).
+/// Axis-aligned integer bounding rectangle in image coordinate space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CropRect {
     pub x: u32,
@@ -843,7 +843,7 @@ impl CropRect {
     }
 }
 
-/// Orientation-aware cover-crop bounds computed for a source image and target thumbnail (PG-116).
+/// Orientation-aware cover-crop bounds computed for a source image and target thumbnail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CoverCropBounds {
     /// Natural dimensions of the source image buffer (W_src, H_src).
@@ -969,7 +969,7 @@ impl CoverCropBounds {
     }
 }
 
-/// Validates image dimensions against safe decode ceilings and decompression bomb heuristics (PG-116 Sections 3.2 & 8.1).
+/// Validates image dimensions against safe decode ceilings and decompression bomb heuristics.
 pub fn validate_dimensions(
     width: u32,
     height: u32,
@@ -990,7 +990,7 @@ pub fn validate_dimensions(
     Ok(())
 }
 
-/// Parses natural dimensions from an image header without decompressing pixel scanlines (PG-116 Section 3.2).
+/// Parses natural dimensions from an image header without decompressing pixel scanlines.
 pub fn probe_image_dimensions_from_bytes(bytes: &[u8]) -> Result<(u32, u32), ThumbnailError> {
     // 1. PNG check: signature 8 bytes + IHDR chunk
     if bytes.len() >= 24 && &bytes[0..8] == b"\x89PNG\r\n\x1a\n" && &bytes[12..16] == b"IHDR" {
@@ -1046,7 +1046,7 @@ pub fn probe_image_dimensions_from_bytes(bytes: &[u8]) -> Result<(u32, u32), Thu
     Err(ThumbnailError::InvalidHeader)
 }
 
-/// Parses EXIF orientation tag `0x0112` from image bytes (PG-116 Section 6).
+/// Parses EXIF orientation tag `0x0112` from image bytes.
 ///
 /// Guaranteed zero-panic: returns `ExifOrientation::Normal` on missing, malformed,
 /// or truncated headers.
@@ -1185,7 +1185,7 @@ pub fn probe_image_orientation(path: &Path) -> ExifOrientation {
     extract_exif_orientation_from_bytes(&buffer[..bytes_read])
 }
 
-/// Applies geometric orientation transformation (rotate/flip) to an RGB raster (PG-116 Section 4.1).
+/// Applies geometric orientation transformation (rotate/flip) to an RGB raster.
 pub fn transform_image_rgb(img: &image::RgbImage, orientation: ExifOrientation) -> image::RgbImage {
     if orientation == ExifOrientation::Normal {
         return img.clone();
@@ -1205,7 +1205,7 @@ pub fn transform_image_rgb(img: &image::RgbImage, orientation: ExifOrientation) 
     out
 }
 
-/// Applies geometric orientation transformation (rotate/flip) to an RGBA raster (PG-116 Section 4.1).
+/// Applies geometric orientation transformation (rotate/flip) to an RGBA raster.
 pub fn transform_image_rgba(
     img: &image::RgbaImage,
     orientation: ExifOrientation,
@@ -1253,7 +1253,7 @@ pub fn produce_thumbnail(
     produce_thumbnail_with_options(photo, cache, cancel, &ThumbnailOptions::default())
 }
 
-/// Produces (or reuses) one thumbnail synchronously with explicit `ThumbnailOptions` (PG-116 Section 4.1).
+/// Produces (or reuses) one thumbnail synchronously with explicit `ThumbnailOptions`.
 pub fn produce_thumbnail_with_options(
     photo: &Photo,
     cache: &ThumbnailCache,
@@ -1370,7 +1370,7 @@ pub fn write_fixture_png(path: &Path, width: u32, height: u32) -> io::Result<()>
         .map_err(io::Error::other)
 }
 
-/// Builds a synthetic JPEG bytestream simulating an image with specified dimensions and EXIF orientation tag (PG-116).
+/// Builds a synthetic JPEG bytestream simulating an image with specified dimensions and EXIF orientation tag.
 ///
 /// Generates a lightweight, valid JPEG header containing SOI, APP1 EXIF segment (Tag 0x0112),
 /// and SOF0 frame header with (width, height), without decompressing scanlines or inflating RAM.
@@ -1420,7 +1420,7 @@ pub fn create_simulated_large_jpeg(
     jpeg
 }
 
-/// Writes a synthetic JPEG fixture representing a large simulated image to disk (PG-116).
+/// Writes a synthetic JPEG fixture representing a large simulated image to disk.
 pub fn write_simulated_large_jpeg(
     path: &Path,
     width: u32,
@@ -1434,7 +1434,7 @@ pub fn write_simulated_large_jpeg(
     fs::write(path, bytes)
 }
 
-/// Builds a synthetic PNG bytestream header simulating specified dimensions (PG-116).
+/// Builds a synthetic PNG bytestream header simulating specified dimensions.
 pub fn create_simulated_large_png(width: u32, height: u32) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"\x89PNG\r\n\x1a\n");
@@ -1447,7 +1447,7 @@ pub fn create_simulated_large_png(width: u32, height: u32) -> Vec<u8> {
     bytes
 }
 
-/// Writes a synthetic PNG fixture representing a large simulated image header to disk (PG-116).
+/// Writes a synthetic PNG fixture representing a large simulated image header to disk.
 pub fn write_simulated_large_png(path: &Path, width: u32, height: u32) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -2443,7 +2443,7 @@ mod tests {
 
     #[test]
     fn b618_memory_ceiling_limits_and_buffer_bounds() {
-        // Constants verification per PG-116
+        // Constants verification
         assert_eq!(MAX_BUFFER_ALLOCATION_BYTES, 32 * 1024 * 1024);
         assert_eq!(MAX_DOWNSCALED_DECODE_BUFFER_BYTES, 16 * 1024 * 1024);
         assert_eq!(HARD_DIMENSION_CEILING, 8192);

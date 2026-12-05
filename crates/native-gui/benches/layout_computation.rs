@@ -13,7 +13,7 @@ fn bench_flat(c: &mut Criterion) {
     let mut tree = common::flat_tree(10_000);
 
     // Warm the root cache, then assert that an unchanged pass is served from
-    // it. PERF-008 and PERF-013: before the value-guarded
+    // it, and before the value-guarded
     // Window normalization this was always a miss. Verify that an initial solve
     // increments misses, while an unchanged repeat increments hits and leaves
     // misses untouched.

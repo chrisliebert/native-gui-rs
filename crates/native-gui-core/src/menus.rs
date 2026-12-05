@@ -46,7 +46,7 @@ pub struct MenuItemSpec {
     pub label: String,
     /// Optional keyboard accelerator shortcut string (e.g. `"Ctrl+N"`).
     pub shortcut: Option<String>,
-    /// Optional stock-art icon role resolved by the art provider (CAP-004d).
+    /// Optional stock-art icon role resolved by the art provider.
     pub icon: Option<IconRole>,
     /// Whether the menu item can be activated.
     pub enabled: bool,
@@ -364,7 +364,7 @@ impl MenuSpec {
     }
 }
 
-/// How a shared menu label renders its access-key marker (FS-312).
+/// How a shared menu label renders its access-key marker.
 ///
 /// The portable convention is the Win32-native spelling: a `&` before the
 /// mnemonic character, for example `"&File"` or `"New &Folder"`. `&&`

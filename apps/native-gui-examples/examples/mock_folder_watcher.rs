@@ -1,4 +1,4 @@
-//! Headless walkthrough for the folder-watcher example pair (ASYNC-004).
+//! Headless walkthrough for the folder-watcher example pair.
 //!
 //! Runs the real pump thread (source → debouncer → `UiProxy`) against
 //! scripted sources and asserts classification, debouncing, pause/resume,

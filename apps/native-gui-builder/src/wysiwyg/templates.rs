@@ -1,4 +1,4 @@
-//! First-run design templates and the in-app tutorial (PLAN-008).
+//! First-run design templates and the in-app tutorial.
 //!
 //! Six first-party designs cover the requested shapes — dialog form,
 //! list-detail, settings page, calculator-style grid, data-heavy table, and
@@ -76,7 +76,7 @@ pub fn build(index: usize) -> Option<DesignDocument> {
 }
 
 /// Ordered walkthrough behind the editor's View > Tutorial menu item
-/// (PLAN-008's tutorial path).
+/// (the tutorial path).
 pub const TUTORIAL_STEPS: [(&str, &str); 6] = [
     (
         "1. Start from a template",

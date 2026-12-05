@@ -1,4 +1,4 @@
-//! Backend-free compile prototype for the frozen Canvas API (DRAW-002).
+//! Backend-free compile prototype for the frozen Canvas API.
 //!
 //! This file deliberately owns **no public crate API**: it fixes the vocabulary
 //! from `docs/design/canvas-api-rfc.md` in compilable code so the implementation rows

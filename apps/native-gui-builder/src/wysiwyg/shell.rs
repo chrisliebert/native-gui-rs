@@ -53,7 +53,7 @@ pub enum ShellNotice {
     PropEdited(NodeId),
     /// A design was loaded from disk.
     Loaded,
-    /// The document was adopted from the autosave journal (PLAN-003).
+    /// The document was adopted from the autosave journal.
     Recovered,
     /// A fresh document replaced the current one.
     Reset,
@@ -76,9 +76,9 @@ pub struct EditorShell {
     click_selection: Option<NodeId>,
     /// Palette kind armed for the next canvas click.
     pub armed: Option<WidgetKind>,
-    /// Autosave journal state when enabled (PLAN-003).
+    /// Autosave journal state when enabled.
     pub autosave: Option<Autosave>,
-    /// Applied-command delta since the last preview refresh (PLAN-004): every committed change is
+    /// Applied-command delta since the last preview refresh: every committed change is
     /// recorded, the preview drains it.
     preview_batch: PreviewBatch,
     /// Committed-edit counter; bumps on every document change.
@@ -123,7 +123,7 @@ impl EditorShell {
         self.notice.as_ref()
     }
 
-    /// Enables the autosave journal (PLAN-003). `debounce_ms`
+    /// Enables the autosave journal. `debounce_ms`
     /// coalesces rapid commits while a gesture is active; the editor flushes
     /// at rest through [`Self::autosave_flush`].
     pub fn enable_autosave(
@@ -164,8 +164,7 @@ impl EditorShell {
         }
     }
 
-    /// Records one applied command for the preview's diffed refresh
-    /// (PLAN-004).
+    /// Records one applied command for the preview's diffed refresh.
     fn record_preview(&mut self, command: &EditorCommand) {
         fn changes_stacking(command: &EditorCommand) -> bool {
             match command {
@@ -187,7 +186,7 @@ impl EditorShell {
         };
     }
 
-    /// Drains the applied-command delta since the previous call (PLAN-004). An open preview applies
+    /// Drains the applied-command delta since the previous call. An open preview applies
     /// it as coalesced diffed `set_*`
     /// operations; a `rebuild` batch means the full build must run again.
     pub fn take_preview_batch(&mut self) -> PreviewBatch {
@@ -223,7 +222,7 @@ impl EditorShell {
         self.autosave.as_mut()?.flush(&snapshot, now_ms, true)
     }
 
-    /// Adopts a document recovered from the journal (PLAN-003): history and
+    /// Adopts a document recovered from the journal: history and
     /// selection reset, the document stays dirty (the file on disk differs),
     /// and the journal stays enabled so later edits keep recovering.
     pub fn adopt(&mut self, document: DesignDocument) {
@@ -232,7 +231,7 @@ impl EditorShell {
     }
 
     /// Adopts an unsaved design that no file backs — a first-run template
-    /// (PLAN-008) or an imported document: history and selection reset, the
+    /// or an imported document: history and selection reset, the
     /// document counts as dirty, and the journal keeps protecting it.
     pub fn open_unsaved(&mut self, document: DesignDocument) {
         self.finish_gesture();

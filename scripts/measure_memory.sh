@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Idle memory footprint (DEFENSE-001, target (d)).
+# Idle memory footprint.
 #
 # Two measurements:
 #   1. Library-side widget-graph footprint via the counting-allocator bench

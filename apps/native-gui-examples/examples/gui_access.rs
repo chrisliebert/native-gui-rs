@@ -1,5 +1,5 @@
 //! Native accessibility inspector: accessible names, roles, and state on real
-//! controls (CAP-001).
+//! controls.
 //!
 //! The shared model lives in `examples/common/access_core.rs`; the headless
 //! counterpart is `examples/mock_access.rs`. Every control carries an

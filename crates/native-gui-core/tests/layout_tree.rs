@@ -649,7 +649,7 @@ fn test_root_bounded_cache_invariant_multi_root_and_resizing() {
     assert!(tree.cache_len() <= tree.roots().len());
 
     // Resize root1 50 times with distinct widths.
-    // Under BUG-006 / LAYOUT-012, cache size must never grow unbounded (must remain <= 3).
+    // Cache size must never grow unbounded (must remain <= 3).
     for w in 100..150 {
         let resize_space = Size::new(
             AvailableSpace::Definite(w as f32 * 10.0),

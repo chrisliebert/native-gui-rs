@@ -14,7 +14,7 @@ Core Validation & Admission Rules:
    be used as speed proof (requires calibrated optical observer for input-to-photon).
 4. Evidence Manifest Integrity: All raw files, traces, export files, component
    sources, and golden oracle digests must match their declared SHA-256 hashes.
-5. Honesty & Outcomes: Failed native-gui cells cannot imply improvement. Every
+5. Outcomes: Failed native-gui cells cannot imply improvement. Every
    claim evaluates to win, loss, equivalence, or inconclusive, with remediation links
    for any identified gaps.
 

@@ -1,4 +1,4 @@
-//! Native Markdown Editor word processor demo (MD-006).
+//! Native Markdown Editor word processor demo.
 //!
 //! Provides a WordPad-style live Markdown word processor with:
 //! - RichText editor displaying styled runs (bold, italic, code, headings, etc.)

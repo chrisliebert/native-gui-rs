@@ -1,4 +1,4 @@
-//! Viewer canvas interactive bridge for the photo gallery (PG-117).
+//! Viewer canvas interactive bridge for the photo gallery.
 //!
 //! Connects the pure layout zoom/pan coordinate engine to pointer wheel zoom,
 //! drag pan gestures, 1:1 and fit toggles, keyboard shortcuts, typed canvas image
@@ -36,23 +36,23 @@ use layout::{
     ZOOM_LADDER, ZOOM_PERCENTAGES,
 };
 
-/// Maximum GPU texture dimension (16384 x 16384, PG-117 section 5.4).
+/// Maximum GPU texture dimension (16384 x 16384 section 5.4).
 pub const MAX_TEXTURE_DIMENSION: u32 = 16384;
 
-/// Memory ceiling for uncompressed RGBA texture cache (256 MB, PG-117 section 9.2).
+/// Memory ceiling for uncompressed RGBA texture cache (256 MB section 9.2).
 pub const MAX_TEXTURE_MEMORY_BYTES: usize = 256 * 1024 * 1024;
 
 /// Default step distance in pixels for keyboard arrow panning.
 pub const DEFAULT_PAN_STEP: f64 = 50.0;
 
-/// Viewer interaction errors conforming to PG-117 contracts.
+/// Viewer interaction errors for the zoom and pan contract.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ViewerError {
-    /// Capability fallback error returned when backend lacks affine transforms (PG117-014).
+    /// Capability fallback error returned when backend lacks affine transforms.
     UnsupportedCapability(&'static str),
-    /// Dimension cap exceeded (> 16384x16384, PG-117 section 5.4).
+    /// Dimension cap exceeded (> 16384x16384 section 5.4).
     DimensionLimitExceeded { width: u32, height: u32, max: u32 },
-    /// Texture memory allocation exceeded 256 MB ceiling (PG-117 section 9.2).
+    /// Texture memory allocation exceeded 256 MB ceiling.
     MemoryCeilingExceeded { bytes: usize, max: usize },
     /// Viewport dimensions are zero or invalid.
     InvalidViewport { width: f64, height: f64 },
@@ -131,7 +131,7 @@ impl KeyModifiers {
     }
 }
 
-/// Discrete viewer key actions mapped from keyboard shortcuts (PG-117 section 3.3).
+/// Discrete viewer key actions mapped from keyboard shortcuts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewerKeyAction {
     /// Zoom in (`Ctrl + +` / `+` / `=`)
@@ -186,7 +186,7 @@ pub fn map_key_to_action(key_name: &str, modifiers: KeyModifiers) -> Option<View
     }
 }
 
-/// Interactive pointer drag gesture state machine (PG-117 section 4.1).
+/// Interactive pointer drag gesture state machine.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GestureState {
     /// No pointer gesture active.
@@ -236,7 +236,7 @@ pub enum ViewerDisplayMode {
     ActualSize,
     /// Arbitrary discrete scale from ladder (e.g. 200%, 50%).
     CustomZoom(f64),
-    /// Headless or non-accelerated fallback to fit-only (PG-117 section 7).
+    /// Headless or non-accelerated fallback to fit-only.
     FallbackFitOnly,
 }
 
@@ -246,7 +246,7 @@ impl Default for ViewerDisplayMode {
     }
 }
 
-/// Screen damage invalidation region (PG-117 section 6).
+/// Screen damage invalidation region.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ViewerDamage {
     /// No visual repaint needed.
@@ -271,7 +271,7 @@ impl ViewerDamage {
     }
 }
 
-/// Retained typed image resource handle registered with canvas backend (PG-117 section 5).
+/// Retained typed image resource handle registered with canvas backend.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageResourceHandle {
     pub resource_id: u64,
@@ -309,15 +309,15 @@ impl ImageResourceHandle {
 
 /// Interactive bridge connecting canvas events, pointer gestures, and layout zoom/pan engine.
 ///
-/// Implements full normative PG-117 contract conformance:
-/// - PG117-001..004: Forward and inverse affine matrix transformation.
-/// - PG117-005..007: Discrete zoom ladder steps, backward stepping, and bounds clamping.
-/// - PG117-008: Cursor focal point invariance across scale changes.
-/// - PG117-009: Pointer drag delta accumulation and drag-pan physics.
-/// - PG117-010..011: Viewport boundary clamping for oversized images and centering for undersized images.
-/// - PG117-012..013: Reset to Actual Size and Zoom to Fit.
-/// - PG117-014: Fallback refusal on non-transform-capable backends.
-/// - PG117-015: Resource lifecycle eviction on photo swap and zero-leak cleanup on close.
+/// Implements the zoom and pan contract:
+/// - Forward and inverse affine matrix transformation.
+/// - Discrete zoom ladder steps, backward stepping, and bounds clamping.
+/// - Cursor focal point invariance across scale changes.
+/// - Pointer drag delta accumulation and drag-pan physics.
+/// - Viewport boundary clamping for oversized images and centering for undersized images.
+/// - Reset to Actual Size and Zoom to Fit.
+/// - Fallback refusal on non-transform-capable backends.
+/// - Resource lifecycle eviction on photo swap and zero-leak cleanup on close.
 #[derive(Debug, Clone)]
 pub struct ViewerInteractionBridge {
     pub zoom_pan: ViewerZoomPan,
@@ -398,7 +398,7 @@ impl ViewerInteractionBridge {
         }
     }
 
-    /// Registers a new photo image resource, evicting any previous resource (PG117-015).
+    /// Registers a new photo image resource, evicting any previous resource.
     ///
     /// Returns `Ok(Some(old_resource_id))` when an existing texture must be released
     /// by the canvas backend, ensuring zero VRAM accumulation.
@@ -418,7 +418,7 @@ impl ViewerInteractionBridge {
         self.active_resource = Some(handle);
         self.gesture_state = GestureState::Idle;
 
-        // Reset transform state to identity on photo swap (PG117-015)
+        // Reset transform state to identity on photo swap
         self.zoom_pan.reset();
 
         // Apply initial fit if in fit or fallback mode
@@ -438,7 +438,7 @@ impl ViewerInteractionBridge {
         Ok(old_id)
     }
 
-    /// Closes the viewer pane, resetting transform and unregistering active resources (PG117-015).
+    /// Closes the viewer pane, resetting transform and unregistering active resources.
     ///
     /// Returns `Some(resource_id)` if an active resource needs backend release.
     pub fn close(&mut self) -> Option<u64> {
@@ -471,7 +471,7 @@ impl ViewerInteractionBridge {
         ViewerDamage::None
     }
 
-    /// Handles pointer move event. Accumulates drag delta and clamps to viewport bounds (PG117-009).
+    /// Handles pointer move event. Accumulates drag delta and clamps to viewport bounds.
     pub fn handle_pointer_move(&mut self, x: f64, y: f64) -> ViewerDamage {
         if let GestureState::Dragging {
             start_x,
@@ -519,7 +519,7 @@ impl ViewerInteractionBridge {
         }
     }
 
-    /// Handles pointer scroll wheel zooming around cursor focal point (PG-117 section 3.2, PG117-008).
+    /// Handles pointer scroll wheel zooming around cursor focal point.
     pub fn handle_wheel(
         &mut self,
         cursor_x: f64,
@@ -575,19 +575,19 @@ impl ViewerInteractionBridge {
         }
     }
 
-    /// Steps zoom in to next discrete ladder step centered in viewport (PG117-005).
+    /// Steps zoom in to next discrete ladder step centered in viewport.
     pub fn zoom_in(&mut self) -> Result<ViewerDamage, ViewerError> {
         let center = (self.viewport_width / 2.0, self.viewport_height / 2.0);
         self.zoom_in_around(center)
     }
 
-    /// Steps zoom out to previous discrete ladder step centered in viewport (PG117-006).
+    /// Steps zoom out to previous discrete ladder step centered in viewport.
     pub fn zoom_out(&mut self) -> Result<ViewerDamage, ViewerError> {
         let center = (self.viewport_width / 2.0, self.viewport_height / 2.0);
         self.zoom_out_around(center)
     }
 
-    /// Steps zoom in to next discrete ladder step around focal point (PG117-005, PG117-008).
+    /// Steps zoom in to next discrete ladder step around focal point.
     pub fn zoom_in_around(&mut self, cursor: (f64, f64)) -> Result<ViewerDamage, ViewerError> {
         self.ensure_interactive()?;
         self.zoom_pan.zoom_in_around(
@@ -602,7 +602,7 @@ impl ViewerInteractionBridge {
         Ok(ViewerDamage::FullViewport)
     }
 
-    /// Steps zoom out to previous discrete ladder step around focal point (PG117-006, PG117-008).
+    /// Steps zoom out to previous discrete ladder step around focal point.
     pub fn zoom_out_around(&mut self, cursor: (f64, f64)) -> Result<ViewerDamage, ViewerError> {
         self.ensure_interactive()?;
         self.zoom_pan.zoom_out_around(
@@ -642,7 +642,7 @@ impl ViewerInteractionBridge {
         Ok(ViewerDamage::FullViewport)
     }
 
-    /// Resets scale to 1.00 (Actual Size 1:1) and clamps to boundary (PG117-012).
+    /// Resets scale to 1.00 (Actual Size 1:1) and clamps to boundary.
     pub fn reset_actual_size(&mut self) -> Result<ViewerDamage, ViewerError> {
         self.ensure_interactive()?;
         self.zoom_pan.reset_actual_size(
@@ -656,7 +656,7 @@ impl ViewerInteractionBridge {
         Ok(ViewerDamage::FullViewport)
     }
 
-    /// Computes zoom-to-fit scale and centers image in viewport (PG117-013).
+    /// Computes zoom-to-fit scale and centers image in viewport.
     pub fn zoom_to_fit(&mut self) -> ViewerDamage {
         self.zoom_pan.zoom_to_fit(
             (self.viewport_width, self.viewport_height),
@@ -698,7 +698,7 @@ impl ViewerInteractionBridge {
         Ok(ViewerDamage::FullViewport)
     }
 
-    /// Projects document damage coordinates `[u1, v1, u2, v2]` into screen damage (PG-117 section 6.2).
+    /// Projects document damage coordinates `[u1, v1, u2, v2]` into screen damage.
     pub fn damage_for_sub_image_update(
         &self,
         u1: f64,
@@ -714,26 +714,26 @@ impl ViewerInteractionBridge {
         )
     }
 
-    /// Returns the 2D affine 6-tuple `[scale, 0, 0, scale, pan_x, pan_y]` (PG117-014).
+    /// Returns the 2D affine 6-tuple `[scale, 0, 0, scale, pan_x, pan_y]`.
     pub fn canvas_transform_matrix_2x3(&self) -> Result<[f64; 6], ViewerError> {
         validate_zoom_pan_capabilities(self.capabilities)
             .map_err(ViewerError::UnsupportedCapability)?;
         Ok(self.zoom_pan.matrix_2x3())
     }
 
-    /// Returns the 3x3 affine transformation matrix (PG-117 section 2.2, PG117-014).
+    /// Returns the 3x3 affine transformation matrix.
     pub fn canvas_transform_matrix_3x3(&self) -> Result<[[f64; 3]; 3], ViewerError> {
         validate_zoom_pan_capabilities(self.capabilities)
             .map_err(ViewerError::UnsupportedCapability)?;
         Ok(self.zoom_pan.matrix_3x3())
     }
 
-    /// Recommended filter mode for current scale factor (PG-117 section 3.1).
+    /// Recommended filter mode for current scale factor.
     pub fn filter_mode(&self) -> CanvasFilterMode {
         filter_mode_for_scale(self.zoom_pan.scale)
     }
 
-    /// Status line string formatted for the viewer shell (PG-117 section 7.1).
+    /// Status line string formatted for the viewer shell.
     pub fn status_line(&self) -> &str {
         &self.status_message
     }
@@ -816,7 +816,7 @@ mod tests {
 
     #[test]
     fn pg117_001_identity_transform() {
-        // PG117-001 (Identity Transform at 100%): At 100% zoom with zero pan,
+        // Identity Transform at 100%: At 100% zoom with zero pan,
         // image coordinate (100, 100) maps exactly to screen coordinate (100, 100).
         let mut bridge = test_bridge();
         bridge.zoom_pan = ViewerZoomPan::new(1.0, (0.0, 0.0));
@@ -826,7 +826,7 @@ mod tests {
 
     #[test]
     fn pg117_002_scaling_math_200() {
-        // PG117-002 (Scaling Math 200%): At 200% zoom (z = 2.0) with zero pan,
+        // Scaling Math 200%: At 200% zoom (z = 2.0) with zero pan,
         // image coordinate (50, 40) maps to screen coordinate (100, 80).
         let mut bridge = test_bridge();
         bridge.zoom_pan = ViewerZoomPan::new(2.0, (0.0, 0.0));
@@ -836,7 +836,7 @@ mod tests {
 
     #[test]
     fn pg117_003_translation_math() {
-        // PG117-003 (Translation Math): At z = 1.0 with pan = (20, -10),
+        // Translation Math: At z = 1.0 with pan = (20, -10),
         // image coordinate (0, 0) maps to (20, -10).
         let mut bridge = test_bridge();
         bridge.zoom_pan = ViewerZoomPan::new(1.0, (20.0, -10.0));
@@ -846,7 +846,7 @@ mod tests {
 
     #[test]
     fn pg117_004_inverse_coordinate_transform() {
-        // PG117-004 (Inverse Coordinate Transform): For any valid scale z in [0.25, 8.00]
+        // Inverse Coordinate Transform: For any valid scale z in [0.25, 8.00]
         // and pan (pan_x, pan_y), M^{-1}(M(u, v)) == (u, v) within floating-point epsilon < 10^{-6}.
         let mut bridge = test_bridge();
         let scales = [0.25, 0.50, 1.00, 2.00, 4.00, 8.00];
@@ -867,7 +867,7 @@ mod tests {
 
     #[test]
     fn pg117_005_discrete_zoom_ladder_forward() {
-        // PG117-005 (Discrete Zoom Ladder Forward): Triggering zoom in from 100%
+        // Discrete Zoom Ladder Forward: Triggering zoom in from 100%
         // selects exactly 150%, then 200%, up to 800% max.
         let mut bridge = test_bridge();
         bridge.reset_actual_size().expect("reset to 100%");
@@ -882,7 +882,7 @@ mod tests {
 
     #[test]
     fn pg117_006_discrete_zoom_ladder_backward() {
-        // PG117-006 (Discrete Zoom Ladder Backward): Triggering zoom out from 100%
+        // Discrete Zoom Ladder Backward: Triggering zoom out from 100%
         // selects exactly 66.7%, 50%, 33.3%, down to 25% min.
         let mut bridge = test_bridge();
         bridge.reset_actual_size().expect("reset to 100%");
@@ -897,7 +897,7 @@ mod tests {
 
     #[test]
     fn pg117_007_zoom_clamping_limits() {
-        // PG117-007 (Zoom Clamping Limits): Repeated zoom in requests at 800%
+        // Zoom Clamping Limits: Repeated zoom in requests at 800%
         // remain clamped at 800%; repeated zoom out requests at 25% remain clamped at 25%.
         let mut bridge = test_bridge();
         bridge.set_zoom_scale(8.00, None).expect("set to 800%");
@@ -913,7 +913,7 @@ mod tests {
 
     #[test]
     fn pg117_008_focal_point_invariance() {
-        // PG117-008 (Focal Point Invariance): Zooming from 100% to 200% around
+        // Focal Point Invariance: Zooming from 100% to 200% around
         // cursor (300, 200) preserves the underlying image pixel directly beneath (300, 200).
         let mut bridge = test_bridge();
         bridge.reset_actual_size().expect("reset to 100%");
@@ -932,7 +932,7 @@ mod tests {
 
     #[test]
     fn pg117_009_pointer_drag_pan_delta() {
-        // PG117-009 (Pointer Drag Pan Delta): Dragging pointer by (+45, -30) pixels
+        // Pointer Drag Pan Delta: Dragging pointer by (+45, -30) pixels
         // updates pan_x and pan_y by exactly +45 and -30 before clamping.
         let mut bridge = test_bridge();
         // Scale to 200% so image is 2000 x 1500, viewport 800 x 600
@@ -952,7 +952,7 @@ mod tests {
 
     #[test]
     fn pg117_010_boundary_clamping_large_image() {
-        // PG117-010 (Boundary Clamping Large Image): For an image scaled larger than
+        // Boundary Clamping Large Image: For an image scaled larger than
         // the viewport, pan_x cannot exceed 0 (left boundary) and cannot decrease
         // below W_view - W_scaled (right boundary).
         let mut bridge = test_bridge();
@@ -980,7 +980,7 @@ mod tests {
 
     #[test]
     fn pg117_011_centering_small_image() {
-        // PG117-011 (Centering Small Image): For an image scaled smaller than
+        // Centering Small Image: For an image scaled smaller than
         // the viewport, pan offsets are locked to (W_view - W_scaled)/2 and (H_view - H_scaled)/2.
         let mut bridge = test_bridge();
         let _ = bridge
@@ -994,7 +994,7 @@ mod tests {
 
     #[test]
     fn pg117_012_reset_to_actual_size() {
-        // PG117-012 (Reset to Actual Size): Triggering Actual Size (Ctrl + 0)
+        // Reset to Actual Size: Triggering Actual Size (Ctrl + 0)
         // sets z = 1.00 and re-evaluates boundary clamping.
         let mut bridge = test_bridge();
         bridge.set_zoom_scale(4.0, None).expect("zoom in");
@@ -1007,7 +1007,7 @@ mod tests {
 
     #[test]
     fn pg117_013_reset_to_fit() {
-        // PG117-013 (Reset to Fit): Triggering Zoom to Fit computes
+        // Reset to Fit: Triggering Zoom to Fit computes
         // z_fit = min(W_view/W_img, H_view/H_img) and centers the image.
         let mut bridge = test_bridge();
         // Viewport: 800x600, Image: 1000x750 => z_fit = min(800/1000, 600/750) = min(0.8, 0.8) = 0.80
@@ -1018,7 +1018,7 @@ mod tests {
 
     #[test]
     fn pg117_014_capability_fallback_refusal() {
-        // PG117-014 (Capability Fallback Refusal): Calling set_canvas_transform
+        // Capability Fallback Refusal: Calling set_canvas_transform
         // on a backend reporting affine_transforms == false returns GuiError::UnsupportedCapability.
         let fallback_caps = CanvasCapabilities {
             affine_transforms: false,
@@ -1046,7 +1046,7 @@ mod tests {
 
     #[test]
     fn pg117_015_resource_lifecycle_cleanup() {
-        // PG117-015 (Resource Lifecycle Cleanup): Swapping the viewed photo
+        // Resource Lifecycle Cleanup: Swapping the viewed photo
         // calls release_image_resource on the previous resource ID and zeroes
         // out the previous transform.
         let mut bridge = test_bridge();

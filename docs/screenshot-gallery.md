@@ -19,6 +19,9 @@ Platform backends across native desktop, web, and terminal:
 
 - A linked thumbnail means the capture is committed under `docs/screenshots/<platform>/`.
 - *Pending Capture (lane)* means the example exists but that lane has no committed image yet.
+- *Unsupported (lane)* means the widget is not available on that lane, so there is nothing to
+  capture: `MetalCanvas` is macOS-only, `VulkanCanvas` runs on Win32 and GTK4, and `WebView` has
+  no Web or TUI implementation.
 - Widget rows link to `widget-reference.md` sections; that reference reuses these captures
   as cross-lane inline previews. This gallery remains the complete generated capture inventory.
 - Thumbnails share one display width (260px) and keep each screenshot's own aspect ratio, whatever
@@ -295,4 +298,4 @@ python3 scripts/update_screenshot_gallery.py --verify
 ```
 
 ---
-*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-12-04T23:34:53.282635+00:00 UTC.*
+*Generated automatically by `scripts/update_screenshot_gallery.py` on 2026-12-05T02:47:17.058540+00:00 UTC.*

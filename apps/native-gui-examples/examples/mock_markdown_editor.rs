@@ -2,10 +2,10 @@
 //! display).
 //!
 //! Proves the GH-073…GH-076 engine semantics of
-//! `examples/common/markdown_core.rs` (MD-002) on real files in the
+//! `examples/common/markdown_core.rs` on real files in the
 //! system temp directory: byte-identical open/save, live-preview spans,
 //! formatting commands, drag-and-drop translation, and undo/redo. The native
-//! shell and `RichText` styling arrive with MD-003/MD-006.
+//! shell and `RichText` styling arrive in the GUI editor.
 //! Design: `docs/prds/prd-markpad.md`.
 
 #[path = "common/markdown_core.rs"]

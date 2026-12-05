@@ -155,7 +155,7 @@ generally feature-complete; unsupported capabilities remain explicit.
   `--example <name>`); `gui_widget_vulkan_canvas` is the sole explicitly
   unsupported entry on macOS (`UnsupportedCapability("vulkan_surface")`). CoreGraphics window
   discovery and bounds validation provide window-scoped Retina captures.
-- **System tray (`NSStatusItem`/`NSMenu`) & `tray_live_smoke` (CAP-006)**: Implemented with `NSStatusItem` /
+- **System tray (`NSStatusItem`/`NSMenu`) & `tray_live_smoke`**: Implemented with `NSStatusItem` /
   `NSStatusBar` menu reuse (`MenuId` attached as `NSMenu` dispatches `UiEvent::MenuItemSelected`; an item
   with a menu pops that menu per AppKit semantics, while an item without a menu triggers its button action
   to dispatch `UiEvent::Clicked` with `WidgetId(tray_id.get())`), tooltip/visibility mapping,

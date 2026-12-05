@@ -3,7 +3,7 @@
 > **Spec type:** Architecture & Platform Extension Contract  
 > **Date:** 2026-10-16 UTC. **Author:** Antigravity.  
 > **Decision owner:** Native GUI maintainer.  
-> **Status:** Design baseline established (`WASM-001`–`WASM-005`); `crates/native-gui-web` has since shipped across all 34 `WidgetKind` variants with host DOM contract tests, `wasm32` compile verification, and Web gallery captures (with `crates/native-gui-tui` also shipped in the workspace).
+> **Status:** Design baseline established; `crates/native-gui-web` has since shipped across all 34 `WidgetKind` variants with host DOM contract tests, `wasm32` compile verification, and Web gallery captures (with `crates/native-gui-tui` also shipped in the workspace).
 > **Companions:** [PRD v1.0](../prds/prd-core.md), [Owned Layout Engine Spec](owned-layout-engine.md), [Testing Matrix](../quality/testing-matrix.md), [Architecture Reference](../reference/architecture.md).
 
 ---
@@ -53,7 +53,7 @@ crates/
 └── native-gui-web/         (NEW: WebAssembly / HTML5 DOM backend)
 ```
 
-*(Historical `WASM-001` proposal layout; the shipped workspace also includes `crates/native-gui-tui/`, and the shipped `crates/native-gui-web/Cargo.toml` uses `version.workspace = true`, `edition.workspace = true`, and expanded `web-sys` features.)*
+*(Historical proposal layout; the shipped workspace also includes `crates/native-gui-tui/`, and the shipped `crates/native-gui-web/Cargo.toml` uses `version.workspace = true`, `edition.workspace = true`, and expanded `web-sys` features.)*
 ```toml
 [package]
 name = "native-gui-web"

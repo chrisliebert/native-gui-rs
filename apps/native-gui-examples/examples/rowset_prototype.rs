@@ -1,13 +1,13 @@
-//! Mock-only prototype for DX-009 keyed collection updates.
+//! Mock-only prototype for keyed collection updates.
 //!
-//! **SUPERSEDED / RETIRED**: The DX-009 keyed collection update model is fully
+//! **SUPERSEDED / RETIRED**: The keyed collection update model is fully
 //! implemented in core (`src/widgets.rs`, `src/ui.rs`) and native backends
 //! (Win32, GTK and Cocoa) with live adoption in `gui_file_manager`
 //! and `gui_photo_gallery`. This prototype is retained for historical
 //! specification reference.
 //!
 //! The design lives in `docs/roadmaps/widget-expansion-roadmap.md` ("Keyed collection
-//! updates (DX-009)"); this file was its executable specification, following the
+//! updates"); this file was its executable specification, following the
 //! `canvas_api_prototype` pattern.
 
 use std::collections::{HashMap, HashSet};
@@ -178,7 +178,7 @@ impl KeyedList {
 
 /// Applies the model to a Mock `DataList`, writing only when something changed.
 ///
-/// Returns `true` when a widget setter actually ran. This is the DX-005
+/// Returns `true` when a widget setter actually ran. This is the change-only
 /// contract (no write for unchanged rows) extended with keyed selection
 /// preservation. Clearing a removed selection has no shared setter yet; the
 /// prototype reports it through `ApplyReport` and leaves the widget value

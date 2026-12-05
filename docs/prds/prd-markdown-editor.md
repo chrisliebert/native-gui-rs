@@ -7,7 +7,7 @@
 - PRD: native-gui MarkPad (live Markdown editor)
 - Version: 1.0
 - Date: 2026-10-03
-- Epic design for `MD-001`–`MD-008`.
+- Epic design for the Markdown editor work.
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) and the sibling PRDs; the highest id in use is `GH-072`, so this epic starts at `GH-073`.
 
@@ -106,7 +106,7 @@ Single-user desktop app; no roles.
 │   Some **bold** and *italic* text with a [link](…).        │
 │   > quoted paragraph   (indented, quote color)            │
 │   - [x] task item                                          │
-│   ![diagram](assets/diagram.png)   (image below, MD-005)   │
+│   ![diagram](assets/diagram.png)   (image below)   │
 │                                                            │
 ├────────────────────────────────────────────────────────────┤
 │ 128 words · 742 chars          Ln 4, Col 12         • edited│
@@ -119,7 +119,7 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 
 1. **Open → edit → save:** File ▸ Open (or drop a `.md` on the window) loads the document, the editor styles it, the user types, the dirty marker appears, Ctrl+S writes it.
 2. **Format by toolbar:** select text, click **B** → `**…**` wraps the selection, the text renders bold, markers dim, selection is preserved around the content.
-3. **Drop an image:** drag `diagram.png` from the file manager onto a paragraph → `` `![diagram](diagram.png)` `` is inserted at the drop point and (MD-005) the image renders inline.
+3. **Drop an image:** drag `diagram.png` from the file manager onto a paragraph → `` `![diagram](diagram.png)` `` is inserted at the drop point and the image renders inline.
 4. **Drop a link:** drag a URL from a browser → `<https://…>` (or `` `[selection](https://…)` `` when text is selected).
 5. **Theme switch:** View ▸ Dark → shell and document colors swap; the document text is untouched.
 
@@ -203,19 +203,19 @@ The editor surface is a single `RichText` widget filling the window, with a comf
 
 ### 7.1 Module layout
 
-| Piece | Location | Row |
-|---|---|---|
-| Markdown engine (parse → runs, commands, drop translation, undo, stats) | `apps/native-gui-examples/examples/common/markdown_core.rs` | MD-002 |
-| `RichText` widget kind, `TextRun`/`TextStyle`, `Ui::set_rich_text_runs` | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-mock/src/lib.rs` | MD-003a |
-| GTK / Win32 / Cocoa implementations | `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa}/src/lib.rs` | MD-003b/c/d |
-| URL/text drop events, clipboard image paste | `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/ui.rs`, backends | MD-004 |
-| Inline images | `Ui::set_rich_text_images`, backends | MD-005 |
-| Formatting icon roles | `crates/native-gui-core/src/artprov.rs` | MD-008 |
-| App shell + entry points | `apps/native-gui-examples/examples/common/markdown_editor.rs`, `apps/native-gui-examples/examples/gui_markdown_editor.rs`, `apps/native-gui-examples/examples/mock_markdown_editor.rs` | MD-006 |
+| Piece | Location |
+|---|---|
+| Markdown engine (parse → runs, commands, drop translation, undo, stats) | `apps/native-gui-examples/examples/common/markdown_core.rs` |
+| `RichText` widget kind, `TextRun`/`TextStyle`, `Ui::set_rich_text_runs` | `crates/native-gui-core/src/widgets.rs`, `crates/native-gui-core/src/ui.rs`, `crates/native-gui-mock/src/lib.rs` |
+| GTK / Win32 / Cocoa implementations | `crates/{native-gui-gtk,native-gui-win32,native-gui-cocoa}/src/lib.rs` |
+| URL/text drop events, clipboard image paste | `crates/native-gui-core/src/events.rs`, `crates/native-gui-core/src/ui.rs`, backends |
+| Inline images | `Ui::set_rich_text_images`, backends |
+| Formatting icon roles | `crates/native-gui-core/src/artprov.rs` |
+| App shell + entry points | `apps/native-gui-examples/examples/common/markdown_editor.rs`, `apps/native-gui-examples/examples/gui_markdown_editor.rs`, `apps/native-gui-examples/examples/mock_markdown_editor.rs` |
 
 The parser is `pulldown-cmark` (pure Rust, offset iterator) as an example-level dev-dependency; the library stays parser-free.
 
-### 7.2 Shared types (sketch, finalised in MD-003a)
+### 7.2 Shared types (sketch, finalised with the Mock API)
 
 ```rust
 pub struct TextStyle {
@@ -266,18 +266,18 @@ The engine owns undo/redo as snapshots of `(text, selection)` coalesced per typi
 | L1 unit | `markdown_core` runs, commands, drop translation, undo, stats, CRLF round-trip |
 | L2 Mock | `RichText` spec/property rows, `functional_all_widget_kinds_create_attach_show`, `mock_markpad` walkthrough |
 | L3 native smoke | `gui_markpad` headless GTK run (`scripts/run_widget_examples_headless.sh`), Win32 runtime on a Windows host |
-| L4 visual | Light/dark gallery captures (MD-007) |
+| L4 visual | Light/dark gallery captures |
 
 ## 9. Milestones and sequencing
 
-1. MD-001 (this PRD) → MD-002 engine (parallel with MD-003a and MD-008).
-2. MD-003a Mock API → MD-003b GTK and MD-003c Win32 in parallel → MD-003d Cocoa.
-3. MD-004 drop/paste in parallel with MD-003b/c.
-4. MD-006 app once MD-002 + MD-003a land (native polish follows each backend row).
-5. MD-005 inline images, then MD-007 closeout.
+1. This PRD → the Markdown engine (in parallel with the Mock `RichText` API and the formatting icon roles).
+2. Mock `RichText` API → GTK and Win32 implementations in parallel → Cocoa implementation.
+3. Drop and paste events, in parallel with the GTK and Win32 implementations.
+4. The app shell, once the engine and the Mock API land (native polish follows each backend).
+5. Inline images, then closeout.
 
 ## 10. Risks
 
 - **UTF-8 ↔ native offset conversion** is the main correctness risk; every backend row must test non-ASCII text (emoji, CJK) explicitly.
 - **RichEdit restyle flicker/perf** on large documents — mitigate with `WM_SETREDRAW`, diffing runs, and restyling only changed blocks once measured.
-- **Drop semantics differ per OS** (browsers offer URLs, file managers offer files, some apps offer both) — MD-004 defines a single priority order: files › URLs › text.
+- **Drop semantics differ per OS** (browsers offer URLs, file managers offer files, some apps offer both) — the drop events define a single priority order: files › URLs › text.

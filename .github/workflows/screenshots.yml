@@ -9,8 +9,8 @@
 # --output-dir target/screenshot-candidates/<lane> (nothing under docs/ is
 # committed): Linux/GTK4 (scripts/capture_linux_screenshots.sh, Xvfb),
 # Windows/Win32 (scripts/capture_windows_screenshots.ps1), macOS/Cocoa
-# (scripts/capture_macos_screenshots.sh, bounded by the B-442/B-1005
-# autoclose hooks), and optionally Web + TUI (the B-1200 headless lanes).
+# (scripts/capture_macos_screenshots.sh, bounded by the
+# autoclose hooks), and optionally Web + TUI (the headless lanes).
 # The Mock backend draws no pixels, so it has no screenshot lane.
 # The report job then runs scripts/screenshot_report.py, which compares every
 # fresh capture with docs/screenshots/baselines/<lane>.json (same pHash and
@@ -83,7 +83,7 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
-  # Shared autoclose fallback (B-442 / B-1005): an example that ignores the
+  # Shared autoclose fallback: an example that ignores the
   # capture script's stop still ends its own event loop.
   NATIVE_GUI_EXAMPLE_AUTOCLOSE_MS: "45000"
   SHOT_DIR: target/screenshot-candidates
@@ -272,7 +272,7 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
-      # Same toolchain as the ci.yml screenshot-capture job (B-1200).
+      # Same toolchain as the ci.yml screenshot-capture job.
       - uses: taiki-e/install-action@v2
         with:
           tool: wasm-bindgen@0.2.129

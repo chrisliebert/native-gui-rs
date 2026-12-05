@@ -1,5 +1,5 @@
 //! Builder string catalogs, locale switching, and the persisted locale
-//! choice (PLAN-010).
+//! choice.
 //!
 //! The builder routes every user-facing string through the shared i18n model
 //! (`native_gui::i18n`) instead of hardcoding it. The catalog keys
@@ -514,7 +514,7 @@ const GERMAN: [(&str, &str); 79] = [
     (keys::NOTICE_RESET, "Neuer Entwurf"),
 ];
 
-/// The persisted locale choice (PLAN-010).
+/// The persisted locale choice.
 ///
 /// Mirrors the recents store: versioned envelope, atomic write (temp file
 /// plus rename), corrupt files load as absent, and a store written by a newer

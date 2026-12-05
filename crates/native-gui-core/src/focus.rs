@@ -1,4 +1,4 @@
-//! Focus and tab-order model (CAP-002, CAP-002b).
+//! Focus and tab-order model.
 //!
 //! Portable focusability (per-kind defaults plus a `WidgetSpec` override),
 //! 2D directional projection navigation engine ([`FocusDirection::Up`],
@@ -184,7 +184,7 @@ mod standalone_stubs {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Natural Focusability Vocabulary (CAP-002 / CAP-002b §2.1)
+// 1. Natural Focusability Vocabulary
 // ---------------------------------------------------------------------------
 
 /// Whether a widget kind is keyboard-focusable by default.
@@ -244,7 +244,7 @@ pub fn is_focusable(spec: &WidgetSpec) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// 2. Focus Direction & Geometry (CAP-002b)
+// 2. Focus Direction & Geometry
 // ---------------------------------------------------------------------------
 
 /// Direction for keyboard, gamepad, and programmatic focus navigation.
@@ -452,7 +452,7 @@ impl<T> FocusCandidate<T> {
 }
 
 // ---------------------------------------------------------------------------
-// 3. 2D Directional Projection Navigation Engine (CAP-002b)
+// 3. 2D Directional Projection Navigation Engine
 // ---------------------------------------------------------------------------
 
 /// Detailed projection metric breakdown for spatial navigation ranking.
@@ -999,7 +999,7 @@ pub fn find_next_focus<'a, T: Clone + PartialEq>(
 }
 
 // ---------------------------------------------------------------------------
-// 4. Multi-Column Container Navigation & Acceleration (CAP-002b)
+// 4. Multi-Column Container Navigation & Acceleration
 // ---------------------------------------------------------------------------
 
 /// Boundary wrap-around mode for multi-column grid navigation.
@@ -1449,7 +1449,7 @@ impl<T: Clone + PartialEq> FocusGrid<T> {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Directional Focus Trap Primitives (CAP-002b)
+// 5. Directional Focus Trap Primitives
 // ---------------------------------------------------------------------------
 
 /// Policy governing boundary containment behavior when focus navigation
@@ -1681,7 +1681,7 @@ impl<T: Clone + PartialEq> FocusTrap<T> {
 }
 
 // ---------------------------------------------------------------------------
-// 6. Focus Ring Styling Metrics & WCAG Conformance (CAP-002b)
+// 6. Focus Ring Styling Metrics & WCAG Conformance
 // ---------------------------------------------------------------------------
 
 /// Visual style pattern for focus indicator borders.

@@ -57,7 +57,7 @@
 //! first, and returns `GuiResult<()>` once the window closes or the app
 //! reports [`AppFlow::Exit`].
 //!
-//! # Unattended runs (MACOS-EX-003b)
+//! # Unattended runs
 //!
 //! Screenshot capture and CI smoke runs launch an app, photograph its window,
 //! and need the process to end *by itself* — a script that has to `TERM` the

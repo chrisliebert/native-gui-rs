@@ -1,5 +1,5 @@
 //! Backend-agnostic download-manager model for the download-manager example
-//! pair (ASYNC-005).
+//! pair.
 //!
 //! One worker thread drives one HTTP GET through a [`Transport`], writes the
 //! body to `<destination>.part`, streams coalesced byte/percent progress to

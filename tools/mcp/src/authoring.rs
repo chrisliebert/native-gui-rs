@@ -1,4 +1,4 @@
-//! Authoring and scaffolding tools (MCP-004): `widget_props`, `ui_snippet`,
+//! Authoring and scaffolding tools: `widget_props`, `ui_snippet`,
 //! and `new_example_pair`.
 //!
 //! All three are **pure**: they answer from library metadata and the
@@ -7,8 +7,8 @@
 //!
 //! - `widget_props` reads the [`native_gui::WidgetProperty`] table: the
 //!   single source of truth behind every `Ui::set_*` kind guard.
-//! - `ui_snippet` generates `ui!` (DX-006), `Node` (dynamic trees), and
-//!   `Bindings` (DX-005) code whose attribute vocabulary is validated against
+//! - `ui_snippet` generates `ui!`, `Node` (dynamic trees), and
+//!   `Bindings` code whose attribute vocabulary is validated against
 //!   the same property table.
 //! - `new_example_pair` emits `gui_<name>` / `mock_<name>` skeletons plus the
 //!   runner and doc checklist that `scripts/check_example_coverage.py`
@@ -1182,7 +1182,7 @@ mod tests {
         assert_eq!(
             container_gap["kinds"],
             json!(["Container", "GroupBox"]),
-            "B-389 restricted gap to flow containers"
+            "restricted gap to flow containers"
         );
     }
 
@@ -1422,7 +1422,7 @@ mod tests {
         let gui = files[0]["content"].as_str().unwrap();
         assert!(
             gui.contains("app::run("),
-            "gui skeleton uses the DX-002 bootstrap: {gui}"
+            "gui skeleton uses the bootstrap: {gui}"
         );
         assert!(gui.contains("struct DownloadManagerApp"), "{gui}");
         assert!(gui.contains("Some(\"Download Manager\")"), "{gui}");

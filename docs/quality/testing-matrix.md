@@ -138,7 +138,7 @@ The CanvasSurface check builds `gui_drawing_board` under Xvfb and checks an exac
 
 ### GPU surface capability status
 
-`VulkanCanvas` hosts a native Vulkan surface on Win32 and GTK 4; on macOS, `MetalCanvas` provides native Metal rendering. Capability discovery, diagnostic placeholders and the 2D fallback follow the CAP-026 decision record. Applications call `Ui::gpu_surface_capabilities(...)` to see which GPU surface kinds a backend offers. See the [Vulkan surface guide](../guides/vulkan-surface.md) for usage.
+`VulkanCanvas` hosts a native Vulkan surface on Win32 and GTK 4; on macOS, `MetalCanvas` provides native Metal rendering. Capability discovery, diagnostic placeholders and the 2D fallback follow the GPU-surface decision record. Applications call `Ui::gpu_surface_capabilities(...)` to see which GPU surface kinds a backend offers. See the [Vulkan surface guide](../guides/vulkan-surface.md) for usage.
 
 ## Screenshots and visual regression
 

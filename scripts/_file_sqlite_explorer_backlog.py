@@ -39,7 +39,7 @@ SPECS = [
     ),
     (
         "P1",
-        "SQLITE-EXPLORER-3: Count and filter honesty. COUNT(*) is applied after OFFSET, LIMIT, and "
+        "SQLITE-EXPLORER-3: Count and filter correctness. COUNT(*) is applied after OFFSET, LIMIT, and "
         "the result cap, so SELECT count(*) FROM users LIMIT 1 returns 1. AND / OR split only on the "
         "exact uppercase strings. Operator scan is not quote-aware. LIKE treats null as the text NULL. "
         "NOT LIKE is ignored. price > '100' is false for every real.",

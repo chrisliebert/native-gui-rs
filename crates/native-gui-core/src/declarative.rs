@@ -174,7 +174,7 @@ impl<'a> Node<'a> {
     }
 
     /// Wraps children onto new rows/lines when the container runs out of
-    /// space on the main axis (CAP-014 / `wrapsizer`).
+    /// space on the main axis (`wrapsizer`).
     pub fn flex_wrap(mut self, wrap: FlexWrap) -> Self {
         self.style.flex_wrap = wrap;
         self
@@ -1573,7 +1573,7 @@ mod tests {
         assert_eq!(ui.widget(sep).and_then(|spec| spec.parent), Some(root));
     }
 
-    /// DX-006: per-node attribute groups apply through the `Ui::set_*` calls.
+    /// Per-node attribute groups apply through the `Ui::set_*` calls.
     #[test]
     fn ui_macro_applies_attribute_groups() {
         use crate::test_support::MockBackend;
@@ -1628,7 +1628,7 @@ mod tests {
         assert_eq!(ui.widget(load).and_then(|spec| spec.parent), Some(root));
     }
 
-    /// DX-006b: `gap`/`padding` clamp negatives to zero through the shared
+    /// `gap`/`padding` clamp negatives to zero through the shared
     /// setters, so a macro-authored tree cannot smuggle in invalid spacing.
     #[test]
     fn ui_macro_gap_and_padding_clamp_negatives() {
@@ -1651,7 +1651,7 @@ mod tests {
         );
     }
 
-    /// DX-006: a single attribute needs no trailing comma; several need only
+    /// A single attribute needs no trailing comma; several need only
     /// the separators between them.
     #[test]
     fn ui_macro_accepts_optional_trailing_comma_in_attributes() {
@@ -1677,7 +1677,7 @@ mod tests {
         );
     }
 
-    /// DX-006: `menu!` builds the submenu/item structure, registers
+    /// `menu!` builds the submenu/item structure, registers
     /// shortcuts, attaches the bar, and binds ids the event loop can match.
     #[test]
     fn menu_macro_builds_attaches_and_binds_menu_ids() {
@@ -1730,7 +1730,7 @@ mod tests {
         );
     }
 
-    /// DX-006: the `as` form also binds the bar so it can double as a context
+    /// The `as` form also binds the bar so it can double as a context
     /// menu.
     #[test]
     fn menu_macro_binds_the_bar_when_named() {

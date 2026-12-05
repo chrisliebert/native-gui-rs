@@ -33,10 +33,10 @@ Out of scope (explicit non-goals):
   (the internal `widget-expansion-roadmap` doc, the "Virtualization" gap
   bullet: "only `DataGridModel` is virtual"); `DataList`/`ListView`/
   `TreeView` keep eager rows.
-- No `TreeGrid`, hierarchy, sorting, or filtering model — the CAP-013
+- No `TreeGrid`, hierarchy, sorting, or filtering model — the tree-grid
   composition contract owns those and its revisit gate is unchanged
   (the internal `widget-expansion-roadmap` doc, "Tree-grid data widget
-  (CAP-013)" and its normative "Composition contract" gate).
+ " and its normative "Composition contract" gate).
 - No change to the per-cell formatting/editing hooks beyond what laziness
   forces.
 - No async runtime dependency. Background loading rides the existing
@@ -368,7 +368,7 @@ Linux + GTK4) and Cocoa runtime (needs macOS). Those lanes stay gated.
 3. Whether the Win32 uniform-metric fast path (scalar height when no per-row
    override exists) is worth landing before or with laziness; it is
    independent but on the critical path for large `row_count`.
-4. Interaction with DX-009 keyed updates: a keyed apply against a lazy model
+4. Interaction with keyed updates: a keyed apply against a lazy model
    has no row identity to diff; the design must state that keyed applies are
    outside the lazy contract until a `row_key(row)` hook exists.
 

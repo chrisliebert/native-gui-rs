@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verifies the screenshot manifest against the examples and the single
-# Screenshot Gallery in docs/screenshot-gallery.md (plan TASK-015 /
-# REQ-008). Exits non-zero on any mismatch.
+# Screenshot Gallery in docs/screenshot-gallery.md.
+# Exits non-zero on any mismatch.
 #
 # Checks:
 #   1. every examples/gui_widget_*.rs has exactly one manifest entry (and none orphaned)

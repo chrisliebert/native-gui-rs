@@ -1,4 +1,4 @@
-//! Verification routing and execution tools (MCP-003).
+//! Verification routing and execution tools.
 //!
 //! This module turns the `screenshot-review` skill's matrix lane rules into data and adds a
 //! bounded exec tier so agents can ask *what must run* and *run it* without
@@ -154,7 +154,7 @@ static STATIC_LANES: &[LaneSpec] = &[
     },
     LaneSpec {
         id: "check_tests_win32",
-        description: "Cross-target type-check of the Win32 *test* surface (B-833); runs off-Windows so a `tests/` target that only compiles on stable Windows is caught before a native runner.",
+        description: "Cross-target type-check of the Win32 *test* surface; runs off-Windows so a `tests/` target that only compiles on stable Windows is caught before a native runner.",
         program: "cargo",
         args: [
             "check",
@@ -322,7 +322,7 @@ static STATIC_LANES: &[LaneSpec] = &[
     },
     LaneSpec {
         id: "dx_metrics",
-        description: "DX-008 acceptance metrics (starter template, tutorial budget, surfaces).",
+        description: "DX acceptance metrics (starter template, tutorial budget, surfaces).",
         program: "python",
         args: &["scripts/check_dx_metrics.py", "--run"],
         platforms: &[],
@@ -601,13 +601,13 @@ static PATH_RULES: &[PathRule] = &[
         ],
         suffixes: &[],
         lanes: &["e2e_lib_tests", "e2e_reference_suites"],
-        reason: "shared core imported by apps/native-gui-examples/tests/e2e_reference_suites.rs, so the opt-in e2e lanes cover it too (B-847)",
+        reason: "shared core imported by apps/native-gui-examples/tests/e2e_reference_suites.rs, so the opt-in e2e lanes cover it too",
     },
     PathRule {
         prefixes: &["apps/native-gui-examples/examples/common/"],
         suffixes: &[],
         lanes: &["mock_tests", "check_examples", "check_tests_win32"],
-        reason: "shared example cores are covered by the Mock suite and example checks; cross-target Win32 test-surface check catches a target-gated unstable API pulled into a test target (B-833)",
+        reason: "shared example cores are covered by the Mock suite and example checks; cross-target Win32 test-surface check catches a target-gated unstable API pulled into a test target",
     },
     PathRule {
         prefixes: &[
@@ -627,7 +627,7 @@ static PATH_RULES: &[PathRule] = &[
         prefixes: &["crates/native-gui/tests/", "apps/native-gui-examples/tests/"],
         suffixes: &[],
         lanes: &["check_tests_win32"],
-        reason: "test targets must type-check on the Win32 test surface, cross-target (B-833)",
+        reason: "test targets must type-check on the Win32 test surface, cross-target",
     },
     PathRule {
         prefixes: &["apps/native-gui-examples/"],
@@ -645,7 +645,7 @@ static PATH_RULES: &[PathRule] = &[
         prefixes: &["docs/screenshots/"],
         suffixes: &[],
         lanes: &["gallery_verify"],
-        reason: "capture changes must keep the manifest and generated galleries honest",
+        reason: "capture changes must keep the manifest and generated galleries in sync",
     },
     PathRule {
         prefixes: &[
@@ -660,13 +660,13 @@ static PATH_RULES: &[PathRule] = &[
         prefixes: &[".agents/skills/", ".github/skills/"],
         suffixes: &[],
         lanes: &["script_test:check_skill_parity"],
-        reason: "the two skill trees must stay byte-identical (B-849)",
+        reason: "the two skill trees must stay byte-identical",
     },
     PathRule {
         prefixes: &["AGENTS.md", ".github/agents/", ".github/instructions/"],
         suffixes: &[],
         lanes: &["script_test:check_agent_customization"],
-        reason: "custom-agent and instruction files must stay well formed (B-852)",
+        reason: "custom-agent and instruction files must stay well formed",
     },
     PathRule {
         prefixes: &["tools/mcp/"],

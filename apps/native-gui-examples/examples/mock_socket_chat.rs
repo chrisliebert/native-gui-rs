@@ -1,4 +1,4 @@
-//! Headless walkthrough for the socket-chat example pair (ASYNC-006).
+//! Headless walkthrough for the socket-chat example pair.
 //!
 //! Drives the real session worker (link → transcript → `UiProxy`) against
 //! the deterministic [`ScriptedLink`] and the real TCP transport talking to

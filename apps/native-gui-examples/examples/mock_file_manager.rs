@@ -278,7 +278,7 @@ fn main() {
     assert!(ui.widget(grid).unwrap().row_drop_target);
     ui.show(window).expect("show window");
 
-    // 14. Async transfer pipeline (FS-313): a worker copies on its own
+    // 14. Async transfer pipeline: a worker copies on its own
     // thread and posts progress/finish through the task pipeline, exactly
     // like the native shell's paste handler.
     let tmp = std::env::temp_dir().join(format!("native-gui-fs313-{}", std::process::id()));
@@ -423,10 +423,10 @@ fn main() {
     );
     let _ = std::fs::remove_dir_all(&tmp);
 
-    // 16. Search-results view lifecycle (FS-314): each tab owns an explicit
+    // 16. Search-results view lifecycle: each tab owns an explicit
     // results state entered when a search completes and exited when the user
     // returns to browsing; its rows address the results, never the browsed
-    // folder's listing entries (the FS-310/FS-314 mapping defect).
+    // folder's listing entries (the mapping defect).
     let mut tab = file_manager_core::TabState::new(FileManagerModel::new(Box::new(fixture())));
     assert!(!tab.is_searching(), "the view starts in browsing mode");
     let matches = tab.model.search("pdf", &mut |_, _| {}).expect("search");
@@ -484,7 +484,7 @@ fn main() {
         .expect("navigate home");
     assert!(!tab.is_searching(), "navigation exits the results view");
 
-    // 17. Window clipboard across contexts (FS-315): one clipboard serves
+    // 17. Window clipboard across contexts: one clipboard serves
     // every tab/pane; stale sources are dropped with a report, and a cut
     // pasted into a different folder lands there.
     let fs = fixture();
@@ -684,7 +684,7 @@ fn main() {
         assert!(paths_from_clipboard_text("", &fs).is_empty());
     }
 
-    // 18. Sidebar places composition (FS-316/GH-025): standard quick places
+    // 18. Sidebar places composition (GH-025): standard quick places
     // for directories that exist, Home labeled "Home", then pinned bookmarks
     // deduped against the quick places.
     let home = PathBuf::from("/home/test");
@@ -722,7 +722,7 @@ fn main() {
     unique.dedup();
     assert_eq!(unique.len(), place_rows.len(), "no duplicate place rows");
 
-    // 19. Listing robustness (FS-320): listings cap at 10,000 entries with a
+    // 19. Listing robustness: listings cap at 10,000 entries with a
     // truncation flag, and the interim sort keys re-order the listing without
     // touching the file system (GH-020).
     let big_fs = MockFs::new();
@@ -754,7 +754,7 @@ fn main() {
     assert_eq!(big_model.entries()[0].name, "f00000.txt");
     assert_eq!(big_model.sort_key(), file_manager_core::SortKey::Name);
 
-    // 20. Dialog presentation lifecycle & bounds verification (FS-319):
+    // 20. Dialog presentation lifecycle & bounds verification:
     // Exercise prompt, confirm, and message dialogs; check window titles,
     // focused widgets, visibility flags, and verify that the dialog window
     // and its action controls maintain valid geometry bounds.
@@ -838,7 +838,7 @@ fn main() {
     assert_eq!(
         ui.widget(rendered_split).and_then(|w| w.split_ratio),
         Some(28),
-        "B-1145: Declarative SplitPane with split_ratio must populate WidgetSpec"
+        "Declarative SplitPane with split_ratio must populate WidgetSpec"
     );
 
     let max_size = file_manager_core::compute_max_size_width(fixture().list(&home).unwrap().iter());
@@ -896,7 +896,7 @@ fn main() {
         .unwrap_err();
     assert!(
         matches!(rename_err, file_manager_core::FsError::AlreadyExists),
-        "B-1451: rename onto existing destination must return AlreadyExists"
+        "rename onto existing destination must return AlreadyExists"
     );
     assert!(
         collision_model

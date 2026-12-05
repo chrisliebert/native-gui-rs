@@ -1,4 +1,4 @@
-//! Mirror of the WYSIWYG design schema (`.native-gui-design.json`) for the MCP-004
+//! Mirror of the WYSIWYG design schema (`.native-gui-design.json`) for the
 //! authoring tools: `design_validate` and `design_to_rust`.
 //!
 //! # Schema-home decision

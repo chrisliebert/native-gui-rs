@@ -7,12 +7,12 @@ newline-delimited JSON-RPC 2.0 on stdio — the MCP stdio transport — without
 shelling out to ad-hoc commands. Knowledge tools are read-only; the backlog
 coordination tools write to the internal backlog under an advisory lock with
 verify-after-write semantics; the verification tools are exec-class with a
-fixed command allowlist; the authoring tools (MCP-004) are pure generators
+fixed command allowlist; the authoring tools are pure generators
 and validators that return text for the caller to apply.
 
-The server is built from four parts: **MCP-001** protocol core, **MCP-002**
-serialized backlog coordination, **MCP-003** verification routing
-and execution, and **MCP-004** authoring and scaffolding. The protocol core was proven
+The server is built from four parts: the protocol core,
+serialized backlog coordination, verification routing
+and execution, and authoring and scaffolding. The protocol core was proven
 by the `apps/native-gui-examples/examples/mcp_stdio_prototype.rs` spike; this crate is its
 production home.
 
@@ -71,7 +71,7 @@ cargo test -p native-gui-mcp
 python3 scripts/mcp_stdio_smoke.py
 ```
 
-### Editor wiring and portability (MCP-005)
+### Editor wiring and portability
 
 The repository's committed `.vscode/mcp.json` is host-portable: it starts
 `rust-analyzer-mcp` by name and starts the workspace server from the checkout.
@@ -155,7 +155,7 @@ to the checkout that contains this crate). The first three are read-only; the
 | `design_to_rust` | `path` or `design` | `generated`, `node_count`, `widgets`, `warnings`, and `code` — a statement block mirroring the WYSIWYG preview pipeline (`create` → `set_*` → `attach` → `show`). Pure; invalid designs are refused with the first validation error. |
 | `new_example_pair` | `name` (snake_case), optional `title` | `files` (gui/mock skeletons), `existing` (already on disk), `runner_checklist`, `doc_checklist`, `verification` commands, `notes`. Pure; never writes files. |
 
-### Verification lanes (MCP-003)
+### Verification lanes
 
 The lane table in `src/verify.rs` encodes the `screenshot-review` skill's matrix rules as
 data — `mock_tests`, `nextest_ci`, `check_examples`, `lib_tests_win32`,
@@ -245,7 +245,7 @@ MCP tool errors (`isError: true`) whose text is
 `invalid_arguments`, `conflict`, `locked`, and `io`. stdout carries protocol
 messages only; diagnostics go to stderr.
 
-## Backlog coordination: markdown stays the source of truth (MCP-002)
+## Backlog coordination: markdown stays the source of truth
 
 Decision: the internal backlog remains the single shared medium instead of a JSON
 index with generated markdown. Humans and concurrent agents already review and
@@ -283,7 +283,7 @@ validate → claim → competing claim → update through the stdio session; and
 `mcp` CI job runs `backlog_validate` as the hook that fails when a new
 malformed row appears.
 
-## Security and consent model (MCP-005)
+## Security and consent model
 
 Three tool classes, each with enforced defaults (design source:
 the internal `mcp-development-acceleration` doc section 5):
@@ -319,7 +319,7 @@ identity (`agent` on claims), so the audit trail mirrors the backlog's
 `Claimed by` convention. CI runs the scripted smoke (`mcp` job) so a
 regression in the refusal paths fails the build.
 
-## Adopter guide: use Native GUI from your agent (MCP-005)
+## Adopter guide: use Native GUI from your agent
 
 Application developers get the same server that maintains this repository's
 knowledge tools: point an MCP-capable agent at a checkout and let it answer
@@ -350,14 +350,14 @@ widget/parity questions and run the verification lanes CI uses.
    with `cargo install --path tools/mcp` (or run it with `cargo run` inside a
    checkout). The crate stays `publish = false` - no crates.io publication and
    no separate distribution repository - until the tool schemas get a
-   stability pass (the MCP-004 authoring tools have landed); revisit then.
+   stability pass (the authoring tools have landed); revisit then.
 
 ## Design decision: hand-rolled JSON-RPC instead of `rmcp`
 
 The official Rust SDK `rmcp` (3.3.0 at the time of this decision) requires
 **Rust 1.88**, while this repository's MSRV was **1.81** at decision time
 (CI `msrv` job previously checked the library with `dtolnay/rust-toolchain@1.81`;
-the MSRV moved to 1.88 under TOOL-003 — unblocking the SDK — and now
+the MSRV moved to 1.88 — unblocking the SDK — and now
 stands at Rust 1.92 in `Cargo.toml`), and its default features pull an async/tokio stack
 (`tokio` io-util/codec, `schemars`, `uuid`, `pastey`) a synchronous read-only
 dev tool does not need. Such dependencies would also require a
@@ -386,14 +386,14 @@ dispatcher in `src/lib.rs` are shaped so that swap stays local.
 - `src/main.rs` — binary CLI (`--repo-root`, `--tool`, `--help`, stdio default).
 - `tests/concurrency.rs` — cross-process single-winner and id-allocation
   proofs driving the real binary.
-- `tests/authoring.rs` + `tests/fixtures/` — the MCP-004 acceptance proof:
+- `tests/authoring.rs` + `tests/fixtures/` — the authoring acceptance proof:
   harness fixtures embed the exact tool output between markers, the equality
   tests pin generator behavior, and the harnesses are compiled and run by the
   test crate (generated code must compile unmodified).
 - End-to-end lane: `scripts/mcp_stdio_smoke.py`, wired into CI as the `mcp`
   job along with the `backlog_validate` malformed-row hook.
 
-## Authoring and scaffolding (MCP-004)
+## Authoring and scaffolding
 
 Five read-only tools cover the authoring loop; all answer from library
 metadata and the checkout, and all return text the caller applies:
@@ -401,8 +401,8 @@ metadata and the checkout, and all return text the caller applies:
 - **`widget_props`** serves the `native_gui::WidgetProperty` table — the
   single source of truth behind every `Ui::set_*` kind guard — with the
   per-kind view that an editor or reviewer needs.
-- **`ui_snippet`** generates `ui!` (DX-006 attributes), `Node` (dynamic
-  trees; DX-003/DX-009 style rendering), and `Bindings` (DX-005 change-only
+- **`ui_snippet`** generates `ui!` (attributes), `Node` (dynamic
+  trees; style rendering), and `Bindings` (change-only
   writers) code. Attribute/kind mismatches (`checked` on a `Label`, `gap` on
   a `Leaf`) are rejected up front through the same property table, and ids
   are validated as usable Rust identifiers.

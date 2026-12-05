@@ -5,8 +5,8 @@
 //! menu bar (File/Edit/View), undo/redo toolbar, grouped widget palette,
 //! widget tree, status bar, and a live preview window built from the same
 //! `DesignDocument`. The preview opens with the full-build oracle and then
-//! auto-refreshes from applied-command deltas as diffed `set_*` operations
-//! (PLAN-004). The center pane is a retained Canvas scene projected
+//! auto-refreshes from applied-command deltas as diffed `set_*` operations.
+//! The center pane is a retained Canvas scene projected
 //! from the document and accepts palette placement and node selection clicks.
 
 #[cfg(any(
@@ -47,7 +47,7 @@ use native_gui::{
     UiEvent, WidgetId, WidgetKind,
 };
 
-/// Stable editor tool ids (NPC-008e): application-owned values shared
+/// Stable editor tool ids: application-owned values shared
 /// by the toolbar, the event loop, and the locale switch.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -240,7 +240,7 @@ fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsWysiwyg").expect("create backend");
     let mut ui = Ui::new(backend);
 
-    // --- Localization and stores (PLAN-010) ---------------------
+    // --- Localization and stores ---------------------
     // Every user-facing string comes from the shared i18n catalog;
     // the locale choice persists under app-data, never CWD-relative.
     let app_data_root = ui.app_data_dir().unwrap_or_else(|_| std::env::temp_dir());
@@ -264,9 +264,9 @@ fn main() {
     ui.set_container_direction(column, ContainerDirection::Vertical)
         .expect("column direction");
 
-    // NPC-008e toolbar adoption: undo/redo/open/new-tab/close-tab are
+    // Toolbar adoption: undo/redo/open/new-tab/close-tab are
     // a real `WidgetKind::Toolbar` with stable tool ids. Undo, redo, and open
-    // carry art-provider icons (ARTPROV-UI-003); the tab tools use the
+    // carry art-provider icons; the tab tools use the
     // New/Close roles so every tool shows native art. The native file
     // chooser stays a widget of its own (the toolbar model carries tools and
     // separators, not embedded controls): it is hidden and driven
@@ -318,7 +318,7 @@ fn main() {
         .expect("create project export folder chooser");
     ui.set_file_chooser_mode(project_export_folder, FileChooserMode::PickFolder)
         .expect("configure project export folder chooser");
-    // Tab strip (PLAN-005): placeholder pages keep the native tab items
+    // Tab strip: placeholder pages keep the native tab items
     // visible (labels follow attached pages in attach order).
     let tab_strip = ui.create(WidgetKind::Tabs, None).expect("create tab strip");
 
@@ -636,7 +636,7 @@ fn main() {
     // --- Editor state ----------------------------------------------------
     // One shared shell per document drives the native editor and the headless
     // walkthrough; the workspace owns the tabs, their per-document
-    // undo/selection state, and the persisted recent-designs list (PLAN-005).
+    // undo/selection state, and the persisted recent-designs list.
     // Both stores resolve their paths from the app-data root above.
     let mut workspace = Workspace::new(RecentDesigns::load(RecentDesigns::store_path(
         &app_data_root,
@@ -675,7 +675,7 @@ fn main() {
     ui.set_data_list_items(palette, &palette_labels)
         .expect("seed palette");
 
-    // --- Autosave journal and crash recovery (PLAN-003) ---------
+    // --- Autosave journal and crash recovery ---------
     // One journal holds the most recently active document; switching tabs
     // flushes the outgoing document first.
     let journal_file = design_file.with_file_name(journal::JOURNAL_FILE_NAME);
@@ -905,7 +905,7 @@ fn main() {
     }
 
     /// Opens (or reopens) the live preview with the full-build path — the
-    /// fallback oracle the diffed refresh was validated against (PLAN-004).
+    /// fallback oracle the diffed refresh was validated against.
     fn open_preview(
         ui: &mut Ui<impl native_gui::Backend>,
         shell: &mut EditorShell,
@@ -934,7 +934,7 @@ fn main() {
         }
     }
 
-    /// One preview sync step (PLAN-004): an open preview applies the
+    /// One preview sync step: an open preview applies the
     /// coalesced applied-command batch as diffed `set_*` operations; a
     /// replaced document tears the stale preview down and runs the full
     /// build again. Returns the status line to show, when there is one.
@@ -979,8 +979,8 @@ fn main() {
         }
     }
 
-    /// Refreshes the tab strip and the recent-designs list from the workspace
-    /// (PLAN-005): one placeholder page per document keeps the native tab
+    /// Refreshes the tab strip and the recent-designs list from the workspace:
+    /// one placeholder page per document keeps the native tab
     /// items visible (labels follow attached pages in attach order).
     fn refresh_workspace_shell(
         ui: &mut Ui<impl native_gui::Backend>,
@@ -1124,7 +1124,7 @@ fn main() {
         }
     }
 
-    // Menu items re-render on a locale switch (PLAN-010). Submenu titles stay
+    // Menu items re-render on a locale switch. Submenu titles stay
     // in the startup locale: the shared `Ui` has no `set_submenu_text` yet.
     let menu_texts = vec![
         (mi_new, keys::MENU_NEW_TAB),
@@ -1154,7 +1154,7 @@ fn main() {
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
     let mut tree_dirty = true;
     let mut scene_dirty = true;
-    // Dirty-guard correlation: one modal confirm at a time (PLAN-003).
+    // Dirty-guard correlation: one modal confirm at a time.
     let mut confirm_token: Option<u64> = None;
     let mut confirm_action: Option<Action> = None;
     // Monotonic clock for the journal's debounce.
@@ -1724,7 +1724,7 @@ fn main() {
                 Action::Load(path) => {
                     assistant.session.stop();
                     // Opening loads into a new tab, so it never discards the
-                    // current document and needs no dirty guard (PLAN-005).
+                    // current document and needs no dirty guard.
                     match workspace.open_tab(&path) {
                         Ok(index) => {
                             inspector_draft.clear();
@@ -1772,7 +1772,7 @@ fn main() {
                 Action::New => {
                     assistant.session.stop();
                     // File > New Tab: a fresh document in its own tab, so the
-                    // current design is never discarded (PLAN-005).
+                    // current design is never discarded.
                     workspace.new_tab("Untitled");
                     inspector_draft.clear();
                     tree_dirty = true;
@@ -1857,7 +1857,7 @@ fn main() {
                 Action::RunPreview => {
                     // Run opens the live preview through the full-build
                     // oracle; once one is open it syncs in place as diffed
-                    // `set_*` operations (PLAN-004).
+                    // `set_*` operations.
                     let message = if preview_session.is_some() {
                         sync_preview(
                             &mut ui,
@@ -1972,7 +1972,7 @@ fn main() {
                 }
                 Action::NewFromTemplate(index) => {
                     assistant.session.stop();
-                    // Template gallery (PLAN-008): the chosen first-run design
+                    // Template gallery: the chosen first-run design
                     // opens as an unsaved tab, so it starts dirty and the
                     // journal protects it until the first save.
                     match native_gui_builder::wysiwyg::templates::build(index) {
@@ -2005,7 +2005,7 @@ fn main() {
                     let _ = ui.set_text(status, &format!("{title} — {detail}"));
                 }
                 Action::SetLocale(index) => {
-                    // Locale switch (PLAN-010): the shared i18n localizer
+                    // Locale switch: the shared i18n localizer
                     // switches in place, the choice persists under app-data,
                     // and the shell re-renders the strings it can rename.
                     // Submenu titles wait for `Ui::set_submenu_text`.
@@ -2187,7 +2187,7 @@ fn main() {
             scene_dirty = false;
         }
 
-        // Preview auto-refresh (PLAN-004): an open preview applies
+        // Preview auto-refresh: an open preview applies
         // the coalesced command batch as diffed set_* operations instead of
         // rebuilding; a replaced document falls back to the full build.
         if let Some(message) = sync_preview(
@@ -2200,7 +2200,7 @@ fn main() {
             let _ = ui.set_text(status, &message);
         }
 
-        // Autosave journal (PLAN-003): debounced while a gesture is active,
+        // Autosave journal: debounced while a gesture is active,
         // forced at rest so committed edits are on disk before the editor
         // goes quiet.
         let now_ms = autosave_clock.elapsed().as_millis() as u64;
@@ -2222,7 +2222,7 @@ fn main() {
     }
 
     // Final safety flush: a close that skipped the last tick still journals
-    // the committed edits (PLAN-003).
+    // the committed edits.
     let _ = workspace
         .active_shell_mut()
         .autosave_flush(autosave_clock.elapsed().as_millis() as u64);

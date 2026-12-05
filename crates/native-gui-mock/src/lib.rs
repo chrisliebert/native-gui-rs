@@ -31,7 +31,7 @@ pub use native_gui_core::image_resource::{
     AnimationData, AnimationFrame, AnimationResourceId, LoopCount,
 };
 
-/// One frame of the scripted modal-loop stack (TEST-006).
+/// One frame of the scripted modal-loop stack.
 ///
 /// A frame is the Mock analogue of a nested OS message pump (`MessageBoxW`,
 /// drag-and-drop, `gtk_dialog_run`): while it is open, its script is what the
@@ -63,7 +63,7 @@ impl std::fmt::Debug for RetainedDataGridModel {
     }
 }
 
-/// Window transition invocation recorded by Mock (CAP-008).
+/// Window transition invocation recorded by Mock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MockWindowEffect {
     Show {
@@ -323,17 +323,17 @@ pub struct MockAnimationState {
 #[derive(Debug, Default)]
 pub struct MockBackend {
     pub created: HashMap<WidgetId, WidgetSpec>,
-    /// Per-widget count of `set_size` geometry applications (PERF-006
-    /// layout-bound assertions); the values themselves still land on
+    /// Per-widget count of `set_size` geometry applications
+    /// (layout-bound assertions); the values themselves still land on
     /// `created` exactly as before.
     pub size_writes: HashMap<WidgetId, usize>,
-    /// Per-widget count of `set_position` geometry applications (PERF-006).
+    /// Per-widget count of `set_position` geometry applications.
     pub position_writes: HashMap<WidgetId, usize>,
     /// Layout size floors recorded by `set_min_size`, so a portable
     /// test can assert the shared API forwards the floor to the backend that
     /// owns its automatic layout. An absent entry means "no minimum".
     pub min_sizes: HashMap<WidgetId, (i32, i32)>,
-    /// `natural_size` probe count (PERF-006). Mock never measures, so the
+    /// `natural_size` probe count. Mock never measures, so the
     /// return value stays `None` - this counter is pure instrumentation for
     /// the layout invalidation-bound tests.
     pub natural_size_probes: AtomicUsize,
@@ -342,26 +342,26 @@ pub struct MockBackend {
     /// [`MockBackend::mock_natural_size`]) so layouts can be asserted
     /// headlessly. Off by default, so existing Mock layouts are unchanged.
     pub natural_sizes: bool,
-    /// Fixture anchor index per keyed row widget (`visible_anchor_index`,
-    /// DX-009); an absent entry means "no observable scroll position".
+    /// Fixture anchor index per keyed row widget (`visible_anchor_index`);
+    /// an absent entry means "no observable scroll position".
     pub scroll_anchors: HashMap<WidgetId, usize>,
     /// Number of rows visible from the fixture anchor, for follow-tail tests.
     pub visible_row_counts: HashMap<WidgetId, usize>,
     /// Injected failures for keyed-row scroll restoration.
     pub scroll_failures: HashMap<WidgetId, GuiError>,
-    /// `scroll_to_row` calls recorded in order (DX-009).
+    /// `scroll_to_row` calls recorded in order.
     pub scroll_requests: Vec<(WidgetId, usize)>,
-    /// Widget ids passed to `clear_selection`, in call order (DX-009).
+    /// Widget ids passed to `clear_selection`, in call order.
     pub selection_clears: Vec<WidgetId>,
     /// Per-widget count of `set_data_list_items`/`set_data_grid_rows`
-    /// applications (DX-009 keyed no-op assertions).
+    /// applications (keyed no-op assertions).
     pub row_writes: HashMap<WidgetId, usize>,
-    /// Row operations passed to `apply_row_delta`, in call order (PERF-016).
+    /// Row operations passed to `apply_row_delta`, in call order.
     pub applied_row_ops: Vec<(WidgetId, Vec<native_gui_core::widgets::RowOp>)>,
     pub shown: Vec<WidgetId>,
-    /// Widget that currently holds keyboard focus (CAP-002).
+    /// Widget that currently holds keyboard focus.
     pub focused: Option<WidgetId>,
-    /// Active theme recorded by `set_theme` (CAP-004).
+    /// Active theme recorded by `set_theme`.
     pub theme: Option<native_gui_core::Theme>,
     /// Per-widget theme overrides recorded by `set_theme_override`.
     pub theme_overrides: HashMap<WidgetId, Vec<native_gui_core::ThemeOverride>>,
@@ -372,19 +372,19 @@ pub struct MockBackend {
     pub user_text_selections: HashMap<WidgetId, (usize, usize)>,
     /// Monospace font rendering flag recorded by `set_monospace`.
     pub monospace: HashMap<WidgetId, bool>,
-    /// Colour-dialog outcomes injected by `inject_color_dialog_result`
-    /// (NPC-003); an absent entry means "cancelled" so activation stays
+    /// Colour-dialog outcomes injected by `inject_color_dialog_result`;
+    /// an absent entry means "cancelled" so activation stays
     /// deterministic without a fixture.
     pub color_dialog_results: HashMap<WidgetId, Option<native_gui_core::Rgba>>,
-    /// Font-dialog outcomes injected by `inject_font_dialog_result`
-    /// (NPC-005); an absent entry means "cancelled".
+    /// Font-dialog outcomes injected by `inject_font_dialog_result`;
+    /// an absent entry means "cancelled".
     pub font_dialog_results: HashMap<WidgetId, Option<(FontDescriptor, FontEffects)>>,
-    /// System light/dark preference injected by `inject_system_theme_mode`
-    /// (CAP-004c); `None` models "unknown / no detection".
+    /// System light/dark preference injected by `inject_system_theme_mode`;
+    /// `None` models "unknown / no detection".
     pub system_theme: Option<native_gui_core::ThemeMode>,
     /// Detection capability flags reported by `theme_capabilities`.
     pub theme_capabilities: native_gui_core::ThemeCapabilities,
-    /// Display fixture reported by `displays` (CAP-005); empty until a
+    /// Display fixture reported by `displays`; empty until a
     /// fixture calls `set_displays`.
     pub displays: Vec<native_gui_core::DisplayInfo>,
     /// Display capability flags reported by `display_capabilities`.
@@ -397,7 +397,7 @@ pub struct MockBackend {
     pub events: VecDeque<UiEvent>,
     /// Accessibility notification requests made by `Ui`, in call order.
     pub posted_accessible_notifications: Vec<(WidgetId, AccessibleNotification)>,
-    /// Stack of open scripted modal loops (TEST-006); empty outside a
+    /// Stack of open scripted modal loops; empty outside a
     /// modal operation, where delivery is the plain FIFO `events` queue.
     /// While a frame is open its script takes over delivery and `events`
     /// stays parked, modelling a nested OS message pump.
@@ -405,7 +405,7 @@ pub struct MockBackend {
     pub menus: HashMap<MenuId, Vec<MenuItemId>>,
     pub menu_shortcuts: HashMap<MenuItemId, String>,
     pub clipboard: Option<String>,
-    /// Image returned by `paste_image_from_clipboard` (MD-004 tests).
+    /// Image returned by `paste_image_from_clipboard` (tests).
     pub clipboard_image: Option<native_gui_core::widgets::ClipboardImage>,
     pub context_menus: HashMap<WidgetId, MenuId>,
     /// Active system tray icons registered with this backend.
@@ -415,10 +415,10 @@ pub struct MockBackend {
     /// Requests recorded by `show_file_dialog` (found while dogfooding): `(token,
     /// request)`. Answer one with [`MockBackend::inject_file_dialog_result`].
     pub file_dialog_requests: Vec<(u64, native_gui_core::file_dialog::FileDialog)>,
-    /// Per-window close-request interception flags (PA-101f); a guarded
+    /// Per-window close-request interception flags; a guarded
     /// window reports `CloseRequested` instead of `WindowClosed`.
     pub close_guards: HashMap<WidgetId, bool>,
-    /// Window options recorded by the extended-window contract (CAP-008).
+    /// Window options recorded by the extended-window contract.
     pub window_options: HashMap<WidgetId, WindowOptions>,
     /// Explicit fixture override; `None` selects Mock's verified v0 profile.
     pub window_capabilities_override: Option<WindowCapabilities>,
@@ -426,25 +426,25 @@ pub struct MockBackend {
     active_popup_sessions: HashSet<WidgetId>,
     /// Non-blocking show/hide effects requested by the last lifecycle calls.
     pub window_effects: Vec<MockWindowEffect>,
-    /// CAP-009 source and target configurations, kept separate from row drags.
+    /// Drag-and-drop source and target configurations, kept separate from row drags.
     pub drag_source_options: HashMap<WidgetId, DragSourceOptions>,
     pub drag_target_options: HashMap<WidgetId, DragTargetOptions>,
-    /// Loaded typed RGBA8 image resources (CAP-009/CAP-010).
+    /// Loaded typed RGBA8 image resources.
     pub image_resources: HashMap<ImageResourceId, ImageData>,
     /// Capability override for typed image-resource refusal fixtures.
     pub image_resource_capabilities_override: Option<ImageResourceCapabilities>,
-    /// Loaded animation resources (CAP-010).
+    /// Loaded animation resources.
     pub animation_resources: HashMap<AnimationResourceId, AnimationData>,
     next_animation_resource_id: u64,
-    /// Active animated image playback state per Image widget (CAP-010).
+    /// Active animated image playback state per Image widget.
     pub active_animations: HashMap<WidgetId, MockAnimationState>,
-    /// Currently displayed image resource per Image widget (CAP-010).
+    /// Currently displayed image resource per Image widget.
     pub widget_image_resources: HashMap<WidgetId, ImageResourceId>,
     /// Recorded finished animation events for finite loop count completions.
     pub animation_finished_events: Vec<WidgetId>,
     /// Capability override for typed-refusal fixtures.
     pub drag_capabilities_override: Option<DragCapabilities>,
-    /// The sole active CAP-009 session, if one has begun.
+    /// The sole active drag-and-drop session, if one has begun.
     active_drag: Option<MockDragSession>,
     next_drag_session: u64,
     /// Mock's monotonic virtual clock and timers.
@@ -457,7 +457,7 @@ pub struct MockBackend {
     pub motion_capabilities_override: Option<MotionCapabilities>,
     /// Menu-item enable state recorded by `set_menu_item_enabled`.
     pub menu_item_enabled: HashMap<MenuItemId, bool>,
-    /// Live menu-item labels (MENU-002): set at creation, replaced by
+    /// Live menu-item labels: set at creation, replaced by
     /// `set_menu_item_text`, dropped with the item.
     pub menu_item_text: HashMap<MenuItemId, String>,
     /// Row slot minted for each submenu by the shared model, so submenu rows
@@ -466,10 +466,10 @@ pub struct MockBackend {
     /// Inline images recorded by .
     pub rich_text_images: HashMap<WidgetId, Vec<RichTextImage>>,
     pub last_canvas_scene: Option<native_gui_core::CanvasScene>,
-    /// Last surface recorded by `set_canvas_surface` (PA-101a).
+    /// Last surface recorded by `set_canvas_surface`.
     pub last_canvas_surface: Option<native_gui_core::CanvasSurface>,
-    /// Per-row height overrides recorded by `set_data_grid_row_height`
-    /// (GALLERY-012); absent rows keep the backend default.
+    /// Per-row height overrides recorded by `set_data_grid_row_height`;
+    /// absent rows keep the backend default.
     pub data_grid_row_heights: HashMap<(WidgetId, usize), i32>,
     /// Per-column width overrides recorded by `set_data_grid_col_width`.
     pub data_grid_col_widths: HashMap<(WidgetId, usize), i32>,
@@ -486,7 +486,7 @@ pub struct MockBackend {
     /// Makes `webview_engine` and `create_webview` report a missing engine.
     #[cfg(feature = "webview")]
     pub webview_runtime_missing: bool,
-    /// Advanced family hosts recorded by `host_advanced_control` (ADV-002b).
+    /// Advanced family hosts recorded by `host_advanced_control`.
     #[cfg(feature = "property-grid")]
     pub advanced_hosts: std::collections::HashSet<WidgetId>,
     /// Diagnostic engine record injected by tests (`None` = engine-free Mock).
@@ -1324,7 +1324,7 @@ impl MockBackend {
         self.drag_capabilities_override = Some(capabilities);
     }
 
-    /// Starts a scripted CAP-009 session from a configured source.
+    /// Starts a scripted drag-and-drop session from a configured source.
     pub fn mock_start_drag(&mut self, source: WidgetId) -> GuiResult<DragSessionId> {
         if self.active_drag.is_some() {
             return Err(GuiError::UnsupportedCapability("drag_busy".to_owned()));
@@ -1623,7 +1623,7 @@ impl MockBackend {
     ///
     /// While a scripted modal loop is open the queue is parked: the nested
     /// pump serves only its script, and pushed events are delivered once the
-    /// loop closes (TEST-006). Outside a modal loop delivery is the
+    /// loop closes. Outside a modal loop delivery is the
     /// usual FIFO order.
     pub fn push_event(&mut self, event: UiEvent) {
         self.events.push_back(event);
@@ -1633,7 +1633,7 @@ impl MockBackend {
         cvar.notify_all();
     }
 
-    /// Opens a scripted modal loop (TEST-006): a nested pump frame
+    /// Opens a scripted modal loop: a nested pump frame
     /// whose script takes over event delivery until [`Self::end_modal_loop`].
     ///
     /// Frames nest, so a loop opened from inside another loop's handler
@@ -1732,7 +1732,7 @@ impl MockBackend {
             .map(|s| s.as_slice())
     }
 
-    /// Injects the reported OS light/dark preference (CAP-004c).
+    /// Injects the reported OS light/dark preference.
     ///
     /// The Mock never reads the operating system. Fixtures call this to model
     /// a system transition: the mode becomes readable through
@@ -1748,7 +1748,7 @@ impl MockBackend {
         });
     }
 
-    /// Installs the display fixture reported by `displays` (CAP-005).
+    /// Installs the display fixture reported by `displays`.
     ///
     /// The Mock never reads the operating system. Fixtures call this with a
     /// deterministic multi-display set; the enumeration capability flag
@@ -1758,7 +1758,7 @@ impl MockBackend {
         self.display_capabilities.enumeration = true;
     }
 
-    /// Sets the display capability flags directly (CAP-005).
+    /// Sets the display capability flags directly.
     ///
     /// Lets fixtures model hostile lanes (data present but enumeration
     /// advertised as unsupported, or the reverse).
@@ -1766,7 +1766,7 @@ impl MockBackend {
         self.display_capabilities = capabilities;
     }
 
-    /// Injects a DPI/monitor transition (CAP-005).
+    /// Injects a DPI/monitor transition.
     ///
     /// Models the platform event behind a display change: the event support
     /// flag switches on and the matching [`UiEvent::DisplayChanged`] is
@@ -1776,7 +1776,7 @@ impl MockBackend {
         self.push_event(UiEvent::DisplayChanged { display });
     }
 
-    /// Injects an OS close request for a window (PA-101f).
+    /// Injects an OS close request for a window.
     ///
     /// Models the platform message behind the X button/Alt+F4; guarded
     /// windows answer with `UiEvent::CloseRequested` through the event loop.
@@ -1784,7 +1784,7 @@ impl MockBackend {
         self.push_event(UiEvent::CloseRequested { widget_id });
     }
 
-    /// Injects the outcome of an activated colour dialog (NPC-003).
+    /// Injects the outcome of an activated colour dialog.
     ///
     /// The Mock never opens a native chooser. Fixtures call this to script
     /// exactly what the user did: `Some(color)` accepts that colour (the
@@ -1800,7 +1800,7 @@ impl MockBackend {
         self.color_dialog_results.insert(widget_id, result);
     }
 
-    /// Injects the outcome of an activated font dialog (NPC-005).
+    /// Injects the outcome of an activated font dialog.
     ///
     /// Same scripted contract as [`Self::inject_color_dialog_result`]: with
     /// `Some((descriptor, effects))` the activation emits a `FontChanged`
@@ -1817,7 +1817,7 @@ impl MockBackend {
     }
 
     /// Injects an accepted completion suggestion for a `TextInput`
-    /// (INPUT-001 fixture).
+    /// (completion fixture).
     ///
     /// Models the native popup committing `text`: the matching
     /// [`UiEvent::SuggestionSelected`] is queued, and the shared model does
@@ -1838,7 +1838,7 @@ impl MockBackend {
         Ok(())
     }
 
-    /// Injects a completion-popup dismissal (INPUT-001 fixture): the popup
+    /// Injects a completion-popup dismissal (completion fixture): the popup
     /// closed without acceptance (Escape, blur, or a click elsewhere).
     pub fn inject_suggestion_dismissed(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         self.ensure_text_completion_target(widget_id)?;
@@ -1908,7 +1908,7 @@ impl MockBackend {
         Ok(())
     }
 
-    /// Simulates a user click on a toolbar tool (NPC-007).
+    /// Simulates a user click on a toolbar tool.
     ///
     /// Applies the shared [`native_gui_core::toolbar::click_tool`] rules to the stored
     /// rows and queues the resulting event: a plain tool reports
@@ -1946,7 +1946,7 @@ impl MockBackend {
     }
 
     /// Simulates the pointer entering (`Some`) or leaving (`None`) a toolbar
-    /// tool (NPC-007).
+    /// tool.
     pub fn hover_tool(&mut self, widget_id: WidgetId, tool_id: Option<ToolId>) -> GuiResult<()> {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -1963,8 +1963,7 @@ impl MockBackend {
         Ok(())
     }
 
-    /// Simulates a right-click on a toolbar tool, asking for a context menu
-    /// (NPC-007).
+    /// Simulates a right-click on a toolbar tool, asking for a context menu.
     pub fn context_tool(&mut self, widget_id: WidgetId, tool_id: ToolId) -> GuiResult<()> {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -1979,7 +1978,7 @@ impl MockBackend {
         Ok(())
     }
 
-    /// Simulates a user click on a calendar date (CAP-024).
+    /// Simulates a user click on a calendar date.
     pub fn click_calendar_date(
         &mut self,
         widget_id: WidgetId,
@@ -2032,7 +2031,7 @@ impl MockBackend {
         Ok(())
     }
 
-    /// Simulates navigating a calendar to a different month/year (CAP-024).
+    /// Simulates navigating a calendar to a different month/year.
     pub fn navigate_calendar_month(
         &mut self,
         widget_id: WidgetId,
@@ -3794,7 +3793,7 @@ impl Backend for MockBackend {
     }
 
     fn displays(&self) -> GuiResult<Vec<native_gui_core::DisplayInfo>> {
-        // Honest default: with no fixture and no advertised enumeration the
+        // Safe default: with no fixture and no advertised enumeration the
         // Mock answers like a lane without display metrics; as soon as a
         // fixture installs data (or advertises the capability) the recorded
         // set is returned verbatim, even for hostile combinations.
@@ -3806,7 +3805,7 @@ impl Backend for MockBackend {
         Ok(self.displays.clone())
     }
 
-    /// EVENT-009: the Mock reports the scale of the display fixture
+    /// The Mock reports the scale of the display fixture
     /// (primary, else the first display) so the physical-to-logical pointer
     /// projection is deterministic under test. With no fixture it reports
     /// `1.0`, the identity — the Mock emits logical coordinates, so a
@@ -3843,7 +3842,7 @@ impl Backend for MockBackend {
         }
         // A running modal loop owns delivery: its nested pump serves the
         // innermost frame's script and the outer queue stays parked until
-        // the loop closes (TEST-006).
+        // the loop closes.
         Ok(self.pop_pump_event())
     }
 
@@ -3854,7 +3853,7 @@ impl Backend for MockBackend {
             if self.wake_flag.swap(false, Ordering::SeqCst) {
                 return Ok(UiEvent::TasksPending);
             }
-            // A running modal loop owns delivery (TEST-006): serve
+            // A running modal loop owns delivery: serve
             // its innermost script; an empty script parks, exactly like a
             // nested OS pump blocked on its modal operation.
             let next = self.pop_pump_event();
@@ -4063,7 +4062,7 @@ impl Backend for MockBackend {
     }
 }
 
-/// Outcome of [`Ui::run_modal_loop`] (TEST-006).
+/// Outcome of [`Ui::run_modal_loop`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModalLoopOutcome {
     /// The terminator event was delivered, closing the loop the way a
@@ -4093,7 +4092,7 @@ pub trait MockUiExt {
 }
 
 impl MockUiExt for Ui<MockBackend> {
-    /// Runs a scripted OS-style modal loop (TEST-006) on the Mock
+    /// Runs a scripted OS-style modal loop on the Mock
     /// lane, re-entrantly dispatching its script before the outer queue.
     ///
     /// The Mock's plain event delivery models a single flat FIFO pump - sound

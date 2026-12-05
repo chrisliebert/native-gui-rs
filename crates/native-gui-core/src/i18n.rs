@@ -1,4 +1,4 @@
-//! Shared localization model (CAP-003, unblocks the `internat` example).
+//! Shared localization model (unblocks the `internat` example).
 //!
 //! Decisions frozen here:
 //! - **Fallback chain**: exact tag (`de-at`) → language (`de`) → app default
@@ -375,7 +375,7 @@ impl Localizer {
 
     fn lookup(&self, key: &str, count: Option<i64>) -> Option<String> {
         // Borrow the locale tags: cloning four Strings per lookup dominated
-        // the call and made every translated label allocate (PERF-012).
+        // the call and made every translated label allocate.
         let tags = [
             self.current.tag.as_str(),
             self.current.language.as_str(),
@@ -674,7 +674,7 @@ mod tests {
         );
     }
 
-    /// DEFENSE-009 Phase 1: Arabic selects all six CLDR categories.
+    /// Arabic selects all six CLDR categories.
     #[test]
     fn plural_rules_cover_arabic_six_categories() {
         let ar = Locale::parse("ar");
@@ -793,7 +793,7 @@ mod tests {
         assert_eq!(localizer.format_date("2026-13-01"), "2026-13-01");
     }
 
-    /// RBE-003: Arabic ordinals never select `zero`; every other
+    /// Arabic ordinals never select `zero`; every other
     /// category matches the cardinal classification.
     #[test]
     fn ordinal_rules_diverge_from_cardinals_for_arabic_zero() {
@@ -852,7 +852,7 @@ mod tests {
         );
     }
 
-    /// RBE-003: French zero-as-singular stays consistent when the count
+    /// French zero-as-singular stays consistent when the count
     /// is displayed through the locale's decimal formatter.
     #[test]
     fn french_decimals_interact_with_zero_as_singular() {
@@ -891,7 +891,7 @@ mod tests {
         );
     }
 
-    /// RBE-003: Nordic collation tails differ from code-point order.
+    /// Nordic collation tails differ from code-point order.
     #[test]
     fn collation_tailors_nordic_letters_after_z() {
         use std::cmp::Ordering;
@@ -921,7 +921,7 @@ mod tests {
         assert_eq!(collate(&en, "apple", "Apple"), Ordering::Equal);
     }
 
-    /// DEFENSE-009: Polish selects `many` for 21/101 (`one` is exactly
+    /// Polish selects `many` for 21/101 (`one` is exactly
     /// 1), while East Slavic `one` covers every n mod 10 == 1 outside 11.
     #[test]
     fn plural_rules_split_polish_from_east_slavic_one_forms() {
@@ -965,7 +965,7 @@ mod tests {
         }
     }
 
-    /// DEFENSE-009: the Romance family is two-form; only French pulls
+    /// The Romance family is two-form; only French pulls
     /// zero into the singular form, and region tags dispatch on the language.
     #[test]
     fn plural_rules_match_the_romance_family_matrix() {

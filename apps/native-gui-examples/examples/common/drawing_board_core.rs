@@ -1,11 +1,11 @@
-//! Backend-agnostic raster paint engine for the paint application (PA-100).
+//! Backend-agnostic raster paint engine for the paint application.
 //!
-//! Pure Rust: no GUI or backend types. The native shell (`gui_paint`, PA-101)
+//! Pure Rust: no GUI or backend types. The native shell (`gui_paint`)
 //! displays [`Rgba8Image`] through a Canvas image resource and feeds pointer
 //! input into the stroke API; `mock_paint` drives the same engine headlessly.
 //!
 //! Design: `docs/prds/prd-paint-app.md` (GH-050…GH-060).
-#![allow(dead_code)] // PA-101 (gui_paint) consumes the remaining accessors.
+#![allow(dead_code)] // `gui_paint` consumes the remaining accessors.
 
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -26,7 +26,7 @@ pub const DEFAULT_HISTORY_BYTES: usize = 64 * 1024 * 1024;
 
 /// A single RGBA pixel value.
 pub type Rgba = [u8; 4];
-/// Color representation matching RGBA pixel channels (PA-103).
+/// Color representation matching RGBA pixel channels.
 pub type Color = Rgba;
 
 /// Opaque white, the default canvas fill.
@@ -169,7 +169,7 @@ impl Rgba8Image {
     ///
     /// The encode goes through a sibling `.tmp` file that is renamed over
     /// `path` once complete, so a failure or panic mid-encode can never
-    /// corrupt an existing file (PERSIST-002).
+    /// corrupt an existing file.
     pub fn save_png(&self, path: &Path) -> Result<(), PaintError> {
         write_encoded(path, |file| {
             PngEncoder::new(file)
@@ -185,8 +185,7 @@ impl Rgba8Image {
 
     /// Writes the image as JPEG, compositing transparent pixels onto white
     /// because JPEG has no alpha channel. The write is atomic: the encode
-    /// targets a sibling `.tmp` file renamed over `path` once complete
-    /// (PERSIST-002).
+    /// targets a sibling `.tmp` file renamed over `path` once complete.
     pub fn save_jpeg(&self, path: &Path, quality: u8) -> Result<(), PaintError> {
         let mut rgb = Vec::with_capacity(self.width as usize * self.height as usize * 3);
         for pixel in self.pixels.as_chunks::<4>().0 {
@@ -380,7 +379,7 @@ pub struct DirtyRect {
     pub height: u32,
 }
 
-/// Rectangular selection area on the canvas (PA-103).
+/// Rectangular selection area on the canvas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SelectionRect {
     pub x: i32,
@@ -514,7 +513,7 @@ impl SelectionRect {
     }
 }
 
-/// Marquee selection state machine (PA-103).
+/// Marquee selection state machine.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum SelectionState {
     /// No selection active.
@@ -618,7 +617,7 @@ impl SelectionState {
     }
 }
 
-/// Typography attributes for floating text insertion (PA-103).
+/// Typography attributes for floating text insertion.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextTypography {
     /// Font size in pixels / points (e.g. 12, 14, 16, 24, 32).
@@ -1075,7 +1074,7 @@ pub fn rasterize_text(text: &str, typography: &TextTypography) -> (u32, u32, Vec
     (width, height, pixels)
 }
 
-/// Floating text insertion layer state machine (PA-103).
+/// Floating text insertion layer state machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TextInsertionState {
     /// No text insertion session is active.
@@ -2755,7 +2754,7 @@ impl PaintDocument {
     }
 
     // =========================================================================
-    // Floating Text Insertion (PA-103)
+    // Floating Text Insertion
     // =========================================================================
 
     /// Accesses the active or committed text insertion state.
@@ -3205,8 +3204,7 @@ fn io_error(error: std::io::Error) -> PaintError {
 }
 
 /// Sibling temp path used for atomic commits: `<file name>.tmp`, so the
-/// rename that publishes the file stays in the same directory
-/// (PERSIST-002).
+/// rename that publishes the file stays in the same directory.
 fn temp_sibling(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(".tmp");
@@ -3215,7 +3213,7 @@ fn temp_sibling(path: &Path) -> PathBuf {
 
 /// Runs an encoder against a sibling `.tmp` file and renames it over `path`
 /// only once the encode succeeded, so a failure or panic mid-encode can
-/// never corrupt an existing file (PERSIST-002). The temp file is
+/// never corrupt an existing file. The temp file is
 /// cleaned up on every failure path.
 fn write_encoded(
     path: &Path,
@@ -3851,7 +3849,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
     }
 
-    /// PERSIST-002: a failed encode/write must leave the pre-existing
+    /// A failed encode/write must leave the pre-existing
     /// file intact and keep the document dirty and on its old target.
     #[test]
     fn failed_save_preserves_the_existing_file_and_dirty_state() {

@@ -8,7 +8,7 @@ and claim admission invariants:
 3. No uncalibrated speed claims: screenshots/in-app timers cannot assert speed/latency
    without an explicit calibrated optical observer.
 4. Golden oracle congruence: bundle oracle results must match contract fixtures.
-5. Failure honesty: a failed cell cannot be claimed as a win.
+5. Failed cells stay failed: a failed cell cannot be claimed as a win.
 """
 
 from __future__ import annotations

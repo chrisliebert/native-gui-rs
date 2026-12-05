@@ -53,7 +53,7 @@ impl GpuSurfaceCapabilities {
         }
     }
 
-    /// Tests a standard CAP-026 capability identifier. Unknown identifiers
+    /// Tests a standard GPU-surface capability identifier. Unknown identifiers
     /// return `false`.
     pub fn supports(self, capability: &str) -> bool {
         match capability {
@@ -146,22 +146,22 @@ pub enum WidgetKind {
     DataGrid,
     #[cfg(feature = "widgets-canvas")]
     Canvas,
-    /// Portable colour picker (NPC-003); the native dialog mappings land in
-    /// NPC-004, so lanes without them report the typed unsupported error.
+    /// Portable colour picker; the native dialog mappings land in
+    /// a later step, so lanes without them report the typed unsupported error.
     #[cfg(feature = "widgets-pickers")]
     ColorDialog,
-    /// Portable font picker (NPC-005); the native dialog mappings land in
-    /// NPC-006, so lanes without them report the typed unsupported error.
+    /// Portable font picker; the native dialog mappings land in
+    /// a later step, so lanes without them report the typed unsupported error.
     #[cfg(feature = "widgets-pickers")]
     FontDialog,
-    /// Portable toolbar (NPC-007): stable tool ids, separators, checkable and
+    /// Portable toolbar: stable tool ids, separators, checkable and
     /// radio tools, and dropdown requests. The native compositions land in
-    /// NPC-008, so lanes without them report the typed unsupported error.
+    /// a later step, so lanes without them report the typed unsupported error.
     Toolbar,
-    /// Portable calendar month grid (CAP-024).
+    /// Portable calendar month grid.
     #[cfg(feature = "widgets-pickers")]
     Calendar,
-    /// Editable text widget with styled runs (MD-003a).
+    /// Editable text widget with styled runs.
     #[cfg(feature = "widgets-text")]
     RichText,
     /// Multiple selection choice list or dropdown.
@@ -282,10 +282,9 @@ pub enum WidgetProperty {
     RowDrag,
     /// Row strings (`DataList`, `ListView`).
     DataListItems,
-    /// Column headers for the columned list contract (`ListView`,
-    /// WINWIDGET-012).
+    /// Column headers for the columned list contract (`ListView`).
     ListViewColumns,
-    /// Row cells for the columned list contract (`ListView`, WINWIDGET-012).
+    /// Row cells for the columned list contract (`ListView`).
     ListViewRows,
     /// Row-major cell values (`DataGrid`).
     DataGridRows,
@@ -308,7 +307,7 @@ pub enum WidgetProperty {
     /// Image scaling mode (`Image`).
     ImageFit,
     /// Button art: optional stock-art role rendered beside the label
-    /// (`Button`, `FileChooserDialog`; ARTPROV-UI-005).
+    /// (`Button`, `FileChooserDialog`).
     ButtonIcon,
     /// File chooser pick mode (`FileChooserDialog`).
     FileChooserMode,
@@ -326,7 +325,7 @@ pub enum WidgetProperty {
     LinkUrl,
     /// Text selection range in characters (`TextInput`, `TextArea`).
     TextSelection,
-    /// Text completion/suggestion items (`TextInput`, INPUT-001).
+    /// Text completion/suggestion items (`TextInput`).
     TextCompletion,
     /// Placeholder/hint text (`TextInput`).
     PlaceholderText,
@@ -361,29 +360,28 @@ pub enum WidgetProperty {
     /// Clipboard paste targets (`DataList`, `ListView`, `DataGrid`,
     /// `TextInput`, `TextArea`, `Label`).
     PasteFromClipboard,
-    /// Keyed row updates (`DataList`, `ListView`, `DataGrid`, DX-009).
+    /// Keyed row updates (`DataList`, `ListView`, `DataGrid`).
     KeyedRows,
     /// Selection clearing on row widgets (`DataList`, `ListView`,
-    /// `DataGrid`, `TreeView`, DX-009).
+    /// `DataGrid`, `TreeView`).
     ClearSelection,
-    /// Topmost-visible-row anchor query (`DataList`, `ListView`, `DataGrid`,
-    /// DX-009).
+    /// Topmost-visible-row anchor query (`DataList`, `ListView`, `DataGrid`).
     VisibleAnchor,
-    /// Calendar selected dates (`Calendar`, CAP-024).
+    /// Calendar selected dates (`Calendar`).
     CalendarDates,
-    /// Calendar min/max selectable bounds (`Calendar`, CAP-024).
+    /// Calendar min/max selectable bounds (`Calendar`).
     CalendarBounds,
-    /// Calendar first day of week convention (`Calendar`, CAP-024).
+    /// Calendar first day of week convention (`Calendar`).
     CalendarFirstDayOfWeek,
-    /// Calendar selection mode (`Calendar`, CAP-024).
+    /// Calendar selection mode (`Calendar`).
     CalendarSelectionMode,
     /// Label text alignment (`Label`).
     LabelAlignment,
     /// Label line wrap mode (`Label`).
     LabelWrap,
-    /// Rich text styled runs (`RichText`, MD-003a).
+    /// Rich text styled runs (`RichText`).
     RichTextRuns,
-    /// Inline images in rich text (`RichText`, MD-005).
+    /// Inline images in rich text (`RichText`).
     RichTextImages,
     /// Monospace (code/fixed-pitch) font rendering (`TextArea`, `TextInput`, `Label`, `RichText`).
     Monospace,
@@ -846,7 +844,7 @@ impl WidgetKind {
     }
 }
 
-/// A Gregorian calendar date with year, month (1..=12), and day (1..=31) (CAP-024).
+/// A Gregorian calendar date with year, month (1..=12), and day (1..=31).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CalendarDate {
@@ -892,7 +890,7 @@ impl CalendarDate {
     }
 }
 
-/// The first day of the week convention used in calendar views (CAP-024).
+/// The first day of the week convention used in calendar views.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CalendarFirstDayOfWeek {
@@ -905,7 +903,7 @@ pub enum CalendarFirstDayOfWeek {
     Monday,
 }
 
-/// Date selection mode supported by a calendar widget (CAP-024).
+/// Date selection mode supported by a calendar widget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum CalendarSelectionMode {
@@ -1025,7 +1023,7 @@ pub enum AlertLevel {
     Error,
 }
 
-/// How an image scales into its widget bounds (PG-102).
+/// How an image scales into its widget bounds.
 ///
 /// Every mode centers its result; `None` draws at the image's natural size
 /// (one image pixel per device-independent pixel) and clips to the widget.
@@ -1055,7 +1053,7 @@ impl ImageFit {
     }
 }
 
-/// What a `WidgetKind::FileChooserDialog` lets the user pick (PG-103).
+/// What a `WidgetKind::FileChooserDialog` lets the user pick.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum FileChooserMode {
@@ -1095,7 +1093,7 @@ impl Color {
     }
 }
 
-/// Visual and semantic style attributes for a text run in a rich text widget (MD-003a).
+/// Visual and semantic style attributes for a text run in a rich text widget.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TextStyle {
@@ -1197,7 +1195,7 @@ impl TextStyle {
     }
 }
 
-/// A styled run of text spanning a byte range within a rich text widget (MD-003a).
+/// A styled run of text spanning a byte range within a rich text widget.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TextRun {
@@ -1212,7 +1210,7 @@ impl TextRun {
     }
 }
 
-/// An inline image rendered in-flow within a rich text widget (MD-005).
+/// An inline image rendered in-flow within a rich text widget.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RichTextImage {
@@ -1232,7 +1230,7 @@ impl RichTextImage {
     }
 }
 
-/// Raw image payload from the system clipboard or screenshot buffer (MD-004).
+/// Raw image payload from the system clipboard or screenshot buffer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ClipboardImage {
@@ -1267,7 +1265,7 @@ impl ClipboardImage {
     }
 }
 
-/// Pure, dependency-free RGBA to PNG encoder (MD-004).
+/// Pure, dependency-free RGBA to PNG encoder.
 pub fn encode_rgba_to_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     fn crc32(data: &[u8]) -> u32 {
         let mut crc = 0xFFFF_FFFFu32;
@@ -1386,7 +1384,7 @@ pub struct CanvasRect {
 }
 
 /// Immutable RGBA8 raster surface painted beneath a `WidgetKind::Canvas`
-/// scene (PA-101a).
+/// scene.
 ///
 /// The buffer is row-major with four bytes per pixel (`width * height * 4`)
 /// and is shared behind an `Arc`, so cloning a surface into the widget spec,
@@ -1541,7 +1539,7 @@ impl TreeItem {
     }
 }
 
-/// One column of a columned collection widget (WINWIDGET-012).
+/// One column of a columned collection widget.
 ///
 /// This is the shared column vocabulary for `WidgetKind::ListView`'s
 /// columned contract; the tree-grid and `TreeView` deepening
@@ -1574,16 +1572,16 @@ impl ColumnSpec {
     }
 }
 
-/// Application-owned row identity for keyed collection updates (DX-009).
+/// Application-owned row identity for keyed collection updates.
 ///
 /// Keys are stable for a row's lifetime and never minted or reused by the
-/// model - the same contract as [`crate::ToolId`] (NPC-007) - so a keyed
+/// model - the same contract as [`crate::ToolId`] - so a keyed
 /// apply can tell an edit, a move, and a replacement apart.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RowKey(pub u64);
 
-/// One keyed row: identity plus the cells the widget renders (DX-009).
+/// One keyed row: identity plus the cells the widget renders.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RowSet {
@@ -1608,7 +1606,7 @@ impl RowSet {
     }
 }
 
-/// What a keyed row update changed (DX-009).
+/// What a keyed row update changed.
 ///
 /// Each new row is classified once: `inserted` when its key is new, `updated`
 /// when its cells differ (a moved-and-edited row counts as updated), `moved`
@@ -1632,7 +1630,7 @@ impl RowDelta {
     }
 }
 
-/// Classifies `new_rows` against `old_rows` without touching either (DX-009).
+/// Classifies `new_rows` against `old_rows` without touching either.
 ///
 /// Duplicate keys in `new_rows` are rejected with
 /// [`GuiError::Backend`]`("duplicate row key")` and nothing is classified;
@@ -1686,7 +1684,7 @@ pub fn diff_rows(old_rows: &[RowSet], new_rows: &[RowSet]) -> GuiResult<RowDelta
     Ok(delta)
 }
 
-/// An incremental operation to apply to a row widget (PERF-016).
+/// An incremental operation to apply to a row widget.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum RowOp {
@@ -1706,7 +1704,7 @@ pub enum RowOp {
     Reorder { order: Vec<usize> },
 }
 
-/// Computes incremental [`RowOp`]s transforming `old_rows` into `new_rows` (PERF-016).
+/// Computes incremental [`RowOp`]s transforming `old_rows` into `new_rows`.
 ///
 /// Returns `None` when a full rebuild is preferred (e.g. initial population or complex re-orderings).
 pub fn diff_row_ops(
@@ -1827,7 +1825,7 @@ pub fn diff_row_ops(
     None
 }
 
-/// Applies [`RowOp`] operations in place to a row buffer (PERF-016).
+/// Applies [`RowOp`] operations in place to a row buffer.
 pub fn apply_row_ops_to_rows(rows: &mut Vec<RowSet>, ops: &[RowOp]) {
     for op in ops {
         match op {
@@ -1874,7 +1872,7 @@ pub fn apply_row_ops_to_rows(rows: &mut Vec<RowSet>, ops: &[RowOp]) {
     }
 }
 
-/// Applies [`RowOp`] operations in place to a cell matrix (PERF-016).
+/// Applies [`RowOp`] operations in place to a cell matrix.
 pub fn apply_row_ops_to_cells(cells: &mut Vec<Vec<String>>, ops: &[RowOp]) {
     for op in ops {
         match op {
@@ -1921,7 +1919,7 @@ pub fn apply_row_ops_to_cells(cells: &mut Vec<Vec<String>>, ops: &[RowOp]) {
     }
 }
 
-/// Applies [`RowOp`] operations in place to a text item list (PERF-016).
+/// Applies [`RowOp`] operations in place to a text item list.
 pub fn apply_row_ops_to_items(items: &mut Vec<String>, ops: &[RowOp]) {
     for op in ops {
         match op {
@@ -2569,9 +2567,9 @@ pub struct WidgetSpec {
     /// Optional display text or initial value.
     pub text: Option<String>,
     /// Optional text selection range in characters (start inclusive, end
-    /// exclusive; FS-312) for `TextInput`/`TextArea`.
+    /// exclusive) for `TextInput`/`TextArea`.
     pub text_selection: Option<(usize, usize)>,
-    /// Completion/suggestion items for a `TextInput` (INPUT-001).
+    /// Completion/suggestion items for a `TextInput`.
     ///
     /// The shared model keeps the full item list; lanes filter it for the
     /// current text (case-insensitive prefix by default) and own their
@@ -2601,12 +2599,12 @@ pub struct WidgetSpec {
     pub position: Option<(i32, i32)>,
     /// Rows/items for list widgets.
     pub data_list_items: Vec<String>,
-    /// Column headers for the columned list contract (`ListView`,
-    /// WINWIDGET-012). Empty keeps the shipped single-column row contract,
+    /// Column headers for the columned list contract (`ListView`).
+    /// Empty keeps the shipped single-column row contract,
     /// where rows come from [`Self::data_list_items`].
     pub list_columns: Vec<ColumnSpec>,
-    /// Row cells aligned to [`Self::list_columns`] (`ListView`,
-    /// WINWIDGET-012): row `r`, cell `c` renders the header `c` with text
+    /// Row cells aligned to [`Self::list_columns`] (`ListView`):
+    /// row `r`, cell `c` renders the header `c` with text
     /// `list_rows[r][c]`. Missing trailing cells render empty and cells
     /// beyond the column count are ignored.
     pub list_rows: Vec<Vec<String>>,
@@ -2650,12 +2648,12 @@ pub struct WidgetSpec {
     pub file_drop_target: bool,
     /// Optional image source metadata.
     pub image_source: Option<String>,
-    /// How the image scales into its widget bounds (PG-102).
+    /// How the image scales into its widget bounds.
     pub image_fit: ImageFit,
-    /// Optional stock-art icon role rendered beside the button label
-    /// (ARTPROV-UI-005): `Button` and `FileChooserDialog` only.
+    /// Optional stock-art icon role rendered beside the button label:
+    /// `Button` and `FileChooserDialog` only.
     pub icon: Option<IconRole>,
-    /// What the file chooser dialog lets the user pick (PG-103).
+    /// What the file chooser dialog lets the user pick.
     pub file_chooser_mode: FileChooserMode,
     /// Optional date metadata (`YYYY-MM-DD`).
     pub date_value: Option<String>,
@@ -2663,45 +2661,45 @@ pub struct WidgetSpec {
     pub link_url: Option<String>,
     /// Optional tooltip text metadata.
     pub tooltip: Option<String>,
-    /// Portable accessibility metadata (CAP-001): name, description, role.
+    /// Portable accessibility metadata: name, description, role.
     pub accessibility: AccessibilitySpec,
-    /// Keyboard focusability override (CAP-002); `None` uses the per-kind
+    /// Keyboard focusability override; `None` uses the per-kind
     /// default from [`crate::focus::default_focusable`].
     pub focusable: Option<bool>,
     /// Optional split ratio metadata (`0..=100`).
     pub split_ratio: Option<u8>,
     /// Optional scene data for `WidgetKind::Canvas`.
     pub canvas_scene: Option<CanvasScene>,
-    /// Optional raster surface painted beneath the canvas scene (PA-101a).
+    /// Optional raster surface painted beneath the canvas scene.
     pub canvas_surface: Option<CanvasSurface>,
-    /// Portable colour-dialog preferences (NPC-003): initial colour, custom
+    /// Portable colour-dialog preferences: initial colour, custom
     /// palette, and the full-mode/alpha requests.
     pub color_dialog_data: Option<ColorDialogData>,
-    /// Portable font-dialog preferences (NPC-005): initial descriptor,
+    /// Portable font-dialog preferences: initial descriptor,
     /// effects, and the size-range restriction.
     pub font_dialog_data: Option<FontDialogData>,
-    /// Portable toolbar rows (NPC-007): tools and separators, in display
+    /// Portable toolbar rows: tools and separators, in display
     /// order. Ids are application-owned and survive rebuilds.
     pub toolbar_items: Vec<ToolbarItem>,
-    /// Toolbar stacking orientation (NPC-007).
+    /// Toolbar stacking orientation.
     pub toolbar_orientation: ToolbarOrientation,
-    /// Selected dates for calendar widgets (CAP-024).
+    /// Selected dates for calendar widgets.
     pub calendar_selected_dates: Vec<CalendarDate>,
-    /// Minimum selectable date (CAP-024).
+    /// Minimum selectable date.
     pub calendar_min_date: Option<CalendarDate>,
-    /// Maximum selectable date (CAP-024).
+    /// Maximum selectable date.
     pub calendar_max_date: Option<CalendarDate>,
-    /// First day of week convention (CAP-024).
+    /// First day of week convention.
     pub calendar_first_day_of_week: CalendarFirstDayOfWeek,
-    /// Selection mode for calendar widgets (CAP-024).
+    /// Selection mode for calendar widgets.
     pub calendar_selection_mode: CalendarSelectionMode,
     /// Text alignment for label widgets.
     pub label_alignment: LabelAlignment,
     /// Text wrap mode for label widgets.
     pub label_wrap: LabelWrap,
-    /// Styled text runs for rich text widgets (MD-003a).
+    /// Styled text runs for rich text widgets.
     pub rich_text_runs: Vec<TextRun>,
-    /// Inline images for rich text widgets (MD-005).
+    /// Inline images for rich text widgets.
     pub rich_text_images: Vec<RichTextImage>,
     /// Monospace font rendering for text-bearing widgets.
     pub monospace: bool,
@@ -2827,7 +2825,7 @@ impl WidgetSpec {
         self
     }
 
-    /// Sets completion/suggestion items for a `TextInput` (INPUT-001).
+    /// Sets completion/suggestion items for a `TextInput`.
     pub fn with_completion_items(mut self, items: Vec<String>) -> Self {
         self.completion_items = items;
         self
@@ -2889,15 +2887,15 @@ impl WidgetSpec {
         self
     }
 
-    /// Sets column headers for the columned list contract (`ListView`,
-    /// WINWIDGET-012); an empty list keeps the single-column row contract.
+    /// Sets column headers for the columned list contract (`ListView`);
+    /// an empty list keeps the single-column row contract.
     pub fn with_list_columns(mut self, columns: impl IntoIterator<Item = ColumnSpec>) -> Self {
         self.list_columns = columns.into_iter().collect();
         self
     }
 
-    /// Sets row cells for the columned list contract (`ListView`,
-    /// WINWIDGET-012); see [`Self::list_rows`] for the cell rule.
+    /// Sets row cells for the columned list contract (`ListView`);
+    /// see [`Self::list_rows`] for the cell rule.
     pub fn with_list_rows(mut self, rows: impl IntoIterator<Item = Vec<String>>) -> Self {
         self.list_rows = rows.into_iter().collect();
         self
@@ -3010,13 +3008,13 @@ impl WidgetSpec {
         self
     }
 
-    /// Sets how the image scales into its bounds (PG-102).
+    /// Sets how the image scales into its bounds.
     pub fn with_image_fit(mut self, fit: ImageFit) -> Self {
         self.image_fit = fit;
         self
     }
 
-    /// Sets what the file chooser dialog lets the user pick (PG-103).
+    /// Sets what the file chooser dialog lets the user pick.
     pub fn with_file_chooser_mode(mut self, mode: FileChooserMode) -> Self {
         self.file_chooser_mode = mode;
         self
@@ -3040,19 +3038,19 @@ impl WidgetSpec {
         self
     }
 
-    /// Sets the accessible name announced by assistive technology (CAP-001).
+    /// Sets the accessible name announced by assistive technology.
     pub fn with_accessible_name(mut self, name: impl Into<String>) -> Self {
         self.accessibility.name = Some(name.into());
         self
     }
 
-    /// Sets the accessible description announced after the name (CAP-001).
+    /// Sets the accessible description announced after the name.
     pub fn with_accessible_description(mut self, description: impl Into<String>) -> Self {
         self.accessibility.description = Some(description.into());
         self
     }
 
-    /// Overrides whether the widget participates in keyboard focus (CAP-002);
+    /// Overrides whether the widget participates in keyboard focus;
     /// `None` (the default) uses the per-kind default.
     pub fn with_focusable(mut self, focusable: bool) -> Self {
         self.focusable = Some(focusable);
@@ -3077,31 +3075,31 @@ impl WidgetSpec {
         self
     }
 
-    /// Sets the colour-dialog preferences (NPC-003).
+    /// Sets the colour-dialog preferences.
     pub fn with_color_dialog_data(mut self, data: ColorDialogData) -> Self {
         self.color_dialog_data = Some(data);
         self
     }
 
-    /// Sets the font-dialog preferences (NPC-005).
+    /// Sets the font-dialog preferences.
     pub fn with_font_dialog_data(mut self, data: FontDialogData) -> Self {
         self.font_dialog_data = Some(data);
         self
     }
 
-    /// Sets the toolbar rows (NPC-007).
+    /// Sets the toolbar rows.
     pub fn with_toolbar_items(mut self, items: Vec<ToolbarItem>) -> Self {
         self.toolbar_items = items;
         self
     }
 
-    /// Sets the toolbar orientation (NPC-007).
+    /// Sets the toolbar orientation.
     pub fn with_toolbar_orientation(mut self, orientation: ToolbarOrientation) -> Self {
         self.toolbar_orientation = orientation;
         self
     }
 
-    /// Sets the calendar selected dates (CAP-024).
+    /// Sets the calendar selected dates.
     pub fn with_calendar_selected_dates(
         mut self,
         dates: impl IntoIterator<Item = CalendarDate>,
@@ -3110,7 +3108,7 @@ impl WidgetSpec {
         self
     }
 
-    /// Sets the calendar selectable min and max bounds (CAP-024).
+    /// Sets the calendar selectable min and max bounds.
     pub fn with_calendar_bounds(
         mut self,
         min: Option<CalendarDate>,
@@ -3121,13 +3119,13 @@ impl WidgetSpec {
         self
     }
 
-    /// Sets the calendar first day of the week convention (CAP-024).
+    /// Sets the calendar first day of the week convention.
     pub fn with_calendar_first_day_of_week(mut self, first_day: CalendarFirstDayOfWeek) -> Self {
         self.calendar_first_day_of_week = first_day;
         self
     }
 
-    /// Sets the calendar selection mode (CAP-024).
+    /// Sets the calendar selection mode.
     pub fn with_calendar_selection_mode(mut self, mode: CalendarSelectionMode) -> Self {
         self.calendar_selection_mode = mode;
         self
@@ -3150,13 +3148,13 @@ impl WidgetSpec {
         self.with_label_wrap(wrap)
     }
 
-    /// Sets the styled text runs for rich text widgets (MD-003a).
+    /// Sets the styled text runs for rich text widgets.
     pub fn with_rich_text_runs(mut self, runs: impl IntoIterator<Item = TextRun>) -> Self {
         self.rich_text_runs = runs.into_iter().collect();
         self
     }
 
-    /// Sets the inline images for rich text widgets (MD-005).
+    /// Sets the inline images for rich text widgets.
     pub fn with_rich_text_images(
         mut self,
         images: impl IntoIterator<Item = RichTextImage>,
@@ -3796,7 +3794,7 @@ mod tests {
         );
     }
 
-    /// Compile-time exhaustive index for [`WidgetProperty`] (THEOREM-001).
+    /// Compile-time exhaustive index for [`WidgetProperty`].
     ///
     /// Adding a variant without listing it here fails to compile, which
     /// forces the author to also extend [`WidgetProperty::ALL`]; the

@@ -1,4 +1,4 @@
-//! Portable display and monitor metrics (CAP-005).
+//! Portable display and monitor metrics.
 //!
 //! The vocabulary a backend reports through [`crate::Backend::displays`]:
 //! stable display identifiers, physical-pixel bounds and work areas, scale
@@ -6,8 +6,8 @@
 //! correct multi-monitor placement without any platform types leaking into
 //! the shared model.
 //!
-//! Capability reporting follows the CAP-004 pattern: [`DisplayCapabilities`]
-//! is an honest query (`none()` default) while enumeration itself returns the
+//! Capability reporting follows the theming pattern: [`DisplayCapabilities`]
+//! is a plain query (`none()` default) while enumeration itself returns the
 //! typed [`crate::GuiError::UnsupportedCapability`] on lanes that cannot
 //! report metrics, so a lane never fabricates monitor geometry.
 //!
@@ -124,7 +124,7 @@ impl DisplayInfo {
     }
 }
 
-/// Which display-metric features a backend supports (CAP-005).
+/// Which display-metric features a backend supports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct DisplayCapabilities {
     /// The backend can enumerate connected displays through
@@ -169,8 +169,8 @@ impl DisplayCapabilities {
 /// making this the identity. A scale at or below `1.0` is clamped to `1.0`
 /// so a hostile or unreported scale can never amplify a coordinate.
 ///
-/// This is the shared half of the physical-to-logical input isomorphism
-/// (EVENT-009): the backend reports the scale through
+/// This is the shared half of the physical-to-logical input isomorphism:
+/// the backend reports the scale through
 /// [`crate::Backend::widget_scale_factor`] and [`crate::Ui`] applies this to
 /// every pointer event it dispatches, so app code always receives logical
 /// coordinates. Call it directly for a raw position that did not come through

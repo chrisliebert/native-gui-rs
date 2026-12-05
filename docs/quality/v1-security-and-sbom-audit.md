@@ -2,7 +2,7 @@
 
 > Document Version: 1.0.0
 > Target: `Native GUI` (`native-gui`) v1.0.0 GA
-> Reference Tracking: `GH-008`, `RBE-001`, `RBE-004`
+> Reference Tracking: `GH-008`
 > Canonical Architecture Reference: [Architecture Invariants](../reference/architecture.md)
 > Operational Safety Reference: [Safety Evidence](safety-evidence.md)
 > Release Readiness Reference: [v1.0 Release Readiness Audit](v1-release-readiness-audit.md)
@@ -73,7 +73,7 @@ flowchart TD
 | Package | Workspace / Lockfile Version | Owning Crate & Feature Gate | License | Purpose & Upstream Source |
 |---|---|---|---|---|
 | `serde` | `1.0.229` (`1.0.229` lock) | `native-gui-core` / `native-gui-mock` (`serde` / `e2e`, Optional) | MIT / Apache-2.0 | Optional serialization for widget properties, window geometry, and E2E traces. |
-| `serde_json` | `1.0.151` (`1.0.152` lock) | `native-gui-core` / `native-gui-mock` (`serde`, Optional) | MIT / Apache-2.0 | JSON serialization for opt-in window-state persistence (`CAP-025`). |
+| `serde_json` | `1.0.151` (`1.0.152` lock) | `native-gui-core` / `native-gui-mock` (`serde`, Optional) | MIT / Apache-2.0 | JSON serialization for opt-in window-state persistence. |
 | `raw-window-handle` | `0.6` (`0.6.2` lock) | `native-gui-core` (`raw-window-handle`, Optional) | MIT / Apache-2.0 | Optional `HasWindowHandle` / `HasDisplayHandle` interop (`Ui::window_handle`). |
 | `windows` | `0.62.2` (`0.62.2` lock) | `native-gui-win32` (`windows-backend`, Windows only) | MIT / Apache-2.0 | Official Microsoft Win32 API bindings (Common Controls, GDI, DWM, Ole/COM, UIA). |
 | `windows-core` | `0.62.2` (`0.62.2` lock) | `native-gui-win32` (`windows-backend`, Windows only) | MIT / Apache-2.0 | Core COM and `HRESULT` types for Microsoft Windows bindings. |
@@ -116,7 +116,7 @@ Example and tooling dependencies live strictly in unpublished workspace members 
 
 ## 3. Zero-Unsafe Application Boundary
 
-A foundational architectural requirement of `native-gui` (`GH-008`, `RBE-001`) is that **downstream GUI applications write 100% safe Rust**.
+A foundational architectural requirement of `native-gui` (`GH-008`) is that **downstream GUI applications write 100% safe Rust**.
 
 ### 3.1 Public Surface Safety Guarantee
 
@@ -327,7 +327,7 @@ flowchart LR
 
 ### 5.2 Clarification on UndefinedBehaviorSanitizer (UBSan)
 
-As documented in `docs/quality/safety-evidence.md` (`RBE-001`):
+As documented in `docs/quality/safety-evidence.md`:
 > `rustc` does not provide an `-Zsanitizer=undefined` (UBSan) mode for the Rust language; UBSan is designed for C/C++ compilers. For pure-Rust code and Rust FFI wrappers, **Miri serves as the authoritative Undefined Behavior oracle**. Miri checks a strict superset of UBSan capabilities, including pointer provenance, memory initialization state, type validity invariants, and stacked borrow rules.
 
 ### 5.3 Automated Verification Commands

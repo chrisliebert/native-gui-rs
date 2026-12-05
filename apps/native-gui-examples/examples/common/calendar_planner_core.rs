@@ -591,7 +591,7 @@ mod tests {
         assert!(planner.set_selected_date("tomorrow").is_err());
     }
 
-    /// PERSIST-002: the temp + rename commit must leave the previous
+    /// The temp + rename commit must leave the previous
     /// file untouched when the write fails, and leave no temp litter on a
     /// successful save.
     #[test]

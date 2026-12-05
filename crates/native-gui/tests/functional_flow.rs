@@ -69,7 +69,7 @@ fn functional_set_min_size_forwards_the_floor_to_the_backend() {
     );
 }
 
-/// WINWIDGET-012: the columned list contract round-trips through the
+/// The columned list contract round-trips through the
 /// shared model and the Mock reference lane, rows stay ragged as given, and
 /// clearing the columns returns to the shipped single-column row contract.
 #[test]
@@ -158,7 +158,7 @@ fn functional_accessible_metadata_round_trips_on_mock() {
     assert_eq!(err, GuiError::WidgetNotFound(4242));
 }
 
-/// ACCESS-005 test-side view of one accessibility node, derived only
+/// Test-side view of one accessibility node, derived only
 /// from the public model (`Ui::accessibility` and the widget spec): the
 /// `name` relation and `described_by` relation the AT bridge will announce.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -232,7 +232,7 @@ fn parent_chain_reaches(ui: &Ui<MockBackend>, node: WidgetId, target: WidgetId) 
     false
 }
 
-/// ACCESS-005 property: the derived AT view is a graph homomorphism
+/// property: the derived AT view is a graph homomorphism
 /// of the layout tree.
 ///
 /// - every live widget exposes one AT node and no removed widget answers;
@@ -784,7 +784,7 @@ fn functional_color_dialog_reports_preview_then_selection_and_cancel() {
     );
 
     // An activation with no injected fixture cancels deterministically, and
-    // the widget kind guard keeps the setter honest.
+    // the widget kind guard keeps the setter correct.
     ui.activate(dialog).unwrap();
     let mut seen = Vec::new();
     ui.dispatch_events(|event| seen.push(event)).unwrap();
@@ -1021,7 +1021,7 @@ fn functional_canvas_input_events_preserve_order() {
     ));
 }
 
-/// Mock oracle for the CAP-002c keyboard contract: a typed stroke is
+/// Mock oracle for the keyboard contract: a typed stroke is
 /// `KeyDown` -> committed `Char` -> `KeyUp`, and an IME composition reports
 /// its preedit updates followed by one commit `Char` and the closing `None`.
 /// Native lanes must reproduce this stream (Win32 runtime evidence lives in
@@ -1162,7 +1162,7 @@ fn functional_image_click_activate_and_focus_opt_in() {
     ui.attach(window, tile).unwrap();
     ui.show(window).unwrap();
 
-    // Images are static by default: they stay out of the tab order (PG-101).
+    // Images are static by default: they stay out of the tab order.
     assert_eq!(ui.is_focusable(tile), Some(false));
     assert!(!ui.focus_order().contains(&tile));
 
@@ -1190,7 +1190,7 @@ fn functional_image_click_activate_and_focus_opt_in() {
         })
     );
 
-    // PG-102: the fit mode round-trips through the shared spec and backend.
+    // The fit mode round-trips through the shared spec and backend.
     assert_eq!(
         ui.widget(tile).map(|spec| spec.image_fit),
         Some(ImageFit::Contain)
@@ -1377,7 +1377,7 @@ fn functional_task_aborts_surface_after_widget_teardown() {
 
     // A worker commits through the lossless path while the UI thread tears
     // the widget down: the bounded send still succeeds, and the UI thread
-    // must surface an abort instead of swallowing the commit (ASYNC-009).
+    // must surface an abort instead of swallowing the commit.
     let worker_proxy = proxy.clone();
     let worker_token = token.clone();
     let worker = std::thread::spawn(move || {
@@ -1778,7 +1778,7 @@ fn functional_close_guard_run_with_confirms_before_closing_on_mock() {
     });
 }
 
-/// One canonical setter per [`WidgetProperty`] row (THEOREM-001).
+/// One canonical setter per [`WidgetProperty`] row.
 ///
 /// Shared by the guard matrix, the unknown-id sweep, and the transactional
 /// refusal tests, so those views of the contract cannot drift apart.
@@ -1907,7 +1907,7 @@ fn setter_for(property: WidgetProperty) -> Setter {
 /// asserts the exhaustive runtime contract: kinds outside the row fail with
 /// `UnsupportedWidget` naming the setter, and kinds inside the row never fail
 /// with a kind error. A drifted `matches!` list or a stale table row therefore
-/// fails this test instead of shipping. With THEOREM-001 the matrix
+/// fails this test instead of shipping. With the matrix
 /// also asserts the refusal path is transactional (no mutation on either
 /// side) and that the shared spec mirrors the Mock native record exactly.
 #[test]
@@ -1955,7 +1955,7 @@ fn functional_setter_guard_matrix_follows_applicability_table() {
     }
 }
 
-/// THEOREM-001: every property setter refuses an unknown widget id
+/// Every property setter refuses an unknown widget id
 /// with the typed `WidgetNotFound` error and mutates nothing while doing so.
 #[test]
 fn functional_unknown_ids_are_rejected_transactionally_across_all_setters() {
@@ -2004,7 +2004,7 @@ impl Lcg {
     }
 }
 
-/// THEOREM-001: the tree stays a strict forest (every parent link is
+/// The tree stays a strict forest (every parent link is
 /// live, no self-links, no cycles) and the shared spec mirrors the Mock
 /// native record exactly for every live widget.
 fn assert_tree_contract(ui: &Ui<MockBackend>, live: &[WidgetId]) {
@@ -2404,7 +2404,7 @@ fn canvas_surface_presentation_is_monotonic_and_tear_free() {
     assert_eq!(ui.backend().last_canvas_surface(), Some(&surface2));
 }
 
-/// EVENT-009: the physical-to-logical input isomorphism round-trips
+/// The physical-to-logical input isomorphism round-trips
 /// through the shared model and the Mock reference lane. A display fixture
 /// with a 125 % scale makes `Ui::logical_pointer_projection` invert the OS
 /// scaling matrix (physical -> logical), while a lane with no fixture reports
@@ -2458,7 +2458,7 @@ fn functional_logical_pointer_projection_round_trips_on_mock() {
     );
 }
 
-/// EVENT-009: pointer input is isomorphic across lanes — the shared
+/// Pointer input is isomorphic across lanes — the shared
 /// `Ui` inverts the display scale before dispatch, so an app hit-tests against
 /// the same logical space the layout engine lays out on every backend. A lane that reports
 /// physical pixels (Win32 under Per-Monitor v2, simulated here by a Mock
@@ -2526,7 +2526,7 @@ fn functional_pointer_events_arrive_in_the_logical_space() {
     );
 }
 
-/// CAP-024: Calendar widget model round-trips on the Mock reference lane,
+/// Calendar widget model round-trips on the Mock reference lane,
 /// single/range/multiple selection modes update state deterministically,
 /// min/max date clamping rejects out-of-bounds clicks, and events are queued
 /// only for user interactions (programmatic updates remain silent).
@@ -3492,7 +3492,7 @@ fn functional_toolbar_accessible_names_round_trip_to_the_backend() {
 
     let tools = vec![
         // Icon-only tool: the visible text is empty, so the accessible name
-        // comes from the explicit label (DEFENSE2-003).
+        // comes from the explicit label.
         ToolbarItem::Tool(
             ToolSpec::new(ToolId(1), "")
                 .with_icon(IconRole::Save)
@@ -3616,7 +3616,7 @@ fn functional_autoclose_env_contract_bounds_a_mock_run() {
     // The capture and smoke runners export the app-specific variable plus the
     // shared fallback for every example they launch (see
     // `scripts/capture_macos_screenshots.sh`), so the library bootstrap has to
-    // answer the same names without any script change (MACOS-EX-003b).
+    // answer the same names without any script change.
     fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
         let map: std::collections::HashMap<String, String> = pairs
             .iter()

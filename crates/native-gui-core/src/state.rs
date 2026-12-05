@@ -5,7 +5,7 @@ type Listener<T> = Box<dyn Fn(&T)>;
 
 /// A reactive signal that notifies listeners when its value changes.
 ///
-/// # Bridging signals to the UI thread (DX-005, `async` feature)
+/// # Bridging signals to the UI thread (`async` feature)
 ///
 /// `Signal` is UI-thread-only (`Rc` internals, not `Send`) and listeners run
 /// synchronously inside [`Signal::set`]/[`Signal::update`]. To drive widgets

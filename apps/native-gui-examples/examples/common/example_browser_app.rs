@@ -429,7 +429,7 @@ impl ExampleBrowser {
         }
         // `open` has no wasm32 build (it spawns a host process). The
         // Web/TUI lanes still compile this shared app so their captures can
-        // report an honest refusal instead of failing to build.
+        // report a clear refusal instead of failing to build.
         #[cfg(not(target_arch = "wasm32"))]
         let message = match open::that_detached(path) {
             Ok(()) => format!("Opened {label}"),

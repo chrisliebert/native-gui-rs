@@ -55,7 +55,7 @@ fn e2e_win32_button_uses_native_click_and_refuses_unmapped_actions() {
     driver.ui_mut().remove(window).unwrap();
 }
 
-/// THEOREM-001b: Win32 native contract verification.
+/// Win32 native contract verification.
 ///
 /// Asserts that the Win32 backend honors the refusal taxonomy and tree invariants
 /// without crashing or corrupting the OS native record. Shared logic is exhaustively
@@ -112,7 +112,7 @@ fn win32_native_contract_invariants() {
     );
 }
 
-/// CAP-006: Win32 system tray contract.
+/// Win32 system tray contract.
 ///
 /// The phases that touch the shell are host-gated (a Windows host without a
 /// notification area must refuse, not panic); the capability gate and the
@@ -215,7 +215,7 @@ fn win32_system_tray_contract() {
         Err(GuiError::WidgetNotFound(424_242))
     ));
 
-    // Pixel swap (CAP-006): valid RGBA raster updates spec and backend.
+    // Pixel swap: valid RGBA raster updates spec and backend.
     let valid_rgba = [0, 0, 255, 255].repeat(4); // 2x2 blue raster
     ui.set_tray_icon_icon(tray_id, Some(valid_rgba.clone()))
         .expect("update tray icon pixels");

@@ -1,8 +1,8 @@
 //! File-operation UI helpers shared by the GUI shell and the mock walkthrough.
 //!
-//! This module (FS-004) is deliberately self-contained: it
+//! This module is deliberately self-contained: it
 //! builds dialog widgets and formatting helpers against the public `Ui` API
-//! only, so `gui_file_manager.rs` (owned by FS-003) can consume it
+//! only, so `gui_file_manager.rs` can consume it
 //! without this module knowing anything about the shell's widget graph.
 
 #![allow(dead_code)]
@@ -73,7 +73,7 @@ pub fn folder_label(path: &Path) -> String {
         .unwrap_or_else(|| path.to_str().unwrap_or("/").to_owned())
 }
 
-/// Composes the sidebar rows (GH-025 / FS-316): the standard quick places
+/// Composes the sidebar rows (GH-025): the standard quick places
 /// (only directories that exist), then user bookmarks.
 ///
 /// Home is labeled "Home" and follows the session's Home folder, so the
@@ -106,7 +106,7 @@ pub fn place_rows(home: &Path, bookmarks: &[PathBuf]) -> Vec<Place> {
     rows
 }
 
-/// Resolves a drop on the places list (FS-317): the row actually dropped on,
+/// Resolves a drop on the places list: the row actually dropped on,
 /// validated as an existing directory. Returns `None` when the row is out of
 /// range or not a folder, so a stray drop is ignored instead of moving files
 /// somewhere unintended (the old shell always moved to Home).
@@ -361,7 +361,7 @@ pub struct DialogWidgets {
     message_text: RefCell<String>,
     mode: Cell<DialogMode>,
     size: Cell<(i32, i32)>,
-    /// Whether the dialog is currently shown (FS-312). Interior mutability
+    /// Whether the dialog is currently shown. Interior mutability
     /// keeps the shared helpers' `&DialogWidgets` signatures, so the shell
     /// can ask the dialog whether Escape and Enter belong to it.
     visible: Cell<bool>,
@@ -386,7 +386,7 @@ impl DialogWidgets {
 ///
 /// The window starts with its own title ("File Manager dialog") so it is
 /// never mistaken for the main window; each presentation sets the specific
-/// title (FS-319).
+/// title.
 pub fn build_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<DialogWidgets> {
     let window = ui.create(WidgetKind::Window, Some("File Manager dialog"))?;
     let container = ui.create(WidgetKind::Container, None)?;
@@ -425,7 +425,7 @@ pub fn build_dialog<B: Backend>(ui: &mut Ui<B>) -> GuiResult<DialogWidgets> {
     Ok(dialog)
 }
 
-/// Presents the shared dialog as a prompt (FS-312): title, message, and an
+/// Presents the shared dialog as a prompt: title, message, and an
 /// editable input pre-filled with `prefill`, plus OK/Cancel.
 ///
 /// Focus moves into the input so typing lands in the field, Enter submits
@@ -454,7 +454,7 @@ pub fn show_dialog<B: Backend>(
     Ok(())
 }
 
-/// Presents the shared dialog as a prompt (FS-312): title, message, and an
+/// Presents the shared dialog as a prompt: title, message, and an
 /// editable input pre-filled with `prefill`, plus OK/Cancel. Alias for [`show_dialog`].
 pub fn show_prompt<B: Backend>(
     ui: &mut Ui<B>,
@@ -466,7 +466,7 @@ pub fn show_prompt<B: Backend>(
     show_dialog(ui, dialog, title, message, prefill)
 }
 
-/// Presents a confirmation (FS-319): title, message, and OK/Cancel with no
+/// Presents a confirmation: title, message, and OK/Cancel with no
 /// input field - the blank input prompts show is hidden, and focus sits on
 /// OK so the keyboard can confirm.
 pub fn show_confirm<B: Backend>(
@@ -494,7 +494,7 @@ pub fn show_confirm<B: Backend>(
     Ok(())
 }
 
-/// Presents a delete confirmation dialog (FS-319): title "Delete", message,
+/// Presents a delete confirmation dialog: title "Delete", message,
 /// and action buttons "Delete" and "Cancel" with focus on "Delete".
 pub fn show_delete_confirm<B: Backend>(
     ui: &mut Ui<B>,
@@ -506,7 +506,7 @@ pub fn show_delete_confirm<B: Backend>(
     Ok(())
 }
 
-/// Presents a message (FS-319): title, message, and a single OK button -
+/// Presents a message: title, message, and a single OK button -
 /// About and Properties need no input and no cancel.
 pub fn show_message<B: Backend>(
     ui: &mut Ui<B>,
@@ -641,7 +641,7 @@ fn dialog_char_width(character: char) -> usize {
 
 /// Like [`show_dialog`], but selects the `(start, end)` character range in
 /// the input after focusing it — the rename prompt selects the basename
-/// (FS-312) so typing replaces the name and keeps the extension.
+/// so typing replaces the name and keeps the extension.
 pub fn show_dialog_with_selection<B: Backend>(
     ui: &mut Ui<B>,
     dialog: &DialogWidgets,
@@ -661,7 +661,7 @@ pub fn hide_dialog<B: Backend>(ui: &mut Ui<B>, dialog: &DialogWidgets) -> GuiRes
 }
 
 /// Character range selected when the rename prompt opens: the basename
-/// (everything before the final extension), Explorer-style (FS-312).
+/// (everything before the final extension), Explorer-style.
 ///
 /// A leading dot (`.bashrc`), a missing extension, and a trailing dot all
 /// keep the whole name selected, so the range never selects nothing.
@@ -674,7 +674,7 @@ pub fn basename_selection(name: &str) -> (usize, usize) {
     (0, stem)
 }
 
-/// Normalizes the backend key spellings for one logical key (FS-312):
+/// Normalizes the backend key spellings for one logical key:
 /// Win32 reports `U+XXXX` virtual-key codes, GTK reports GDK names
 /// (`"Return"`, `"Escape"`), and Cocoa reports the raw control character.
 fn normalize_key(key: &str) -> String {
@@ -746,7 +746,7 @@ mod tests {
         );
     }
 
-    /// FS-319: one shared dialog serves three presentations - prompt (input
+    /// One shared dialog serves three presentations - prompt (input
     /// focused), confirm (no input, OK focused), message (OK only) - each
     /// with its own window title.
     #[test]

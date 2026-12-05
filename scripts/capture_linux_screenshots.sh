@@ -2,7 +2,7 @@
 # Automated Linux (GTK4) GUI Screenshot Capture Script for Native GUI.
 # Captures native GTK4 screenshots for widgets, applications, and demos.
 #
-# Contamination guard (CAPTURE-001): captures are always taken from a headless
+# Contamination guard: captures are always taken from a headless
 # Xvfb display and cropped to the launched example's own top-level window:
 #   1. the script re-executes itself under xvfb-run and refuses to run without
 #      it, so an editor/terminal window on a live desktop can never be captured,
@@ -655,7 +655,7 @@ prepare_batch_renamer_fixture() {
   touch -t 202401010000.00 "${fixture}" "${fixture}"/*.txt
 }
 
-# GALLERY-021: `gui_photo_gallery` scans a folder pinned through
+# `gui_photo_gallery` scans a folder pinned through
 # `NATIVE_GUI_GALLERY_FOLDER`; seed the same deterministic sample set the
 # Windows and macOS lanes use (scripts/make_gallery_samples.py) so
 # the Linux cell shows the gallery instead of the empty-library state and

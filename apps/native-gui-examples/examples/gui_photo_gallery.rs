@@ -1,4 +1,4 @@
-//! Native photo gallery shell (PG-112).
+//! Native photo gallery shell.
 //!
 //! Requires `--features gtk-backend` on Linux or `--features windows-backend`
 //! on Windows. The shell is deliberately thin: menus, toolbar, sidebar
@@ -7,7 +7,7 @@
 //! backend-agnostic command layer), which owns the model mutations and the
 //! shell text. The paged thumbnail grid landed, the inspector
 //! pane (preview, metadata, rating/favorite controls, filter counts), and the full-area viewer plus
-//! slideshow (PG-113, keyboard map,
+//! slideshow (keyboard map,
 //! controls hiding, bounded polling ticks). `NATIVE_GUI_GALLERY_SELF_DEMO`
 //! (`viewer` or `slideshow`) opens that pane at startup for capture tooling,
 //! and `NATIVE_GUI_GALLERY_FOLDER=<dir>` pins the scanned folder so screenshot runs
@@ -123,7 +123,7 @@ fn main() {
         /// Favorite flag for the selection (explicit value: the checkbox
         /// syncs programmatically and must not echo back as a toggle).
         SetFavorite(bool),
-        /// Viewer/slideshow or grid-navigation command (PG-113).
+        /// Viewer/slideshow or grid-navigation command.
         Shell(ShellCommand),
         /// `Ctrl+F`: moves focus to the search input.
         FocusSearch,
@@ -414,7 +414,7 @@ fn main() {
 
     /// Renders the inspector pane: the selection preview, metadata
     /// labels, rating stars and favorite state, and the library-wide filter
-    /// counts. The preview reuses the PG-111 thumbnail pipeline, so it is
+    /// counts. The preview reuses the thumbnail pipeline, so it is
     /// ready whenever the tile thumbnail has been produced.
     #[allow(clippy::too_many_arguments)]
     fn render_inspector<B: Backend>(
@@ -486,7 +486,7 @@ fn main() {
         *preview_id = Some(id);
     }
 
-    /// Widget handles of the viewer pane (PG-113).
+    /// Widget handles of the viewer pane.
     struct ViewerPane {
         pane: WidgetId,
         grid: WidgetId,
@@ -501,7 +501,7 @@ fn main() {
         inspector: WidgetId,
     }
 
-    /// Renders the full-area viewer (PG-113): swaps the grid for the viewer
+    /// Renders the full-area viewer: swaps the grid for the viewer
     /// pane, hides the controls during playback, binds the viewed photo,
     /// applies the fit, and shows the hint/error labels. Returns true when
     /// the backend cannot apply the requested 1:1 fit so the host can return
@@ -901,7 +901,7 @@ fn main() {
     ui.set_accessible_name(loop_check, "Loop slideshow")
         .expect("loop name");
 
-    // --- Viewer pane (PG-113) -------------------------------------------
+    // --- Viewer pane -------------------------------------------
     let viewer_pane = ui
         .create(WidgetKind::Container, None)
         .expect("create viewer pane");
@@ -1308,7 +1308,7 @@ fn main() {
     }
     // Smoke hook: `NATIVE_GUI_GALLERY_SELF_DEMO=viewer` opens the viewer and
     // `=slideshow` starts playback after the initial scan, so capture tooling
-    // can evidence the PG-113 pane without input automation.
+    // can evidence the pane without input automation.
     match std::env::var("NATIVE_GUI_GALLERY_SELF_DEMO").as_deref() {
         Ok("viewer") => {
             let _ = state.apply(&store, ShellCommand::OpenViewer);
@@ -1677,7 +1677,7 @@ fn main() {
                 }
                 Action::About => {
                     notice = Some(
-                        "native-gui photo gallery (PG-110..PG-112); headless walkthrough: mock_photo_gallery"
+                        "native-gui photo gallery; headless walkthrough: mock_photo_gallery"
                             .to_owned(),
                     );
                     dirty = true;
@@ -1957,7 +1957,7 @@ fn main() {
             }
         }
 
-        // Slideshow timing (PG-113): the UI loop polls a deadline; prompt
+        // Slideshow timing: the UI loop polls a deadline; prompt
         // background wake-ups on GTK/Cocoa are not available yet, so the bounded
         // polling fallback documented in the PRD stays in place.
         if state.slideshow_playing() {

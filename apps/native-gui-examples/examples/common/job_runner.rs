@@ -1909,7 +1909,7 @@ mod polish_tests {
             );
             assert!(
                 r.height >= min_button_h,
-                "B-1721: {name} height {} < {min_button_h} would clip GTK4 Adwaita GtkButton bottom border",
+                "{name} height {} < {min_button_h} would clip GTK4 Adwaita GtkButton bottom border",
                 r.height
             );
             assert!(
@@ -1935,7 +1935,7 @@ mod polish_tests {
             );
             assert!(
                 r.height >= min_button_h,
-                "B-1721: {name} height {} < {min_button_h} would clip GTK4 Adwaita GtkButton bottom border",
+                "{name} height {} < {min_button_h} would clip GTK4 Adwaita GtkButton bottom border",
                 r.height
             );
             assert!(
@@ -2163,7 +2163,7 @@ mod polish_tests {
             }
             if bounds.y() < -0.5 || bounds.y() + bounds.height() > scroller_h as f32 + 0.5 {
                 failures.push(format!(
-                    "B-1721: GTK button {label:?} vertical bounds {}..{} clipped by parent ScrolledWindow height {scroller_h}",
+                    "GTK button {label:?} vertical bounds {}..{} clipped by parent ScrolledWindow height {scroller_h}",
                     bounds.y(),
                     bounds.y() + bounds.height()
                 ));

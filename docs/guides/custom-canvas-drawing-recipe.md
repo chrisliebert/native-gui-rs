@@ -1,7 +1,7 @@
 # Custom Canvas Drawing and Animation Recipe
 
-> Architectural Contract: [DRAW-002 Canvas API RFC](../design/canvas-api-rfc.md)  
-> Decision Specifications: DRAW-004 Retained Display-List Core · DRAW-009 Canvas Damage Scheduling  
+> Architectural Contract: [Canvas API RFC](../design/canvas-api-rfc.md)  
+> Decision Specifications: Retained Display-List Core · Canvas Damage Scheduling  
 
 While standard native widgets (buttons, text inputs, splitters, tree views) provide the shell of desktop applications, specialized domains—such as data visualizers, CAD viewports, node graph editors, digital audio workstations, oscilloscope monitors, and vector illustration tools—require a dedicated, high-performance 2D drawing canvas.
 
@@ -588,21 +588,21 @@ impl AnimatedCanvasApp {
 
 ---
 
-## 7. Next-Generation Architecture: DRAW-004 & DRAW-009
+## 7. Next-Generation Architecture: Display Lists and Damage Scheduling
 
 Two canvas architecture design specifications cover retained vector recording and dirty-region scheduling:
 
-### DRAW-004: Retained Display-List Core
+### Retained Display-List Core
 
-Specified under internal design decision DRAW-004 (a design contract beyond the current `CanvasScene`, `CanvasPrimitive`, `CanvasRect`, and `CanvasSurface` surface API in `crates/native-gui-core/src/widgets.rs`), the vector-recorder design covers:
+Specified under an internal design decision (a design contract beyond the current `CanvasScene`, `CanvasPrimitive`, `CanvasRect`, and `CanvasSurface` surface API in `crates/native-gui-core/src/widgets.rs`), the vector-recorder design covers:
 - **Owned `f32` Geometry:** Native `Point`, `Size`, `Rect`, `RoundedRect`, `Ellipse`, and `Affine` transform matrices.
 - **Arbitrary Vector Paths:** Bezier curves (`MoveTo`, `LineTo`, `QuadTo`, `CubicTo`, `Close`) with non-zero and even-odd fill rules.
 - **Affine Matrix State Stack:** Transform nesting with statically-balanced `with_save(|draw| ...)` scopes.
 - **Linear & Radial Gradients:** Multi-stop color interpolation with normalized offsets.
 
-### DRAW-009: Canvas Damage Scheduling
+### Canvas Damage Scheduling
 
-Specified under design decision DRAW-009 and implemented in `crates/native-gui-core/src/canvas.rs` (`CanvasDamage`, `CanvasDamageAccumulator`, `CanvasStrokeCoalescingPolicy`), dirty-rect scheduling provides:
+Specified under design decision and implemented in `crates/native-gui-core/src/canvas.rs` (`CanvasDamage`, `CanvasDamageAccumulator`, `CanvasStrokeCoalescingPolicy`), dirty-rect scheduling provides:
 - **`CanvasDamage::Rect(CanvasRect)`:** When only a cursor, dragging handle, or single chart point moves, applications invalidate a localized bounding box instead of the full surface.
 - **Damage Coalescing:** The backend merges adjacent damage rectangles within a single frame tick, reducing rasterization overhead on complex vector diagrams by up to 10×.
 

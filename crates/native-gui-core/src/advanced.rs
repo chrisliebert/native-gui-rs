@@ -1,6 +1,6 @@
-//! Advanced-control substrate (ADV-002b).
+//! Advanced-control substrate.
 //!
-//! The skeleton the ADV-002 RFC (`docs/spikes/advanced-control-architecture-rfc.md`)
+//! The skeleton the advanced-control RFC (`docs/spikes/advanced-control-architecture-rfc.md`)
 //! specifies: the single defaulted base-`Backend` hosting hook, runtime
 //! capability records with engine reporting, per-`Ui` [`OperationId`]
 //! correlation, one-shot default-deny [`DecisionToken`]s with diagnostics
@@ -23,7 +23,7 @@ use crate::WidgetId;
 #[cfg(feature = "property-grid")]
 use crate::properties::{PropertyId, PropertyModel, PropertyValue};
 
-/// The feature-gated advanced-control families (ADV-002).
+/// The feature-gated advanced-control families.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum AdvancedFamily {
@@ -68,12 +68,12 @@ pub struct AdvancedHostCapabilities {
     pub portable: bool,
     /// Native engine backing the family, when one is used.
     pub engine: Option<EngineInfo>,
-    /// Policy-decision diagnostics counters for the family (ADV-002 §8).
+    /// Policy-decision diagnostics counters for the family.
     pub decisions: DecisionCounters,
 }
 
 impl AdvancedHostCapabilities {
-    /// The honest default for lanes that cannot host a family.
+    /// The default for lanes that cannot host a family.
     pub const fn unsupported() -> Self {
         Self {
             supported: false,
@@ -97,7 +97,7 @@ pub enum DecisionOutcome {
     },
 }
 
-/// Per-family diagnostics counters for policy decisions (ADV-002 §8).
+/// Per-family diagnostics counters for policy decisions.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct DecisionCounters {
     /// Policy requests presented to the application.
@@ -141,7 +141,7 @@ impl DecisionCounters {
     }
 }
 
-/// One-shot, default-deny policy decision handle (ADV-002 §8).
+/// One-shot, default-deny policy decision handle.
 ///
 /// The token is produced by a family when it needs an application decision
 /// (navigation, permission, download, validation veto). `decide` consumes the
@@ -185,7 +185,7 @@ impl DecisionToken {
     }
 }
 
-/// Opaque correlation id for asynchronous family operations (ADV-002 §7).
+/// Opaque correlation id for asynchronous family operations.
 ///
 /// Allocated by [`Ui`] (monotonic per instance) so two backends in one
 /// process cannot collide; apps never mint ids.
@@ -215,13 +215,13 @@ impl<B: Backend> Ui<B> {
     }
 
     /// Cancels a pending operation; reports `false` for unknown or already
-    /// finished ids (best-effort cancellation, ADV-002 §7).
+    /// finished ids (best-effort cancellation §7).
     pub fn cancel_operation(&mut self, id: OperationId) -> bool {
         self.pending_operations.remove(&id)
     }
 
     /// Marks an operation completed; reports `false` for stale ids, which
-    /// callers ignore instead of erroring (ADV-002 §7).
+    /// callers ignore instead of erroring.
     pub fn complete_operation(&mut self, id: OperationId) -> bool {
         self.pending_operations.remove(&id)
     }
@@ -236,7 +236,7 @@ impl<B: Backend> Ui<B> {
     }
 }
 
-/// Runtime capability record for the `property-grid` family (ADV-002 §6).
+/// Runtime capability record for the `property-grid` family.
 #[cfg(feature = "property-grid")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PropertyGridCapabilities {
@@ -252,7 +252,7 @@ pub struct PropertyGridCapabilities {
     pub virtualization: bool,
 }
 
-/// Feature-gated backend contract for the PropertyGrid family (ADV-002 §5).
+/// Feature-gated backend contract for the PropertyGrid family.
 ///
 /// Methods mirror the RFC: capability reporting, model binding, value
 /// application for one node, and a coalesced refresh. Operation ids are
@@ -276,7 +276,7 @@ pub trait PropertyGridBackend: Backend {
 
 #[cfg(feature = "property-grid")]
 impl<B: Backend + PropertyGridBackend> Ui<B> {
-    /// Reports the backend's PropertyGrid capabilities (ADV-002 §6).
+    /// Reports the backend's PropertyGrid capabilities.
     pub fn property_grid_capabilities(&self) -> PropertyGridCapabilities {
         self.backend().property_grid_capabilities()
     }
@@ -305,7 +305,7 @@ impl<B: Backend + PropertyGridBackend> Ui<B> {
         self.backend_mut().set_property_value(host, id, value)
     }
 
-    /// Opens a coalescing batch scope (ADV-002 §9).
+    /// Opens a coalescing batch scope.
     ///
     /// Queued mutations apply to the bound model on commit, one backend call
     /// per distinct node plus one refresh per affected host.
@@ -320,7 +320,7 @@ impl<B: Backend + PropertyGridBackend> Ui<B> {
     }
 }
 
-/// A coalescing mutation scope for the PropertyGrid family (ADV-002 §9).
+/// A coalescing mutation scope for the PropertyGrid family.
 #[cfg(feature = "property-grid")]
 pub struct BatchScope<'a, B: Backend + PropertyGridBackend> {
     ui: &'a mut Ui<B>,
@@ -447,7 +447,7 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_host_capabilities_are_honest_defaults() {
+    fn unsupported_host_capabilities_default_to_none() {
         let caps = AdvancedHostCapabilities::unsupported();
         assert!(!caps.supported);
         assert!(!caps.portable);

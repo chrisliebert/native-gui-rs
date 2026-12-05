@@ -1,4 +1,4 @@
-//! Shell command/state layer for the photo gallery (PG-112).
+//! Shell command/state layer for the photo gallery.
 //!
 //! The native shells (`gui_photo_gallery`) forward every user intent - menu
 //! items, toolbar buttons, sidebar collections, the page list, search and
@@ -63,7 +63,7 @@ pub enum ShellCommand {
     ShowRecentlyModified,
     /// Tile fit mode for the thumbnail grid.
     SetTileFit(ImageFit),
-    /// Opens the full-area viewer at the selection (PG-113).
+    /// Opens the full-area viewer at the selection.
     OpenViewer,
     /// `Esc`: exits the slideshow first; otherwise closes the viewer and
     /// returns to the viewed photo.
@@ -93,7 +93,7 @@ pub struct ShellEffects {
     pub scan: Option<PathBuf>,
     /// True when the visible projection, page, or selection could have moved.
     pub dirty: bool,
-    /// True when the viewer/slideshow pane needs re-rendering (PG-113).
+    /// True when the viewer/slideshow pane needs re-rendering.
     pub viewer: bool,
 }
 
@@ -283,7 +283,7 @@ pub fn sort_index(sort: SortKey) -> usize {
 }
 
 /// Slideshow interval choices (seconds) for the inspector combo and the
-/// View menu (PG-113).
+/// View menu.
 pub const SLIDESHOW_INTERVALS: [u32; 3] = [2, 5, 10];
 
 /// ComboBox creation label for the interval combo (`2 s|5 s|10 s`).
@@ -494,7 +494,7 @@ pub fn nav_key(key: &str, ctrl: bool) -> Option<NavKey> {
     }
 }
 
-/// One key-driven intent (PG-113). Store-backed intents (`Rate`,
+/// One key-driven intent. Store-backed intents (`Rate`,
 /// `ToggleFavorite`) are applied by the host through
 /// [`ShellState::rate_selection`] / [`ShellState::set_favorite_selection`].
 #[derive(Debug, Clone, PartialEq)]
@@ -517,7 +517,7 @@ pub struct ShellState {
     pub tile_fit: ImageFit,
     /// Count of unreadable / corrupt files discovered during thumbnail loading.
     pub unreadable_count: usize,
-    /// Slideshow interval used by the next start (PG-113).
+    /// Slideshow interval used by the next start.
     pub slideshow_interval: u32,
     /// Whether the slideshow loops when it reaches the end.
     pub slideshow_loop: bool,
@@ -819,7 +819,7 @@ impl ShellState {
         !matches!(self.model.filter, Filter::All) || self.model.sort == SortKey::Rating
     }
 
-    /// True when the full-area viewer is open (PG-113).
+    /// True when the full-area viewer is open.
     pub fn viewer_open(&self) -> bool {
         self.model.viewer.is_some()
     }

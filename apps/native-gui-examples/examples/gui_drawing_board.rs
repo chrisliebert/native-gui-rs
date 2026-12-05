@@ -1,12 +1,12 @@
-//! Native paint application shell (PA-101b).
+//! Native paint application shell.
 //!
 //! MS Paint-style editor built on the shared API: a toolbar with tools, brush
 //! size and a palette; a `Canvas` that displays the document through
 //! `Ui::set_canvas_surface`; pointer painting mapped to image pixels; menus,
 //! shortcuts, and a status line. The pixel engine lives in
-//! `examples/common/paint_core.rs` (PA-100) and the command layer — shortcut
+//! `examples/common/paint_core.rs` and the command layer — shortcut
 //! map, save decisions, shell text, refresh policy, close guard — in
-//! `examples/common/paint_shell_core.rs` (PA-101e), so this shell stays a
+//! `examples/common/paint_shell_core.rs`, so this shell stays a
 //! thin renderer; design: `docs/prds/prd-paint-app.md`.
 //!
 //! Smoke self-demo (used by verification and CI):
@@ -1968,7 +1968,7 @@ fn handle_menu(
     } else if item_id == item_about {
         let _ = ui.set_text(
             status,
-            "Drawing Board — native drawing editor on Native GUI (PA-101b)",
+            "Drawing Board — native drawing editor on Native GUI",
         );
         return;
     }
@@ -2091,7 +2091,7 @@ fn handle_drop<B: Backend>(
     }
 }
 
-/// Closes the window, consulting the close guard (PA-105): clean
+/// Closes the window, consulting the close guard: clean
 /// documents close immediately, dirty ones ask first (Yes approves the
 /// close, No keeps the window open). Menu Exit and the window's X button
 /// share this path.
@@ -2205,12 +2205,12 @@ mod layout_tests {
         assert_eq!(
             ui.widget(shell.status).and_then(|spec| spec.parent),
             Some(shell.status_bar),
-            "B-1696: status label is hosted inside status_bar"
+            "status label is hosted inside status_bar"
         );
         assert_eq!(
             status_bar_spec.parent,
             Some(shell.root),
-            "B-1462: status_bar is attached directly to non-scrolling root"
+            "status_bar is attached directly to non-scrolling root"
         );
         assert_eq!(status_bar_rect.x, 0.0);
         assert_eq!(
@@ -2219,12 +2219,12 @@ mod layout_tests {
         );
         assert!(
             status_rect.x >= 8.0 && status_win_x >= 8.0,
-            "B-1696: status label must be inset from the left window edge (x >= 8), got parent_x={}, win_x={status_win_x}",
+            "status label must be inset from the left window edge (x >= 8), got parent_x={}, win_x={status_win_x}",
             status_rect.x
         );
         assert!(
             status_rect.x + status_rect.width <= status_bar_rect.width - 8.0,
-            "B-1696: status label keeps trailing horizontal inset inside status_bar: status={status_rect:?}, bar={status_bar_rect:?}"
+            "status label keeps trailing horizontal inset inside status_bar: status={status_rect:?}, bar={status_bar_rect:?}"
         );
         assert!(
             status_rect.width >= 1200.0 && status_rect.height >= 20.0,
@@ -2233,12 +2233,12 @@ mod layout_tests {
         assert!(
             !has_scrolling_ancestor(&ui, shell.status)
                 && !has_scrolling_ancestor(&ui, shell.status_bar),
-            "B-1462: status_bar and status label must remain outside any scrolling container"
+            "status_bar and status label must remain outside any scrolling container"
         );
         assert!(
             !has_scrolling_ancestor(&ui, shell.toolbar)
                 && !has_scrolling_ancestor(&ui, shell.palette_row),
-            "B-1462: toolbar and palette_row must remain outside any scrolling container"
+            "toolbar and palette_row must remain outside any scrolling container"
         );
         assert_eq!(scroll_rect.x, 0.0, "scroll viewport stays flush at x=0");
         assert_eq!(
@@ -2313,7 +2313,7 @@ mod layout_tests {
         assert_eq!(
             toolbar_spec.container_wrap,
             Some(ContainerWrap::Wrap),
-            "B-1720: toolbar must enable wrapping so wide native controls never clip Open Image"
+            "toolbar must enable wrapping so wide native controls never clip Open Image"
         );
         let palette_spec = ui.widget(shell.palette_row).expect("palette spec");
         assert_eq!(
@@ -2324,7 +2324,7 @@ mod layout_tests {
         assert!(
             !has_scrolling_ancestor(&ui, shell.toolbar)
                 && !has_scrolling_ancestor(&ui, shell.palette_row),
-            "B-1462: chrome containers remain outside any scrolling container"
+            "chrome containers remain outside any scrolling container"
         );
 
         let root_rect = ui.layout_rect(shell.root).expect("root rect");
@@ -2346,7 +2346,7 @@ mod layout_tests {
             let rect = ui.layout_rect(id).expect(name);
             assert!(
                 rect.width >= min_w,
-                "B-1335: {name} width {} must preserve >= {min_w}",
+                "{name} width {} must preserve >= {min_w}",
                 rect.width
             );
         }
@@ -2354,7 +2354,7 @@ mod layout_tests {
             let rect = ui.layout_rect(*id).expect("tool rect");
             assert!(
                 rect.width >= 40.0,
-                "B-1335: tool[{idx}] width {} must preserve >= 40.0",
+                "tool[{idx}] width {} must preserve >= 40.0",
                 rect.width
             );
         }
@@ -2422,11 +2422,11 @@ mod layout_tests {
         );
         assert!(
             open_rect.y > new_rect.y,
-            "B-1720: open_chooser must wrap below row 1 when row width is constrained (new={new_rect:?}, open={open_rect:?})"
+            "open_chooser must wrap below row 1 when row width is constrained (new={new_rect:?}, open={open_rect:?})"
         );
         assert!(
             open_rect.x >= 0.0 && open_rect.x + open_rect.width <= narrow_root.width + 0.5,
-            "B-1720: wrapped open_chooser must fit within narrow root ({}), got {open_rect:?}",
+            "wrapped open_chooser must fit within narrow root ({}), got {open_rect:?}",
             narrow_root.width
         );
         let mut narrow_boxes = Vec::new();
@@ -2629,11 +2629,11 @@ mod layout_tests {
             .expect("open_chooser compute_bounds");
         assert!(
             open_bounds.width() >= 135.0 && open_bounds.height() >= 30.0,
-            "B-1720: open_chooser collapsed on GTK4: {open_bounds:?}"
+            "open_chooser collapsed on GTK4: {open_bounds:?}"
         );
         assert!(
             open_bounds.x() >= 0.0 && open_bounds.x() + open_bounds.width() <= content_w + 0.5,
-            "B-1720: open_chooser ({open_bounds:?}) overflows GTK4 window width ({content_w})"
+            "open_chooser ({open_bounds:?}) overflows GTK4 window width ({content_w})"
         );
 
         let toolbar_box = parent_gtk_box(&open_widget).expect("toolbar GtkBox");
@@ -2653,7 +2653,7 @@ mod layout_tests {
             );
             assert!(
                 x >= 0.0 && x + w <= content_w + 0.5,
-                "B-1720: GTK4 toolbar child {i} overflows window width ({content_w}): x={x}, w={w}"
+                "GTK4 toolbar child {i} overflows window width ({content_w}): x={x}, w={w}"
             );
             assert!(
                 y >= toolbar_bounds.y() - 0.5
@@ -2717,7 +2717,7 @@ mod layout_tests {
             .expect("status compute_bounds");
         assert!(
             status_bounds.x() >= 8.0,
-            "B-1696: GTK4 status label must keep x >= 8 inset, got {:?}",
+            "GTK4 status label must keep x >= 8 inset, got {:?}",
             status_bounds
         );
         assert!(

@@ -44,7 +44,7 @@ CONTRACT_FILES = ("contract-v1.md", "contract-v1.json")
 #: report, so drift is caught before a campaign. Procedure:
 #: scripts/benchmarks/reporting/README.md, "Re-pinning the frozen contract".
 FROZEN_HASHES = {
-    "contract-v1.md": "ba3546f6db3dcc6d4bb4e0be699d3d6aa4125c294d54700e6ef07573d52fbfee",
+    "contract-v1.md": "7990dd54b0bdcfcdefff6672a429bf79c5364638714584242fb04d2f037d3079",
     "contract-v1.json": "c1bafc6e940aadd4dc77e96b54c8daeb5de1d95f2a3a19edccb5d6f6bd31a19e",
 }
 REPIN_COMMAND = "python3 scripts/benchmarks/reporting/report.py --print-hashes"

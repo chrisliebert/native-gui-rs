@@ -50,7 +50,7 @@
     powershell -NoProfile -File scripts\check_stale_target_processes.ps1 -Kill
 
 .NOTES
-    TOOL-002. Windows-only by nature (the LNK1104 lock class); lanes on
+    Windows-only by nature (the LNK1104 lock class); lanes on
     WSL/Linux hit the same hazard as "Text file busy" and use
     `pkill -f 'target/debug/examples'` or `fuser -k` instead.
 #>
@@ -174,7 +174,7 @@ if ($blockers.Count -eq 0) {
     exit 0
 }
 
-Write-Output "Processes holding executables under $targetRoot (B-481 / LNK1104 class):"
+Write-Output "Processes holding executables under $targetRoot (LNK1104 class):"
 foreach ($blocker in $blockers) {
     $stopped = $blocker.PSObject.Properties['stopped']
     $state = if ($stopped -and $stopped.Value) { 'stopped' } elseif ($stopped) { 'stop-failed' } else { 'running' }

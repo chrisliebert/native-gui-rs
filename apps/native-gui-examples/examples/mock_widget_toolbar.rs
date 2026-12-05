@@ -1,4 +1,4 @@
-//! Headless walkthrough for `WidgetKind::Toolbar` (NPC-008d).
+//! Headless walkthrough for `WidgetKind::Toolbar`.
 //!
 //! Exercises the shared model and the deterministic Mock reference behaviour
 //! end to end: stable ids across rebuilds, separators/display/tooltip rows,

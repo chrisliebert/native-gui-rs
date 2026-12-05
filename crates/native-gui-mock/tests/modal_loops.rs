@@ -1,5 +1,5 @@
 //! Integration tests for the Mock backend's scripted modal-loop driver
-//! (`MockUiExt::run_modal_loop`, TEST-006) and its retained
+//! (`MockUiExt::run_modal_loop`) and its retained
 //! data-grid virtual model.
 //!
 //! These tests previously lived in `native-gui-mock`'s `#[cfg(test)] mod

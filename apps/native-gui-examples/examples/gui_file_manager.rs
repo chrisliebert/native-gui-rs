@@ -1,10 +1,10 @@
 //! Native entry point for the cross-platform file manager example.
 //!
 //! Requires `--features gtk-backend` on Linux or `--features windows-backend`
-//! on Windows. The GUI shell (FS-003) wires the window, menu bar, split-pane
+//! on Windows. The GUI shell wires the window, menu bar, split-pane
 //! layout (places list + file grid), breadcrumbs, path/filter inputs, and a
-//! live status bar to the shared core model (FS-001). File-operation UI
-//! (prompts, confirmations, progress) lands in FS-004.
+//! live status bar to the shared core model. File-operation UI
+//! (prompts, confirmations, progress) lands in a later step.
 
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -145,7 +145,7 @@ fn format_epoch(secs: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
-/// Stable tool ids for the file manager's navigation toolbar (NPC-008e): application-owned values,
+/// Stable tool ids for the file manager's navigation toolbar: application-owned values,
 /// so a rebuilt tool list keeps pointing at
 /// the same commands.
 #[cfg(any(
@@ -205,7 +205,7 @@ const TOOL_DELETE: ToolId = ToolId(6);
 ))]
 const TOOL_REFRESH: ToolId = ToolId(7);
 
-/// Navigation tools for the file manager's `WidgetKind::Toolbar` (ARTPROV-UI-003): art-provider
+/// Navigation tools for the file manager's `WidgetKind::Toolbar`: art-provider
 /// icons with word labels, replacing the
 /// arrow glyphs that fell back to tofu boxes on fonts without them.
 #[cfg(any(
@@ -264,7 +264,7 @@ fn nav_toolbar_items() -> Vec<ToolbarItem> {
 ///
 /// Each row carries its stable entry index so row events
 /// (`SelectionChanged`/`SelectByName`) map back to `FileManagerModel`
-/// entries instead of treating the row position as an entry index (FS-310).
+/// entries instead of treating the row position as an entry index.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -346,12 +346,12 @@ fn grid_rows(model: &file_manager_core::FileManagerModel) -> (Vec<String>, Vec<O
     (texts, indices)
 }
 
-/// Rows and row→listing map for the active tab's view (FS-314).
+/// Rows and row→listing map for the active tab's view.
 ///
 /// While a search-results view is active its rows are an overlay: they
 /// address the result set (through `TabState::search().entry_at`), never the
 /// browsed folder's listing, so selecting a result can never act on an
-/// unrelated entry (the FS-310/FS-314 defect).
+/// unrelated entry (a fixed defect).
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -390,7 +390,7 @@ fn active_grid(tab: &file_manager_core::TabState) -> (Vec<String>, Vec<Option<us
     (texts, indices)
 }
 
-/// Incremental grid population (FS-320): render the first rows immediately,
+/// Incremental grid population: render the first rows immediately,
 /// then keep extending the listing a chunk per frame, so a 10,000-entry
 /// folder never blocks the event loop in one `set_data_list_items` call.
 #[cfg(any(
@@ -425,7 +425,7 @@ struct GridViewRows {
     total: usize,
 }
 
-/// Rows the file grid shows for the active tab (FS-314/FS-320): the
+/// Rows the file grid shows for the active tab: the
 /// authoritative rows come from [`active_grid`]; this layer adds the
 /// empty-state placeholder, the incremental-population marker while a large
 /// listing is still being pushed row by row, and the truncation note at the
@@ -528,7 +528,7 @@ fn sync_grid_rows_with_icons<B: native_gui::Backend>(
     let _ = ui.set_row_icons(grid, icons);
 }
 
-/// Paths of a model's current selection (FS-315): the shell turns a
+/// Paths of a model's current selection: the shell turns a
 /// Copy/Cut gesture into clipboard sources from whichever pane the user
 /// acted on.
 #[cfg(any(
@@ -546,7 +546,7 @@ fn selection_paths(model: &file_manager_core::FileManagerModel) -> Vec<PathBuf> 
         .collect()
 }
 
-/// Clipboard sources for a Copy/Cut gesture (FS-315): the highlighted
+/// Clipboard sources for a Copy/Cut gesture: the highlighted
 /// search result while a results view is active, otherwise the active
 /// pane's selection - never the other pane's or the browsed folder's
 /// entries while results are shown.
@@ -575,7 +575,7 @@ fn active_sources(
     selection_paths(&tab.model)
 }
 
-/// Directory a paste lands in (FS-315): the active pane's folder.
+/// Directory a paste lands in: the active pane's folder.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
     all(target_os = "windows", feature = "windows-backend"),
@@ -595,7 +595,7 @@ fn paste_target(
     }
 }
 
-/// Validates a paste against the window clipboard (FS-315): stale sources
+/// Validates a paste against the window clipboard: stale sources
 /// (deleted or moved since the Copy/Cut) are dropped with a report, and the
 /// surviving sources plus any stale-source message are returned to the shell
 /// so the paste never fails silently on a missing entry.
@@ -760,7 +760,7 @@ fn tab_folder_name(tab: &file_manager_core::TabState) -> String {
         .to_owned()
 }
 
-/// Label for one tab (FS-318): the folder name, an occurrence counter when
+/// Label for one tab: the folder name, an occurrence counter when
 /// duplicate names make tabs indistinguishable (`name (2)`), and a leading
 /// ASCII caret on the active tab (no pictographs on the Win32 lane).
 #[cfg(any(
@@ -895,7 +895,7 @@ fn rebuild_breadcrumbs<B: native_gui::Backend>(
     }
 }
 
-/// A running background file operation (FS-313): its cancellation
+/// A running background file operation: its cancellation
 /// handle, worker thread, and the typed result channel the worker fills before
 /// reporting `TaskEvent::Finished`.
 #[cfg(any(
@@ -912,12 +912,12 @@ struct RunningOp {
     handle: Option<std::thread::JoinHandle<()>>,
     receiver: std::sync::mpsc::Receiver<OpResult>,
     /// Tab that started the operation; results are applied to that tab even
-    /// when the user switches tabs while the worker runs (FS-314).
+    /// when the user switches tabs while the worker runs.
     tab: usize,
     /// The needle of a search operation (kept so the completed results view
     /// can label itself).
     needle: Option<String>,
-    /// Whether the operation targets the right pane (FS-315): a paste into
+    /// Whether the operation targets the right pane: a paste into
     /// the right pane refreshes that pane, not the active tab's listing.
     right_pane: bool,
 }
@@ -1163,7 +1163,7 @@ fn start_op<B: native_gui::Backend>(
     let _ = ui.show(cancel_button);
 }
 
-/// Starts an async drag-and-drop transfer (FS-313): `Move` for
+/// Starts an async drag-and-drop transfer: `Move` for
 /// in-app row drags, `Copy` for external OS file drops. Sources and target
 /// are already resolved and validated with `file_manager_ops::check_drop`.
 #[cfg(any(
@@ -1257,7 +1257,7 @@ fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsFileManager").expect("create backend");
     let mut ui = Ui::new(backend);
 
-    // DX-010 demo-styling contract: app-style examples adopt the built-in
+    // Demo-styling contract: app-style examples adopt the built-in
     // theme at startup and take their shell spacing from the theme scale, so
     // one composition reads natively on every backend and stays reproducible
     // for captures. All platforms default to Light theme like Windows unless
@@ -1451,7 +1451,7 @@ fn main() {
     }
 
     ui.hide(search_banner).expect("banner starts hidden");
-    ui.hide(progress).expect("progress starts hidden (FS-319)");
+    ui.hide(progress).expect("progress starts hidden");
     ui.hide(cancel_btn).expect("cancel starts hidden");
     ui.hide(grid2).expect("grid2 starts hidden (dual-pane off)");
     for (list, name) in [
@@ -1463,10 +1463,10 @@ fn main() {
         ui.set_accessible_name(list, name).expect("name list");
     }
 
-    // Window gutters and bar rhythm from the theme spacing scale (DX-010) are now handled by DeclarativeUi.
+    // Window gutters and bar rhythm from the theme spacing scale are now handled by DeclarativeUi.
 
     // --- Menu bar ------------------------------------------------------
-    // FS-312/GH-032: every PRD shortcut is registered on its menu item, so
+    // GH-032: every PRD shortcut is registered on its menu item, so
     // the shared menu-shortcut machinery owns the keys on every lane, and
     // labels carry the shared `&` access-key marker (Win32 underlines it
     // natively, GTK translates it to `_`, Cocoa strips it).
@@ -1518,7 +1518,7 @@ fn main() {
         .add_menu_item_with_shortcut(view, "&Find...", Some("Ctrl+F"))
         .expect("add Find");
     let mi_dual_pane = ui.add_menu_item(view, "&Dual Pane").expect("add Dual Pane");
-    // Interim sorting affordance (FS-320, GH-020): column-header toggles wait
+    // Interim sorting affordance (GH-020): column-header toggles wait
     // on the DataGrid row work.
     let mi_sort_name = ui
         .add_menu_item(view, "Sort by &Name")
@@ -1609,12 +1609,12 @@ fn main() {
     ui.show(window).expect("show window");
 
     // --- Core model + initial state ------------------------------------
-    // One `TabState` per tab (FS-314): the browsed model plus that tab's
+    // One `TabState` per tab: the browsed model plus that tab's
     // search-results view state, so results and their lifecycle are per tab.
     let mut tabs = vec![file_manager_core::TabState::new(FileManagerModel::new(
         Box::new(RealFs::new()),
     ))];
-    // Capture-tooling hook (GALLERY-016): `NATIVE_GUI_FILE_MANAGER_FOLDER`
+    // Capture-tooling hook: `NATIVE_GUI_FILE_MANAGER_FOLDER`
     // makes the first tab start in a synthetic fixture tree instead of the
     // machine's real home directory, so documented re-captures never commit
     // personal filesystem state and stay reproducible across machines.
@@ -1675,7 +1675,7 @@ fn main() {
     // tail of a path that no longer fits beside the toolbar (X21, W1).
     let _ = ui.set_text_selection(path_input, 0, 0);
     let _ = ui.focus(grid);
-    // Incremental grid population state (FS-320): `grid_dirty` starts true so
+    // Incremental grid population state: `grid_dirty` starts true so
     // the first epilogue pass renders, and `render_limit` grows per frame.
     let (mut grid_texts, mut grid_map) = (Vec::new(), Vec::new());
     let mut grid_dirty = true;
@@ -1695,7 +1695,7 @@ fn main() {
         active_tab,
     );
     // The bar only rebuilds when the tab set, the active tab, or a folder
-    // name changes - not on every listing/filter update (FS-318).
+    // name changes - not on every listing/filter update.
     let mut tab_bar_dirty = false;
     let mut window_width = 960.0f32;
     let mut window_height = 600.0f32;
@@ -1772,20 +1772,20 @@ fn main() {
 
     let pending: Rc<RefCell<Vec<Action>>> = Rc::new(RefCell::new(Vec::new()));
     let mut show_hidden = false;
-    // Row highlighted in the active search-results view (FS-314); reset when
+    // Row highlighted in the active search-results view; reset when
     // the view exits or the tab changes.
     let mut search_cursor: Option<usize> = None;
     // Last text applied to the results banner (None = hidden), so the
     // epilogue only touches the widgets when the view state changes.
     let mut banner_text_shown: Option<String> = None;
-    // Window clipboard (FS-315): one per window, shared by every tab and
+    // Window clipboard: one per window, shared by every tab and
     // pane, so Copy in tab A pastes in tab B and Cut sources stay valid
     // across navigation and tab switches.
     let mut clipboard: Option<file_manager_core::Clipboard> = None;
-    // Active pane for paste/copy routing (FS-315): clicks on the two grids
+    // Active pane for paste/copy routing: clicks on the two grids
     // switch it; the right pane only exists in dual-pane mode.
     let mut right_active = false;
-    // Row highlighted in the right pane (FS-317); activation (double-click or
+    // Row highlighted in the right pane; activation (double-click or
     // Enter) acts on it, mirroring the left pane.
     let mut right_cursor: Option<usize> = None;
     // Widget the current row drag started on (`DragStarted`), so a drop
@@ -1946,7 +1946,7 @@ fn main() {
                     }
                 }
                 UiEvent::TextSubmitted { widget_id, text } => {
-                    // FS-312: Enter in the prompt input confirms the dialog;
+                    // Enter in the prompt input confirms the dialog;
                     // Enter in the editable path bar navigates (GH-025).
                     if widget_id == dialog.input {
                         actions.push(Action::SetDialogInput(text));
@@ -1956,7 +1956,7 @@ fn main() {
                     }
                 }
                 UiEvent::KeyDown { widget_id, key, .. } => {
-                    // FS-312: Escape cancels the open dialog from anywhere;
+                    // Escape cancels the open dialog from anywhere;
                     // Enter on the file grid opens the selection (arrow
                     // keys change it natively).
                     if dialog.is_visible() {
@@ -1964,13 +1964,13 @@ fn main() {
                             actions.push(Action::DialogCancel);
                         }
                     } else if is_escape_key(&key) && tabs[active_tab].is_searching() {
-                        // Escape leaves the results view (FS-314), mirroring
+                        // Escape leaves the results view, mirroring
                         // the banner's close affordance.
                         actions.push(Action::ExitSearch);
                     } else if widget_id == grid && is_enter_key(&key) {
                         actions.push(Action::Open);
                     } else if widget_id == grid2 && is_enter_key(&key) {
-                        // Enter activates the right pane's highlight (FS-317),
+                        // Enter activates the right pane's highlight,
                         // the same gesture as on the left grid.
                         actions.push(Action::RightActivate);
                     }
@@ -2057,7 +2057,7 @@ fn main() {
                     let on = if widget_id == tree {
                         Some(DropOn::Tree)
                     } else if widget_id == places {
-                        // The index dropped on selects the place (FS-317).
+                        // The index dropped on selects the place.
                         Some(DropOn::Places)
                     } else if widget_id == grid {
                         Some(DropOn::Left)
@@ -2222,8 +2222,8 @@ fn main() {
                     entries_dirty = true;
                 }
                 Action::Open => {
-                    // In the results view Open acts on the highlighted result
-                    // (FS-314); results never touch the browsed selection.
+                    // In the results view Open acts on the highlighted result;
+                    // results never touch the browsed selection.
                     if tab.is_searching() {
                         match search_cursor {
                             Some(row) => match tab.open_search_result(row) {
@@ -2258,7 +2258,7 @@ fn main() {
                     }
                 }
                 Action::Select(row) => {
-                    // Row position -> stable entry index (FS-310). In the
+                    // Row position -> stable entry index. In the
                     // results view a row addresses a search result, so the
                     // highlight is remembered for Open (Enter/double-click)
                     // and the browsed selection is never touched.
@@ -2288,7 +2288,7 @@ fn main() {
                     entries_dirty = true;
                 }
                 Action::SortBy(key) => {
-                    // GH-020 interim sorting (FS-320): the model re-orders
+                    // GH-020 interim sorting: the model re-orders
                     // without touching the file system.
                     tab.model.set_sort(key);
                     entries_dirty = true;
@@ -2317,7 +2317,7 @@ fn main() {
                     if selected.len() == 1 {
                         let name = selected[0].name.clone();
                         pending_dialog = Pending::Rename(selected[0].path.clone());
-                        // FS-312: select the basename so typing replaces the
+                        // Select the basename so typing replaces the
                         // name and keeps the extension.
                         let selection = basename_selection(&name);
                         let _ = show_dialog_with_selection(
@@ -2411,7 +2411,7 @@ fn main() {
                     if running.is_some() {
                         tab.model.last_action = "Another operation is running".to_owned();
                     } else if let Some(active) = clipboard.as_mut() {
-                        // Stale sources are dropped and reported (FS-315)
+                        // Stale sources are dropped and reported
                         // instead of the paste failing silently (or acting
                         // on the wrong thing) later.
                         let check_fs = RealFs::new();
@@ -2611,7 +2611,7 @@ fn main() {
                     let _ = show_prompt(&mut ui, &dialog, "Find", "Search for:", "");
                 }
                 Action::AboutRequest => {
-                    // Help->About was dead (FS-319): version and license now
+                    // Help->About was dead: version and license now
                     // come from the crate metadata.
                     let message = format!(
                         "Native file manager example\n {}",
@@ -2661,7 +2661,7 @@ fn main() {
                 Action::DropRows(on, target_index, source_widget, source_indices) => {
                     // Sources come from the widget the drag started on; a
                     // backend that does not report DragStarted falls back
-                    // to the active pane (FS-317).
+                    // to the active pane.
                     let source_widget =
                         source_widget.unwrap_or(if right_active { grid2 } else { grid });
                     let source_is_right = source_widget == grid2;
@@ -2804,7 +2804,7 @@ fn main() {
                     dual_pane = !dual_pane;
                     if dual_pane {
                         // The right pane is created once and kept across
-                        // toggles (FS-317): its folder, history, and selection
+                        // toggles: its folder, history, and selection
                         // survive dual-pane off/on.
                         if right_model.is_none() {
                             let mut fresh = FileManagerModel::new(Box::new(RealFs::new()));
@@ -2857,7 +2857,7 @@ fn main() {
                     }
                 }
                 Action::RightSelect(index) => {
-                    // Single click selects in both panes (FS-317): entering a
+                    // Single click selects in both panes: entering a
                     // folder or opening a file happens on activation
                     // (double-click or Enter), mirroring the left grid.
                     if let Some(right) = right_model.as_mut() {
@@ -2895,8 +2895,8 @@ fn main() {
             }
         }
 
-        // Apply completed background operations to the tab that started them
-        // (FS-314): a search launched in tab A fills tab A's results view even
+        // Apply completed background operations to the tab that started them:
+        // a search launched in tab A fills tab A's results view even
         // if the user switched to tab B while it ran.
         for failed in deferred_finishes.drain(..) {
             let Some(op) = running.take() else { continue };
@@ -2955,7 +2955,7 @@ fn main() {
                 (None, Err(_)) => {}
             }
             if op.kind == OpKind::Paste && refresh {
-                // The window clipboard is shell state (FS-315): a completed
+                // The window clipboard is shell state: a completed
                 // paste clears it once, for every tab and pane.
                 clipboard = None;
             }
@@ -3031,14 +3031,14 @@ fn main() {
             let _ = ui.set_text_selection(path_input, 0, 0);
         }
         if entries_dirty {
-            // Restart the incremental population for the new view (FS-320).
+            // Restart the incremental population for the new view.
             grid_dirty = true;
             render_limit = GRID_INITIAL_ROWS;
         }
         if grid_dirty {
             // The active tab decides what the grid shows: browse rows, the
-            // search-results overlay (FS-314), the empty-state placeholder,
-            // the loading marker, or the truncation note (FS-320).
+            // search-results overlay, the empty-state placeholder,
+            // the loading marker, or the truncation note.
             let GridViewRows {
                 texts,
                 map,
@@ -3104,7 +3104,7 @@ fn main() {
     }
 }
 
-/// Regression tests for the row -> entry mapping contract (FS-310).
+/// Regression tests for the row -> entry mapping contract.
 #[cfg(all(
     test,
     any(
@@ -3142,7 +3142,7 @@ mod tests {
             texts[0].contains("Documents"),
             "first visible row: {texts:?}"
         );
-        // The row position is not the entry index (the FS-310 regression).
+        // The row position is not the entry index (a past regression).
         assert_eq!(model.entries()[0].name, ".cache");
         assert_eq!(map, vec![Some(1), Some(2)]);
     }
@@ -3159,7 +3159,7 @@ mod tests {
         assert_eq!(map.get(row).copied().flatten(), Some(2));
     }
 
-    /// FS-312: the shared dialog opens with focus in the input, selects the
+    /// The shared dialog opens with focus in the input, selects the
     /// rename basename, and reports visibility for the Escape/Enter routing.
     #[test]
     fn shared_dialog_opens_focused_and_selects_the_basename() {
@@ -3199,7 +3199,7 @@ mod tests {
         assert!(!dialog.is_visible(), "hiding clears the visible flag");
     }
 
-    /// FS-314: the search-results overlay never maps rows onto the browsed
+    /// The search-results overlay never maps rows onto the browsed
     /// folder's listing, and navigation restores the browse mapping.
     #[test]
     fn search_results_overlay_exits_on_navigation() {
@@ -3227,7 +3227,7 @@ mod tests {
         );
     }
 
-    /// FS-315: Copy/Cut collect the active pane's selection, and a paste
+    /// Copy/Cut collect the active pane's selection, and a paste
     /// drops stale sources with a report instead of failing silently.
     #[test]
     fn window_clipboard_reports_stale_sources_and_tracks_pane_selection() {
@@ -3284,7 +3284,7 @@ mod tests {
         assert!(note.expect("stale note").contains("no longer exist"));
     }
 
-    /// FS-317: paste targets the active pane, and the right pane keeps its
+    /// Paste targets the active pane, and the right pane keeps its
     /// own folder (the left model is untouched).
     #[test]
     fn paste_targets_the_active_pane() {
@@ -3310,7 +3310,7 @@ mod tests {
         );
     }
 
-    /// FS-320: the grid shows a placeholder for empty views, a loading marker
+    /// The grid shows a placeholder for empty views, a loading marker
     /// while a large listing populates incrementally, and marker rows never
     /// carry listing indices.
     #[test]
@@ -3364,7 +3364,7 @@ mod tests {
         );
     }
 
-    /// FS-318: duplicate tab labels are disambiguated and the active tab is
+    /// Duplicate tab labels are disambiguated and the active tab is
     /// marked with an ASCII caret.
     #[test]
     fn duplicate_tab_labels_are_disambiguated() {
@@ -3386,7 +3386,7 @@ mod tests {
         assert_eq!(tab_bar_label(&names, 2, 2), "> Documents");
     }
 
-    /// FS-320 probe on the Win32 lane: a real folder with more than the cap
+    /// Probe on the Win32 lane: a real folder with more than the cap
     /// returns exactly 10,000 entries plus the truncation flag.
     #[test]
     fn real_fs_caps_a_ten_thousand_entry_folder() {

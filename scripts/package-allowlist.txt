@@ -1,4 +1,4 @@
-# B-824 — checked-in package-content allowlist for `cargo package --list`.
+# Checked-in package-content allowlist for `cargo package --list`.
 #
 # Purpose: detect drift in what each publishable crate ships to crates.io.
 # Regenerate after an intentional `include` change with:

@@ -104,7 +104,7 @@ pub struct FsMetadata {
 pub trait Fs {
     fn list(&self, dir: &Path) -> Result<Vec<Entry>, FsError>;
     /// Lists a directory, returning at most `cap` entries plus a flag that is
-    /// true when more entries exist than the cap (FS-320, PRD 5.3/8.3). The
+    /// true when more entries exist than the cap (PRD 5.3/8.3). The
     /// default implementation truncates [`Fs::list`]; real file systems
     /// override it to stop reading early so a huge folder stays bounded.
     fn list_capped(&self, dir: &Path, cap: usize) -> Result<(Vec<Entry>, bool), FsError> {
@@ -448,7 +448,7 @@ impl Fs for RealFs {
         Ok(entries)
     }
 
-    /// Stops reading once `cap` entries are collected (FS-320): a folder with
+    /// Stops reading once `cap` entries are collected: a folder with
     /// hundreds of thousands of entries costs a bounded read, and the flag
     /// lets the UI say the listing was cut at the limit.
     fn list_capped(&self, dir: &Path, cap: usize) -> Result<(Vec<Entry>, bool), FsError> {
@@ -1093,8 +1093,8 @@ pub struct Clipboard {
 impl Clipboard {
     /// Drops sources that no longer exist (deleted or moved since the
     /// Copy/Cut) and returns how many were dropped, so the shell can tell the
-    /// user instead of the paste failing silently on the first missing entry
-    /// (FS-315). The clipboard itself is window-level state: navigation and
+    /// user instead of the paste failing silently on the first missing entry.
+    /// The clipboard itself is window-level state: navigation and
     /// tab switches never touch it.
     pub fn drop_stale_sources(&mut self, fs: &dyn Fs) -> usize {
         let before = self.sources.len();
@@ -1109,7 +1109,7 @@ pub enum OpenOutcome {
     Launched(PathBuf),
 }
 
-/// Interim listing sort keys (FS-320, GH-020): full DataGrid column sorting
+/// Interim listing sort keys (GH-020): full DataGrid column sorting
 /// waits on the row work, so the shell exposes name/size/date.
 /// Directories always stay first regardless of key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -1279,7 +1279,7 @@ pub struct FileManagerModel {
     show_hidden: bool,
     clipboard: Option<Clipboard>,
     path_clipboard: Option<String>,
-    /// Active listing sort key (FS-320); directories always sort first.
+    /// Active listing sort key; directories always sort first.
     sort: SortKey,
     /// True when the directory has more entries than [`LIST_CAP`].
     truncated: bool,
@@ -1336,8 +1336,8 @@ impl FileManagerModel {
     }
 
     /// Re-reads the current directory and re-sorts (directories first, then
-    /// the active [`SortKey`]). Listings cap at [`LIST_CAP`] entries
-    /// (FS-320); [`Self::listing_truncated`] reports the cut.
+    /// the active [`SortKey`]). Listings cap at [`LIST_CAP`] entries;
+    /// [`Self::listing_truncated`] reports the cut.
     pub fn refresh(&mut self) -> Result<(), FsError> {
         let (mut entries, truncated) = self.fs.list_capped(&self.current_dir, LIST_CAP)?;
         sort_entries(&mut entries, self.sort);
@@ -1415,7 +1415,7 @@ impl FileManagerModel {
         self.selection.clear();
         self.refresh()?;
         // Navigation is visible in the breadcrumbs and the tree; the status
-        // line only carries operation results (FS-319).
+        // line only carries operation results.
         self.last_action.clear();
         Ok(())
     }
@@ -1720,7 +1720,7 @@ impl FileManagerModel {
     }
 }
 
-/// Completed search results for one tab (FS-314), in display order.
+/// Completed search results for one tab, in display order.
 ///
 /// The results are a snapshot of the walk; they intentionally do not belong
 /// to any folder listing, so UI code addresses them through [`Self::entry_at`]
@@ -1836,8 +1836,7 @@ where
         .max(6)
 }
 
-/// One tab's browse view: the model plus an optional search-results overlay
-/// (FS-314).
+/// One tab's browse view: the model plus an optional search-results overlay.
 ///
 /// The overlay is entered when a search completes and left when the user
 /// returns to browsing: an explicit navigation (including entering a folder),
@@ -2709,7 +2708,7 @@ mod tests {
         assert!(none.is_empty());
     }
 
-    // --- FS-313: worker-thread transfer and search seams -----------
+    // --- Worker-thread transfer and search seams -----------
 
     use std::cell::Cell;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -2880,7 +2879,7 @@ mod tests {
         assert_eq!(human_size(5 * 1024 * 1024), "5.0 MiB");
     }
 
-    // --- FS-314: per-tab search-results view lifecycle ----------------
+    // --- Per-tab search-results view lifecycle ----------------
 
     #[test]
     fn tab_state_search_view_exits_on_navigation_refresh_and_filter() {
@@ -2937,7 +2936,7 @@ mod tests {
         assert!(!tab.is_searching());
     }
 
-    // --- FS-315: window-level clipboard semantics ---------------------
+    // --- Window-level clipboard semantics ---------------------
 
     /// One clipboard serves every context: it survives "tab switches" (other
     /// models) and navigation, drops stale sources with a report, and pastes
@@ -2983,7 +2982,7 @@ mod tests {
         assert!(clipboard.sources.is_empty());
     }
 
-    // --- FS-320: listing robustness ---------------------------------
+    // --- Listing robustness ---------------------------------
 
     #[test]
     fn navigation_does_not_append_an_opened_note_to_the_status() {
@@ -2993,7 +2992,7 @@ mod tests {
             .unwrap();
         assert!(
             !model.status_text().contains("Opened"),
-            "navigation is shown by the breadcrumbs, not the status line (FS-319): {}",
+            "navigation is shown by the breadcrumbs, not the status line: {}",
             model.status_text()
         );
     }

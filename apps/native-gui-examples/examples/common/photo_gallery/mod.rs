@@ -1,4 +1,4 @@
-//! Backend-agnostic photo gallery core (PG-110).
+//! Backend-agnostic photo gallery core.
 //!
 //! The module is the application core for the `gui_photo_gallery` /
 //! `mock_photo_gallery` pair. It owns the photo library model (scanning,
@@ -6,11 +6,11 @@
 //! state), the versioned ratings/settings store, and the tile-grid math —
 //! never a `Ui` or a backend type, so every rule is unit-testable headlessly.
 //!
-//! Design: `docs/prds/prd-photo-gallery.md` sections 7.2-7.5. The shell (PG-112)
-//! and the full walkthrough (PG-114) consume this module.
+//! Design: `docs/prds/prd-photo-gallery.md` sections 7.2-7.5. The shell
+//! and the full walkthrough consume this module.
 
 #![allow(dead_code)]
-// The facade re-exports are the module's public surface for PG-112/PG-114;
+// The facade re-exports are the module's public surface for the gallery shell and its tests;
 // the current skeletons import through the submodules directly.
 #![allow(unused_imports)]
 

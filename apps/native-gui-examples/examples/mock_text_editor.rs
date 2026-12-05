@@ -1,5 +1,5 @@
 //! Headless walkthrough of the textpad document model (default features, no
-//! display needed). Exercises `examples/common/textpad_core.rs` (polish pack APP-001) and mirrors
+//! display needed). Exercises `examples/common/textpad_core.rs` and mirrors
 //! the textpad widget
 //! graph through the Mock backend.
 //!
@@ -118,7 +118,7 @@ fn main() {
 
     let _ = std::fs::remove_file(&path);
 
-    // 8. Undo/redo groups edits (APP-001).
+    // 8. Undo/redo groups edits.
     let mut history_doc = Document::new();
     history_doc.set_text("one".to_owned());
     history_doc.commit_edit();

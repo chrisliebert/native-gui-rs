@@ -8,7 +8,7 @@ Phases:
   1. readiness : verify public governance, CI PR/push triggers, crate packaging,
                  leak/secret hygiene, and starter template readiness
   2. public    : record final pre-public scan mark and flip the repo public
-  3. publish   : publish workspace crates to crates.io and point starter-template at 1.0
+  3. publish   : publish workspace crates to crates.io
 
 Usage:
   python3 scripts/go_live_status.py            # phase report + next actions
@@ -289,7 +289,9 @@ def phase_publish(root: Path, state: dict, offline: bool) -> list[dict]:
         check(
             "starter-template targets published crates.io release",
             tpl_ok,
-            "switch starter-template/Cargo.toml from git to crates.io version then --mark template-on-crates-io",
+            "starter-template/Cargo.toml depends on a crates.io version"
+            if tpl_ok
+            else "starter-template/Cargo.toml does not depend on a crates.io version",
         )
     )
     return out
@@ -298,7 +300,7 @@ def phase_publish(root: Path, state: dict, offline: bool) -> list[dict]:
 PHASES = (
     (1, "readiness", "Launch readiness (governance, CI triggers, packaging, hygiene)"),
     (2, "public", "Final scan and flip chrisliebert/native-gui-rs public"),
-    (3, "publish", "Publish all 10 crates to crates.io and update starter-template"),
+    (3, "publish", "Publish all 10 crates to crates.io"),
 )
 
 

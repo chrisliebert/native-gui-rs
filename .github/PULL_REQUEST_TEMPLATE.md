@@ -1,6 +1,6 @@
 ## Summary
 
-<!-- Briefly describe what this PR changes and why. Reference any issue or backlog ID (e.g. `B-123`). -->
+<!-- Briefly describe what this PR changes and why. Link any related issue. -->
 
 ## Scope & Affected Backends
 

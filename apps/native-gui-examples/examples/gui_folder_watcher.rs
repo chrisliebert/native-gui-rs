@@ -1,5 +1,5 @@
 //! Folder watcher demo: a worker thread streams debounced filesystem changes
-//! into a live log through `UiProxy` (ASYNC-004). The watcher polls a scratch
+//! into a live log through `UiProxy`. The watcher polls a scratch
 //! folder next to `target/`; use the buttons to pause the stream or add a
 //! sample file, or create/remove files in the folder with your file manager.
 //!

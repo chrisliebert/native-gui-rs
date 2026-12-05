@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Capture GTK CanvasScene evidence for DRAW-001d.
+# Capture GTK CanvasScene evidence.
 # The example's opt-in fixture changes a red scene to blue, redraws the same
 # blue scene, and remains valid after an external window resize.
 set -euo pipefail

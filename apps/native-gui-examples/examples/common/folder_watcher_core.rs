@@ -1,5 +1,4 @@
-//! Backend-agnostic folder-watcher model for the folder-watcher example pair
-//! (ASYNC-004).
+//! Backend-agnostic folder-watcher model for the folder-watcher example pair.
 //!
 //! A worker thread streams classified filesystem changes through a
 //! [`UiProxy`]; the shared [`Debouncer`] coalesces rapid repeats per path so

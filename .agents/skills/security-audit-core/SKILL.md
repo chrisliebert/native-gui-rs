@@ -42,9 +42,9 @@ Executes a disciplined, repeatable security, hygiene, and provenance audit of th
 3. **Claims & evidence ledger**
    - `python scripts/check_claims.py`
    - Every `supported` row must have runtime-backed evidence (not just "we think it works").
-   - Falsified or drifted claims → immediate B-nnn + ledger update.
+   - Falsified or drifted claims → immediate backlog row + ledger update.
 
-4. **Provenance & integrity guards (B-884/B-888/B-895)**
+4. **Provenance & integrity guards**
    - `python scripts/check_corruption.py`
    - `python scripts/check_content_shrink.py`
    - If either flags files, run the repair tool once:

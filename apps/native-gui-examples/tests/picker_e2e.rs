@@ -1,4 +1,4 @@
-//! Picker dialog E2E reference suite (ADV-003 C1-F3).
+//! Picker dialog E2E reference suite.
 //!
 //! Tests ColorDialog and FontDialog using the unified `native_gui::e2e` framework
 //! with ScenarioRegistry, HarnessConfig, and Locator-based DialogHandle interaction

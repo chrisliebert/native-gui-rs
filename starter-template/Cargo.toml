@@ -1,4 +1,4 @@
-# Native GUI starter template (DX-008).
+# Native GUI starter template.
 #
 # Render it with cargo-generate (which substitutes `{{project-name}}`) or copy
 # the directory and rename the package manually. Run:

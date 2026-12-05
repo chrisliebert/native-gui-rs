@@ -1,7 +1,6 @@
-//! Exhaustive two-phase commit transactional invariance test suite for all `Ui::set_*` accessors
-//! (CORE-010).
+//! Exhaustive two-phase commit transactional invariance test suite for all `Ui::set_*` accessors.
 //!
-//! Architectural invariant (formalized after BUG-001, BUG-007, BUG-008):
+//! Architectural invariant (formalized after a past bug):
 //! Every public setter in `Ui` must preserve the exact pre-mutation state on `WidgetSpec`
 //! (and internal maps) whenever the backend refuses the operation.
 

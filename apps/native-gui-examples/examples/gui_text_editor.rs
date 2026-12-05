@@ -209,7 +209,7 @@ fn text_editor_toolbar_items(can_undo: bool, can_redo: bool) -> Vec<ToolbarItem>
     ]
 }
 
-/// Widgets of the Find & Replace prompt (APP-001).
+/// Widgets of the Find & Replace prompt.
 ///
 /// The window is created once and shown/hidden on demand — the same portable
 /// lifecycle the paint app's Save As prompt uses — so the search box keeps its
@@ -233,7 +233,7 @@ struct FindPrompt {
     status: WidgetId,
 }
 
-/// Widgets of the Open Recent picker (APP-001). It remains a capability
+/// Widgets of the Open Recent picker. It remains a capability
 /// fallback where the native menu backend has not implemented dynamic rows.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -397,7 +397,7 @@ fn refresh_recent_list<B: Backend>(
     let _ = ui.set_text(prompt.status, &message);
 }
 
-/// Mirrors the MRU into a dynamic submenu (MENU-002). Backends that
+/// Mirrors the MRU into a dynamic submenu. Backends that
 /// currently return the typed capability refusal retain the picker fallback.
 #[cfg(any(
     all(target_os = "linux", feature = "gtk-backend"),
@@ -1089,7 +1089,7 @@ fn main() {
         }
 
         // Undo/redo commit the current typing group first, so a burst of
-        // keystrokes undoes as one step (APP-001).
+        // keystrokes undoes as one step.
         if undo_request {
             doc.borrow_mut().commit_edit();
             if doc.borrow_mut().undo() {

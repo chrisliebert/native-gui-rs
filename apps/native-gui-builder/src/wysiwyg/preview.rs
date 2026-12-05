@@ -9,7 +9,7 @@
 //!   against.
 //! - [`PreviewSession`] keeps the `NodeId` → `WidgetId` projection of an open
 //!   preview and refreshes it from the applied-command batch of each edit
-//!   ([`patch_ops`], PLAN-004): only the nodes a batch touched are
+//!   ([`patch_ops`]): only the nodes a batch touched are
 //!   re-projected, coalesced to one operation per node and field, so a drag
 //!   across a hundred pointer moves becomes a single `set_position` call and
 //!   widget identity survives.
@@ -309,7 +309,7 @@ fn apply_props<B: Backend>(
 }
 
 // ---------------------------------------------------------------------------
-// Diffed auto-refresh (PLAN-004)
+// Diffed auto-refresh
 // ---------------------------------------------------------------------------
 
 /// The applied-command delta since the last preview refresh.
@@ -388,7 +388,7 @@ pub enum PatchOp {
 }
 
 /// Coalesces one applied-command batch into the minimal refresh operation
-/// list (PLAN-004).
+/// list.
 ///
 /// Coalescing rules, applied in order:
 ///
@@ -1005,7 +1005,7 @@ mod tests {
         assert_eq!(spec.tab_items, vec!["One".to_owned(), "Two".to_owned()]);
     }
 
-    // --- PLAN-004: diffed auto-refresh ---------------------------
+    // --- Diffed auto-refresh ---------------------------
 
     use super::super::commands::{PropValue, Rect};
     use super::super::document::Direction;

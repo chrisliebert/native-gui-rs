@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-tests for ``scripts/check_dx_metrics.py`` (DX-008 metric checker).
+"""Self-tests for ``scripts/check_dx_metrics.py`` (metric checker).
 
 Fixtures are inline strings, so the suite runs from any directory and in the CI
 test/hygiene lanes::

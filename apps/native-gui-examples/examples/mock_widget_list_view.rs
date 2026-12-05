@@ -1,4 +1,4 @@
-//! Headless walkthrough for the columned `ListView` contract (WINWIDGET-012; default features,
+//! Headless walkthrough for the columned `ListView` contract (default features,
 //! CI-runnable).
 //!
 //! Mirrors `gui_widget_list_view.rs` on the Mock backend. The shipped

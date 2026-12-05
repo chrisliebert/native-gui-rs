@@ -1,4 +1,4 @@
-//! Stock art/icon provider (CAP-004d).
+//! Stock art/icon provider.
 //!
 //! The provider resolves **roles** (new/open/save/warning/…) into concrete
 //! icon rasters with two independent axes:
@@ -22,7 +22,7 @@
 //! `NSImageName*` assets. A lane without a native mapping returns the typed
 //! [`GuiError::UnsupportedCapability`] instead of fabricating art, and
 //! reports what it can really do through [`ArtCapabilities`]. See
-//! `docs/widget-expansion-roadmap.md` ("Theming and art provider (CAP-004)")
+//! `docs/widget-expansion-roadmap.md` ("Theming and art provider")
 //! for the design and evidence rules.
 //!
 //! Icons can be materialized for [`crate::WidgetKind::Image`] with
@@ -314,7 +314,7 @@ impl IconSource {
     }
 }
 
-/// What a lane's **native** stock-art tier provides (CAP-004d).
+/// What a lane's **native** stock-art tier provides.
 ///
 /// The portable renderer is library-owned art and always available, so it is
 /// not gated here; these flags describe the optional OS-native lookup served
@@ -1401,7 +1401,7 @@ mod tests {
     }
 
     #[test]
-    fn capability_constructors_are_honest() {
+    fn capability_constructors_report_expected_flags() {
         assert_eq!(ArtCapabilities::none(), ArtCapabilities::default());
         assert!(!ArtCapabilities::none().native_icons);
         let native = ArtCapabilities::native(true, false);

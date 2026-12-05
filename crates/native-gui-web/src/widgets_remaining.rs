@@ -159,7 +159,7 @@ pub(crate) fn create_widget(
     }
 }
 
-/// The honest label rendered for a capability kind on the `Web` lane, or
+/// The label rendered for a capability kind on the `Web` lane, or
 /// `None` when the kind has a real DOM mapping.
 ///
 /// The label always contains the capability name *and* the literal lane name
@@ -1163,7 +1163,7 @@ fn create_spin_box(
 }
 
 // ---------------------------------------------------------------------------
-// FontDialog (RFC CAP-029)
+// FontDialog
 // ---------------------------------------------------------------------------
 
 #[cfg_attr(not(feature = "widgets-pickers"), allow(dead_code))]
@@ -1433,7 +1433,7 @@ fn create_font_dialog_affordance(
     Ok(root)
 }
 
-/// Updates the visible requested-font settings on a FontDialog affordance (RFC CAP-029).
+/// Updates the visible requested-font settings on a FontDialog affordance.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub(crate) fn update_font_dialog_data(
     document: &web_sys::Document,

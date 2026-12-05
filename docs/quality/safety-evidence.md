@@ -1,4 +1,4 @@
-# Safety Evidence (RBE-001)
+# Safety Evidence
 
 Formal tool evidence over the library's safety boundary — the confirmation
 defense's Mandatory Revision 2 (which supersedes the earlier Mock-only

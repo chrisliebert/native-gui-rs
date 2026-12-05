@@ -1,11 +1,11 @@
 # Accessibility Conformance Recipe: Building Fully Inclusive Desktop Applications in Rust
 
 > **Normative Specifications:**
-> - CAP-001b GTK Accessible Name/Description Application and AT-SPI Evidence
-> - CAP-001d Cocoa NSAccessibility Mapping, Role Taxonomy, and Verification Protocol
-> - DRAW-011 Canvas Accessibility Semantics & Retained Display Lists
-> - CAP-002b Native Focus & Tab Traversal Contract
-> - CAP-004b System Theme & High Contrast Listener Contract
+> - GTK Accessible Name/Description Application and AT-SPI Evidence
+> - Cocoa NSAccessibility Mapping, Role Taxonomy, and Verification Protocol
+> - Canvas Accessibility Semantics & Retained Display Lists
+> - Native Focus & Tab Traversal Contract
+> - System Theme & High Contrast Listener Contract
 >
 > **Core API Reference:**
 > - [`crate::access`](../../crates/native-gui-core/src/access.rs) — [`AccessibleRole`](../../crates/native-gui-core/src/access.rs), [`AccessibleAction`](../../crates/native-gui-core/src/access.rs), [`AccessibilitySpec`](../../crates/native-gui-core/src/access.rs), [`AccessibilityState`](../../crates/native-gui-core/src/access.rs)
@@ -159,7 +159,7 @@ Because the native bridges bind to live widget properties, mutating state via `u
 
 ---
 
-## 3. Keyboard Navigation and Focus Management (CAP-002)
+## 3. Keyboard Navigation and Focus Management
 
 Total keyboard operability is a mandatory prerequisite for accessibility conformance. Users with motor impairments or visual impairments cannot use precision pointing devices.
 
@@ -206,13 +206,13 @@ Applications built with `native-gui` should adhere to platform keyboard standard
 
 ---
 
-## 4. High Contrast & Assistive Theming (CAP-004)
+## 4. High Contrast & Assistive Theming
 
 Users with low vision, cataracts, macular degeneration, or photophobia rely on OS high-contrast themes. In high contrast mode, the operating system overrides application styling with a restricted, high-contrast palette guaranteeing WCAG 2.1 AAA contrast ratios (\(\ge 7:1\) for standard text, \(\ge 4.5:1\) for large text and interactive boundaries).
 
 ### 4.1 Following the System Theme (`crate::theme`)
 
-The shipped CAP-004c contract exposes `ui.theme_capabilities()` so apps can gate system theme integration cleanly: `system_detection` and `system_theme_mode()` report the OS light/dark preference, `high_contrast_detection` and `system_high_contrast()` report OS high-contrast mode where supported (such as Windows and GTK4), and `change_events` delivers `UiEvent::ThemeChanged { mode, high_contrast }`.
+The shipped theme contract exposes `ui.theme_capabilities()` so apps can gate system theme integration cleanly: `system_detection` and `system_theme_mode()` report the OS light/dark preference, `high_contrast_detection` and `system_high_contrast()` report OS high-contrast mode where supported (such as Windows and GTK4), and `change_events` delivers `UiEvent::ThemeChanged { mode, high_contrast }`.
 
 ```rust
 use native_gui::{HighContrastPreset, Theme, ThemeMode, UiEvent};
@@ -258,11 +258,11 @@ let outline = colors.border;  // explicit borders replace shadows
 
 ---
 
-## 5. Custom Graphics & Canvas Accessibility (DRAW-011)
+## 5. Custom Graphics & Canvas Accessibility
 
 Custom-drawn surfaces (`WidgetKind::Canvas`) represent the biggest accessibility risk in modern applications: raw GDI, Cairo, Quartz/CoreGraphics, or Metal draw calls render pixels directly to a framebuffer without informing the operating system what those pixels represent.
 
-Under DRAW-011 Canvas Accessibility Semantics:
+Under the canvas accessibility semantics:
 1. **Canvas Container Semantics**:
    Every canvas widget must carry an accessible name and role describing the overall surface.
    ```rust

@@ -7,7 +7,7 @@
 - PRD: native-gui photo gallery example
 - Version: 1.0
 - Date: 2026-09-12
-- Epic design for `PG-100`–`PG-117`.
+- Epic design for the photo gallery work.
 
 User story IDs continue the canonical scheme in [prd-core.md](prd-core.md) (`GH-001`–`GH-019`), the file manager PRD (`GH-020`–`GH-034`), and the WYSIWYG editor (`GH-035`); this epic starts at `GH-036`.
 
@@ -26,7 +26,7 @@ Like the notepad, calculator, file manager, and WYSIWYG editor, the gallery ship
 ### 1.3 Why this epic now
 
 - **It is the missing "visual media" proof.** The portfolio covers productivity (file manager, notepad), authoring (WYSIWYG, preferences), and data (DataGrid demo, controls lab). A photo gallery proves the library on image-heavy, asynchronous, keyboard-first consumer UX — the category where most GUI toolkits show their seams.
-- **It stress-tests three platform-wide systems at once:** the async UI-thread proxy (`UiProxy`), image rendering/decoding parity (Image), and keyboard/focus navigation (CAP-002). Bugs found here are bugs every image or media app would hit.
+- **It stress-tests three platform-wide systems at once:** the async UI-thread proxy (`UiProxy`), image rendering/decoding parity (Image), and keyboard/focus navigation. Bugs found here are bugs every image or media app would hit.
 - **It is the best marketing artifact available.** Screenshots of a native thumbnail grid, viewer, and slideshow are immediately legible to non-technical audiences and are far more persuasive than per-widget captures.
 - **It drives small, focused library additions.** The three gaps above are bounded, portable, and independently valuable; each is delivered doc-first with Mock + GTK + Win32 parity (Cocoa follows the standard Cocoa lanes).
 
@@ -198,7 +198,7 @@ flowchart LR
 
 - Controls: play/pause button (toolbar + `Space`), interval selection (2/5/10 s) and loop checkbox in the inspector (also reachable from the View menu).
 - Behavior: starts at the current photo; advances one photo per interval; with loop off, stops at the last photo and shows `End of album — Space to replay`; `Esc` exits the slideshow (first press) — a second `Esc` closes the viewer.
-- Timing: ticks are produced by a background thread (cancellable) and applied on the UI thread through `UiProxy`. On GTK/Cocoa, prompt wake-up depends on the backend wake handle; until it is available, PG-113 uses a bounded polling fallback loop and documents the difference.
+- Timing: ticks are produced by a background thread (cancellable) and applied on the UI thread through `UiProxy`. On GTK/Cocoa, prompt wake-up depends on the backend wake handle; until it is available, the slideshow uses a bounded polling fallback loop and documents the difference.
 - During playback the sidebar/inspector/toolbar are hidden; user input (any navigation key) pauses playback rather than fighting the timer.
 
 ### 5.6 Keyboard map
@@ -261,7 +261,7 @@ Acceptance criteria:
 - Placeholder tiles for the first page render within 200 ms of scan completion; tiles show filename captions; the first cached thumbnails appear within 1 s on the reference machine.
 - The last opened folder is remembered and restored on launch when it still exists; otherwise the app starts in the OS Pictures directory.
 
-Tasks: PG-110, PG-112, PG-114.
+Work: gallery core, native shell, mock walkthrough.
 
 ### 6.2 GH-037 — Thumbnails build in the background and are cached (P0)
 
@@ -275,7 +275,7 @@ Acceptance criteria:
 - Changing folders cancels pending work; stale thumbnails never appear in the new album (generation check, unit-tested).
 - A corrupt image fails only its own tile; the rest of the album continues.
 
-Tasks: PG-111, PG-114.
+Work: thumbnail pipeline, mock walkthrough.
 
 ### 6.3 GH-038 — Select a photo and inspect its details (P0)
 
@@ -288,7 +288,7 @@ Acceptance criteria:
 - Selection is identity-based: it survives sorting, filtering, and page extension (unit test).
 - When the selected photo is not on the rendered page, the app renders the page containing it and scrolls it into view.
 
-Tasks: PG-110, PG-112.
+Work: gallery core, native shell.
 
 ### 6.4 GH-039 — View a photo large and navigate with the keyboard (P0)
 
@@ -302,7 +302,7 @@ Acceptance criteria:
 - `Esc` returns to the grid with the currently viewed photo selected.
 - A failed photo shows an error panel with the reason; navigation still works.
 
-Tasks: PG-101, PG-102, PG-113.
+Work: clickable Image, `ImageFit`, viewer and slideshow.
 
 ### 6.5 GH-040 — Run a slideshow hands-free (P1)
 
@@ -316,7 +316,7 @@ Acceptance criteria:
 - Mock tests drive a fake clock and assert the exact advance sequence, including pause, resume, interval change, and end-of-album behavior.
 - `Esc` exits the slideshow, then closes the viewer on the next press.
 
-Tasks: PG-110, PG-113 (depends on the GTK/Cocoa wake handle).
+Work: gallery core, depends on the GTK/Cocoa wake handle.
 
 ### 6.6 GH-041 — Rate and favorite photos that are remembered (P1)
 
@@ -329,7 +329,7 @@ Acceptance criteria:
 - A Favorites pseudo-album and a `★ 3+` filter reflect the store; entries for missing files are pruned on load.
 - Write failures surface in the status line while keeping in-memory state correct.
 
-Tasks: PG-110, PG-114.
+Work: gallery core, mock walkthrough.
 
 ### 6.7 GH-042 — Find photos with search, filter, and sort (P0)
 
@@ -342,7 +342,7 @@ Acceptance criteria:
 - Sort by name / modified / size / rating, ascending and descending, is available from the View menu and the inspector.
 - Re-sorting or filtering keeps the selected photo selected and visible (unit test).
 
-Tasks: PG-110, PG-112, PG-114.
+Work: gallery core, native shell, mock walkthrough.
 
 ### 6.8 GH-043 — Browse albums from the collections sidebar (P1)
 
@@ -354,7 +354,7 @@ Acceptance criteria:
 - Subfolders of the library root render as a `TreeView` of albums with photo counts; clicking one filters the grid to that subtree.
 - Counts update after a scan completes or ratings change; the sidebar reflects nesting depth of at least three levels.
 
-Tasks: PG-110, PG-112.
+Work: gallery core, native shell.
 
 ### 6.9 GH-044 — Operate entirely from the keyboard (P1)
 
@@ -367,7 +367,7 @@ Acceptance criteria:
 - Tab order cycles sidebar → search → grid → inspector; focus is visible on each pane.
 - Menus expose the same actions with native accelerators; tooltips include the shortcut (`Open (Enter)`).
 
-Tasks: PG-112, PG-113.
+Work: native shell, viewer and slideshow.
 
 ### 6.10 GH-045 — Fail gracefully and never lose work (P0)
 
@@ -378,9 +378,9 @@ Acceptance criteria:
 - A corrupt or unreadable image marks its tile and shows the reason in the inspector; the album stays navigable and no panic occurs.
 - Unsupported extensions are skipped silently; a folder-level error shows an in-window message and keeps the previous album loaded.
 - Rating/favorites write failures are reported without losing the in-memory change.
-- Core modules contain no `unwrap`/`expect` on user-controlled data (reviewed during PG-110).
+- Core modules contain no `unwrap`/`expect` on user-controlled data (reviewed with the gallery core).
 
-Tasks: PG-110, PG-111, PG-112.
+Work: gallery core, thumbnail pipeline, native shell.
 
 ### 6.11 GH-046 — Stay responsive with very large libraries (P1)
 
@@ -393,7 +393,7 @@ Acceptance criteria:
 - Full-size images are never retained after thumbnail generation; only cache paths live in the model (structural review + Mock assertion).
 - Moving the selection past the rendered page extends the page automatically (unit test).
 
-Tasks: PG-110, PG-111, PG-112, PG-114.
+Work: gallery core, thumbnail pipeline, native shell, mock walkthrough.
 
 ### 6.12 GH-047 — Native fidelity, accessibility, and theming (P1)
 
@@ -406,7 +406,7 @@ Acceptance criteria:
 - Shell follows the native/system theme; only the viewer backdrop is intentionally dark.
 - Tooltips explain actions and their shortcuts on the toolbar, tiles, and viewer controls.
 
-Tasks: PG-112, PG-113 (consumes the accessibility and focus APIs where available).
+Work: native shell, consumes the accessibility and focus APIs where available.
 
 ### 6.13 GH-048 — Prove the workflow headlessly in CI (P0)
 
@@ -418,7 +418,7 @@ Acceptance criteria:
 - The core has at least 25 unit tests, including grid layout math at several viewport widths and cache-key invalidation.
 - `cargo test`, `cargo check --examples`, and `cargo run --example mock_photo_gallery` pass; the Mock walkthrough is wired into the runner scripts.
 
-Tasks: PG-114, PG-115.
+Work: mock walkthrough, docs and screenshots.
 
 ### 6.14 GH-049 — Ship docs, screenshots, and release evidence (P2)
 
@@ -432,7 +432,7 @@ Acceptance criteria:
 - `CHANGELOG.md` records the epic; `docs/README.md` links this PRD.
 - Optional organize actions (open in system viewer, reveal, confirm-then-trash) are documented, including their confirm dialog behavior.
 
-Tasks: PG-115.
+Work: docs and screenshots.
 
 ## 7. Architecture
 
@@ -537,10 +537,10 @@ sequenceDiagram
 
 ### 7.7 Platform notes
 
-- **GTK4**: tiles are `gtk::Picture` cells inside nested Box row containers; the grid container is a `ScrolledWindow`. Clickable images use a `GestureClick` (PG-101). Folder picking uses `FileChooserAction::SelectFolder` (PG-103).
-- **Win32**: tiles are the owner-drawn `Image` control; fitting uses the shared `ImageFit` math (PG-102); click events come from `SS_NOTIFY`/`STN_CLICKED` bridged into the event queue (PG-101). Correct child reflow depends on Win32 automatic child layout; PG-112 verifies the grid on Windows.
+- **GTK4**: tiles are `gtk::Picture` cells inside nested Box row containers; the grid container is a `ScrolledWindow`. Clickable images use a `GestureClick`. Folder picking uses `FileChooserAction::SelectFolder`.
+- **Win32**: tiles are the owner-drawn `Image` control; fitting uses the shared `ImageFit` math; click events come from `SS_NOTIFY`/`STN_CLICKED` bridged into the event queue. Correct child reflow depends on Win32 automatic child layout; the native shell is verified on Windows.
 - **Cocoa**: the new library APIs ship with Cocoa mappings in their rows (compile-verified cross-target from Windows per the `macos-verify` skill); the gallery example itself remains in the normal example lanes and does not block on live macOS evidence.
-- **No custom drawing**: the app never uses `Canvas` in v1; the zoom/pan stretch row (PG-117) consumes the drawing program instead of inventing app-level rendering.
+- **No custom drawing**: the app never uses `Canvas` in v1; the zoom/pan stretch row consumes the drawing program instead of inventing app-level rendering.
 
 ## 8. Library gaps (doc-first)
 
@@ -553,19 +553,19 @@ sequenceDiagram
 | Win32 automatic child layout (existing, in flight) | The paged grid composes row containers; Windows must honor explicit child sizes and stack rows | `reflow_from`/`reflow_children` | Existing row |
 | Accessibility/focus contracts (existing) | Tile names, focus order, and keyboard navigation | `set_accessible_name`, `set_focusable`, `KeyDown` | Existing rows |
 
-Interim fallbacks if a library row is not yet done: folder picking can fall back to choosing any photo and scanning its parent folder (works on GTK/Win32 today); tile selection can be approximated by a `ListView` filmstrip; the viewer's `1:1` toggle degrades to `Fit`-only. The epic should land PG-101–PG-103 before PG-112/PG-113 so the fallbacks stay unused.
+Interim fallbacks if a library row is not yet done: folder picking can fall back to choosing any photo and scanning its parent folder (works on GTK/Win32 today); tile selection can be approximated by a `ListView` filmstrip; the viewer's `1:1` toggle degrades to `Fit`-only. The epic should land the clickable `Image`, `ImageFit`, and the folder picker before the native shell and the viewer so the fallbacks stay unused.
 
 ## 9. Delivery plan
 
-| Phase | Task rows | Content | Gate |
+| Phase | Work | Content | Gate |
 |-------|-----------|---------|------|
-| A — Design & libraries | PG-100 (roadmap designs), PG-101 (clickable Image), PG-102 (`ImageFit`), PG-103 (folder picker) | doc-first designs, then the three portable APIs with Mock/GTK/Win32 parity and Cocoa mappings | `cargo test`, `cargo check --examples`, GTK lib checks, Cocoa cross-target checks |
-| B — Core & pipeline | PG-110 (gallery core), PG-111 (thumbnail pipeline) | model, scan, filter/sort, viewer/slideshow state, ratings store, layout math, cache + workers + fixtures | core unit tests ≥ 25; `cargo test`; Mock walkthrough scenarios pass incrementally |
-| C — Shell & UX | PG-112 (native shell), PG-113 (viewer + slideshow) | layout, menus/shortcuts, paged grid, inspector, dark viewer, slideshow controls | `cargo check --examples` (+ gtk-backend), native smoke, screenshots |
-| D — Proof & docs | PG-114 (mock walkthrough + tests), PG-115 (docs/scripts/screenshots) | ≥ 15 headless scenarios, runner/docs/gallery/changelog sync | full gates + `mock_photo_gallery` PASS + gallery verify |
-| E — Stretch | PG-116 (EXIF orientation + huge-image handling), PG-117 (Canvas zoom/pan) | orientation-aware thumbnails, decode-size limits, zoom/pan viewer on the drawing API | per-row gates; PG-117 additionally depends on the drawing API |
+| A — Design & libraries | roadmap designs, clickable Image, `ImageFit`, folder picker | doc-first designs, then the three portable APIs with Mock/GTK/Win32 parity and Cocoa mappings | `cargo test`, `cargo check --examples`, GTK lib checks, Cocoa cross-target checks |
+| B — Core & pipeline | gallery core, thumbnail pipeline | model, scan, filter/sort, viewer/slideshow state, ratings store, layout math, cache + workers + fixtures | core unit tests ≥ 25; `cargo test`; Mock walkthrough scenarios pass incrementally |
+| C — Shell & UX | native shell, viewer + slideshow | layout, menus/shortcuts, paged grid, inspector, dark viewer, slideshow controls | `cargo check --examples` (+ gtk-backend), native smoke, screenshots |
+| D — Proof & docs | mock walkthrough + tests, docs/scripts/screenshots | ≥ 15 headless scenarios, runner/docs/gallery/changelog sync | full gates + `mock_photo_gallery` PASS + gallery verify |
+| E — Stretch | EXIF orientation + huge-image handling, Canvas zoom/pan | orientation-aware thumbnails, decode-size limits, zoom/pan viewer on the drawing API | per-feature gates; zoom/pan additionally depends on the drawing API |
 
-Sub-rows PG-116/PG-117 are explicitly optional: the epic closes when Phases A–D land and GH-036–GH-048 pass.
+Phase E is explicitly optional: the epic closes when Phases A–D land and GH-036–GH-048 pass.
 
 ## 10. Success metrics
 
@@ -595,19 +595,19 @@ Sub-rows PG-116/PG-117 are explicitly optional: the epic closes when Phases A–
 | Risk | Impact | Mitigation |
 |------|--------|------------|
 | Backend-specific image rendering differences | Tiles/viewer look different; UX suffers | Thumbnails are generated to exact fixed geometry by the app; `ImageFit` freezes viewer behavior; per-backend screenshots verify |
-| GTK/Cocoa wake-up gap makes slideshow ticks laggy | Slideshow feels broken on Linux | PG-113 uses a bounded polling fallback and a comment pointing at the wake handle; the slideshow is P1, not part of the P0 flow |
-| Win32 child layout is mid-repair | Grid composition may misrender on Windows | PG-112 verifies on Windows; the grid uses only container composition and explicit sizes, the shapes Win32 automatic layout handles |
+| GTK/Cocoa wake-up gap makes slideshow ticks laggy | Slideshow feels broken on Linux | The slideshow uses a bounded polling fallback and a comment pointing at the wake handle; the slideshow is P1, not part of the P0 flow |
+| Win32 child layout is mid-repair | Grid composition may misrender on Windows | The native shell is verified on Windows; the grid uses only container composition and explicit sizes, the shapes Win32 automatic layout handles |
 | No virtualization API (no scroll-offset events) | 50k-photo folders could create too many widgets | Paged grid (120/page, bounded widget count); selection auto-extends pages; documented limitation, not a silent cap |
-| Huge images (50 MP) exhaust memory during decode | Worker OOM / slowdown | ≤ 2 concurrent decodes; PG-116 adds decode-size limits/downscale-on-load; failures contained per tile |
-| EXIF orientation ignored in v1 | Portrait photos may show sideways | Explicit v1 limitation; PG-116 adds orientation handling and regenerates thumbnails |
+| Huge images (50 MP) exhaust memory during decode | Worker OOM / slowdown | ≤ 2 concurrent decodes; the EXIF and huge-image work adds decode-size limits/downscale-on-load; failures contained per tile |
+| EXIF orientation ignored in v1 | Portrait photos may show sideways | Explicit v1 limitation; the EXIF and huge-image work adds orientation handling and regenerates thumbnails |
 | Cached thumbnails grow unboundedly | Disk usage creep | Documented v1 limitation; LRU cleanup is a follow-up row candidate |
 | `image` dev-dependency adds build weight | Slower example builds | Dev-dependency only (never the library); feature-minimal default formats |
 | Scope creep toward editing/organizing | Epic never closes | Non-goals are explicit; organize actions capped at open/reveal/trash; editing has no row |
 
 ## 12. Open decisions
 
-- **Multi-select** (P2): v1 is single-selection. The model keeps identity-based selection so Ctrl/Shift click can be added in PG-112 follow-up without reworking state.
+- **Multi-select** (P2): v1 is single-selection. The model keeps identity-based selection so Ctrl/Shift click can be added in a native-shell follow-up without reworking state.
 - **Caption visibility**: always-visible single-line caption is the default; a "captions off" toggle can be added if the inspector proves sufficient.
 - **Favorites representation**: both a sidebar pseudo-album and an inspector heart ship in v1; a dedicated filter chip row is deferred.
 - **Cache eviction**: deferred; revisit if the example is used on large libraries by real adopters.
-- **`image` crate feature set**: decide in PG-111 whether WebP decode is worth the extra weight (format list in section 4 assumes it is).
+- **`image` crate feature set**: decide with the thumbnail pipeline whether WebP decode is worth the extra weight (format list in section 4 assumes it is).

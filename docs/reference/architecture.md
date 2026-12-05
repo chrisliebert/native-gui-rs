@@ -38,7 +38,7 @@ with explicit, lossless ownership rules.
   dispatch, never directly inside a native signal handler. Backends only translate
   platform signalling into `UiEvent`s.
 
-Evidence lanes: the THEOREM-001 operational-contract suites in
+Evidence lanes: the operational-contract suites in
 `crates/native-gui/tests/functional_flow.rs` (setter guard matrix, unknown-id transactionality) and the
 Miri/sanitizer lanes recorded in [safety-evidence.md](../quality/safety-evidence.md) exercise
 these assumptions over the safety boundary.
@@ -73,7 +73,7 @@ Per lane, the mapping is one-way, logical → device, applied at rendering time:
   the compositor's job. The lane reads monitor scale factors for display metrics
   (`crates/native-gui-gtk/src/lib.rs`).
 
-The reverse input direction is normalized by the shared `Ui` event path (EVENT-009): before returning each `PointerDown`, `PointerMove`, or `PointerUp` from
+The reverse input direction is normalized by the shared `Ui` event path: before returning each `PointerDown`, `PointerMove`, or `PointerUp` from
 `wait_event`/`poll_event`, it divides the backend-provided `x` and `y` by
 `max(Backend::widget_scale_factor(widget_id), 1.0)`. Applications receive widget-local
 logical pixels at the 96-DPI baseline, matching the layout space. The backend
@@ -98,7 +98,7 @@ These sit beside the two invariants above:
   (`crates/native-gui-core/src/ui.rs` staged event queue).
 - **Accessibility graph homomorphism** — the semantic tree stays homomorphic to the
   layout tree across re-parenting (`crates/native-gui-core/src/access.rs`);
-  property tests tracked as ACCESS-005.
+  property tests cover this.
 - **Monotonic identifiers and a single-parent forest** — `WidgetId`s are never
   recycled and every widget has at most one parent (`crates/native-gui-core/src/ui.rs`);
   checked by the Mock suites in `crates/native-gui/tests/functional_flow.rs`.
@@ -107,7 +107,7 @@ These sit beside the two invariants above:
 
 | Invariant | Canonical anchor | Where it is checked |
 |---|---|---|
-| Lossless strings / closure lifetimes | `crates/native-gui-core/src/ui.rs` & backend FFI seams | THEOREM-001 suites, `docs/quality/safety-evidence.md`, per-lane review |
+| Lossless strings / closure lifetimes | `crates/native-gui-core/src/ui.rs` & backend FFI seams | suites, `docs/quality/safety-evidence.md`, per-lane review |
 | Logical → device mapping | `crates/native-gui-core/src/layout/` & DPI scaling helpers | `crates/native-gui/tests/functional_flow.rs` layout suites; Win32 `win32_layout_scaling_drift` + real-DPI runs (verified at 150% / 144 DPI) |
 | Closed-world kind set | `crates/native-gui-core/src/widgets.rs` | `ALL_KINDS` table tests, `functional_all_widget_kinds_create_attach_show` |
 | Single-parent forest / id monotonicity | `crates/native-gui-core/src/ui.rs` | `functional_tree_invariants_hold_under_mutation_storm`, unknown-id suites |

@@ -1,4 +1,4 @@
-//! `TextInput` completion demo (INPUT-001d): a command field over the shared
+//! `TextInput` completion demo: a command field over the shared
 //! completion surface, with the event log showing the contract live.
 //!
 //! The shared model carries the static command list

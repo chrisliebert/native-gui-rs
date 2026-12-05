@@ -1577,7 +1577,7 @@ fn main() {
         ),
         // Web has no 2D substitute for a GPU canvas; TUI has a built-in
         // demo cube. Both already hold the labeled VulkanCanvas
-        // placeholder created above, so a refusal is honest, not fatal.
+        // placeholder created above, so a refusal is expected, not fatal.
         Err(error) => println!(
             "No drawable GPU surface on this lane ({error}); showing the labeled VulkanCanvas placeholder."
         ),

@@ -1,4 +1,4 @@
-//! Native stock-art demo: role/DPI/theme resolution (CAP-004d).
+//! Native stock-art demo: role/DPI/theme resolution.
 //!
 //! The shared model lives in `examples/common/artprov_core.rs`; the headless
 //! counterpart is `examples/mock_artprov.rs`. The window shows the portable

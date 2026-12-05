@@ -1,6 +1,6 @@
 # Documentation Map
 
-Welcome to the canonical `native-gui` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` with native `MetalCanvas` surfaces and live Apple Silicon evidence, while Win32 and GTK4 provide native `VulkanCanvas` surfaces. CAP-026's shared degradation contract is implemented across backends. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
+Welcome to the canonical `native-gui` 1.0 documentation hub. This directory contains architectural specifications, API contracts, a single visual screenshot gallery, testing matrices, product plans, and contributor runbooks across Windows (Win32), Linux (GTK4), and macOS (Cocoa), alongside the headless `Mock` backend for CI. Cocoa uses modern `objc2` with native `MetalCanvas` surfaces and live Apple Silicon evidence, while Win32 and GTK4 provide native `VulkanCanvas` surfaces. The shared GPU-surface degradation contract is implemented across backends. Use the generated [gallery](screenshot-gallery.md) for current capture counts and the [testing matrix](quality/testing-matrix.md) and [claim ledger](quality/claim-evidence-ledger.md) for support boundaries.
 
 Related material is grouped into subfolders: `guides/` (tutorial, cookbook, backend guide, macOS Cocoa runbook), `reference/` (architecture invariants, the widget reference), `quality/` (test plan, testing matrix, visual regression, release checklist, safety evidence, the claim-to-evidence ledger), `design/` (Canvas and WYSIWYG design), `prds/` (product requirements and user stories), `screenshots/` (capture assets), and `benchmarks/`.
 
@@ -87,7 +87,7 @@ python scripts/update_screenshot_gallery.py
   WebAssembly substrate: semantic HTML5 DOM mapping, non-blocking rAF event loop,
   owned flexbox layout integration, 2D Canvas, and browser test harness.
 - [Architecture Invariants](reference/architecture.md) — One-screen digest of the FFI memory-boundary/ownership and coordinate-space invariants.
-- [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions (DRAW-002) for vector and raster surfaces.
+- [Canvas API RFC](design/canvas-api-rfc.md) — Retained 2D drawing API design decisions for vector and raster surfaces.
 - [DataGrid Model Storage Tiers](design/datagrid-model-tiers.md) — Design record for lazy and file-backed `DataGridModel` tiers, eviction, the `!Send` threading contract, and per-backend feasibility. Design only — no performance claim.
 - [WYSIWYG Editor Design](design/wysiwyg-editor-design.md) — Architecture, document model, canvas hit-testing, and property inspector design for the native visual designer.
 - [WYSIWYG Builder Coverage Ledger](design/wysiwyg-coverage.md) — Automated per-widget-kind ingestion status (palette, scene, inspector, preview, design JSON); regenerate with `cargo run --example mock_wysiwyg_editor -- --coverage`.
@@ -138,7 +138,7 @@ python scripts/update_screenshot_gallery.py
 - [Test Plan](quality/test-plan.md) — Test scope, suites, and conventions (the L0–L4 taxonomy lives in the testing matrix).
 - [Testing Matrix](quality/testing-matrix.md) — Live platform test matrix, runner commands, generated artifacts, and screenshot QA status.
 - [Visual Regression Policy](quality/visual-regression.md) — Blessed-baseline screenshot comparison: pHash thresholds, baseline update review flow, artifact retention, and per-platform exceptions.
-- [Safety Evidence](quality/safety-evidence.md) — Miri and sanitizer lanes over the library's safety boundary (RBE-001).
+- [Safety Evidence](quality/safety-evidence.md) — Miri and sanitizer lanes over the library's safety boundary.
 - [Advanced Controls Test Plan](quality/advanced-controls-test-plan.md) — Capability gates, accessibility audits, and security testing for advanced controls.
 
 ---
@@ -158,7 +158,7 @@ python scripts/update_screenshot_gallery.py
 ## 📁 Visual Assets Directory Layout
 
 - `screenshots/windows/` — Generated per-widget and per-application native Win32 screenshots (`apps/` and `widgets/` subdirectories).
-- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` now holds only `manifest.json`, the legacy GTK widget-manifest contract; the legacy PNG mirror was removed in GALLERY-017.)
+- `screenshots/linux/` — Generated per-widget GTK4 Linux screenshots and visual logs. (`screenshots/widgets/` now holds only `manifest.json`, the legacy GTK widget-manifest contract; the legacy PNG mirror was removed.)
 - `screenshots/macos/` — Generated macOS Cocoa captures.
 - `screenshots/web/` — Generated headless WebAssembly DOM captures (`apps/` and `widgets/`).
 - `screenshots/tui/` — Generated deterministic cell-grid TUI captures (`apps/` and `widgets/`).
@@ -212,7 +212,7 @@ python scripts/update_screenshot_gallery.py
 | [Quiesced Runner Profile](benchmarks/quiesced-runner-profile.md) | Benchmarks | Host quiescing procedure and variance controls for startup/memory benchmarks |
 | [Release Checklist](quality/release-checklist.md) | Guides | Release verification checklist and finalization steps |
 | [Resize Guidelines](guides/resize-guidelines.md) | Guides | Rules R1–R6 for responsive window resizing across backends |
-| [Safety Evidence](quality/safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary (RBE-001) |
+| [Safety Evidence](quality/safety-evidence.md) | Testing | Miri and sanitizer evidence for the library's safety boundary |
 | [Screen Reader Audit](screen-reader-audit.md) | Testing | Live Orca (Linux), NVDA (Windows), and VoiceOver (macOS) transcripts |
 | [Screenshot Gallery](screenshot-gallery.md) | **Galleries** | The single visual gallery: 5-lane comparison matrix (generated) |
 | [Tauri Migration Cookbook](guides/tauri-migration-cookbook.md) | Guides | Migrating from Tauri webview apps to Native GUI |

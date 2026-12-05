@@ -7,7 +7,7 @@ Run from the repository root:
 
 The suite renders the *real* committed bundles for a smoke check and builds a
 throw-away repository copy for the failure modes. The copy keeps the published
-bundle tree and every file its manifests pin, so the fixtures stay honest: no
+bundle tree and every file its manifests pin, so the fixtures stay faithful: no
 invented measurement data is introduced.
 """
 

@@ -196,7 +196,7 @@ fn main() {
     let backend = platform_backend::make_backend("NativeGuiRsCalculator").expect("create backend");
     let mut ui = Ui::new(backend);
 
-    // DX-010 demo-styling contract: app-style examples adopt the built-in
+    // Demo-styling contract: app-style examples adopt the built-in
     // theme at startup and derive insets and faces from the theme scale, so
     // one composition reads natively (dark background, consistent rhythm) on
     // every backend and stays reproducible for captures.

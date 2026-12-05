@@ -568,7 +568,7 @@ pub fn wait_event_bounded(
 /// [`Ui::run_until_closed_with`], bounded by an [`Autoclose`] budget.
 ///
 /// Drop-in replacement for the `Ui` runner in examples that mutate widgets
-/// inline (DX-003): without a budget it forwards to
+/// inline: without a budget it forwards to
 /// [`Ui::run_until_closed_with`] unchanged, so the blocking, callback-first
 /// semantics are the library's. With a budget it drives the same public
 /// `dispatch_events_with` pump and stops on the first of a `WindowClosed`

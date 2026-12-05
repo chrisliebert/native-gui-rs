@@ -34,7 +34,7 @@
 //!    declaration Windows runs the process DPI-unaware, so `GetDpiForWindow`
 //!    reports the virtualized 96, the lane's DPI-scaled metrics never scale,
 //!    and scaled displays get a bitmap-stretched (blurry) app - the
-//!    WINDPI-001 gap filed. Test binaries and downstream
+//!    a gap is tracked. Test binaries and downstream
 //!    apps carry no manifest, so `Win32Backend::new` also declares the same
 //!    context at runtime.
 //!

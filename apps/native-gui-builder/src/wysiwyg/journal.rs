@@ -1,5 +1,5 @@
 //! Autosave journal and crash recovery for the WYSIWYG designer
-//! (PLAN-003, UX5 "resilience and recovery").
+//! (UX5 "resilience and recovery").
 //!
 //! The journal stores the last *committed* document plus where it came from,
 //! so a kill or crash never loses committed edits. The on-disk format is a

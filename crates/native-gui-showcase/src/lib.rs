@@ -283,7 +283,7 @@ pub struct ShowcaseScene {
 ///
 /// The returned window is not shown. Callers call [`Ui::show`] and then mount
 /// or rasterize it with their own backend. Unknown ids return a typed error so
-/// a lane can report an honest fallback instead of rendering a stand-in.
+/// a lane can report a labeled fallback instead of rendering a stand-in.
 pub fn build_scene<B: Backend>(ui: &mut Ui<B>, example: &str) -> GuiResult<ShowcaseScene> {
     let title = title_for(example).ok_or_else(|| {
         GuiError::Backend(format!(

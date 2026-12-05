@@ -9,7 +9,7 @@ use native_gui::{
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 use objc2::msg_send;
 
-/// THEOREM-001b: Cocoa native contract verification.
+/// Cocoa native contract verification.
 ///
 /// Asserts that the Cocoa backend honors the refusal taxonomy and tree invariants
 /// without crashing or corrupting the OS native record. Shared logic is exhaustively
@@ -975,7 +975,7 @@ fn cocoa_fixed_height_centering_contract(ui: &mut Ui<MacosBackend>) {
     );
     ui.remove(layout_win)
         .expect("remove computed layout window");
-    eprintln!("PASS Cocoa fixed-height centering contract (B-650 / B-1615 / B-1679)");
+    eprintln!("PASS Cocoa fixed-height centering contract");
 }
 
 /// The Cocoa `DataGrid` cell formatting and in-place editing contract.
@@ -1295,7 +1295,7 @@ fn cocoa_data_grid_column_width_contract(ui: &mut Ui<MacosBackend>) {
     );
 
     ui.remove(window).expect("remove window");
-    eprintln!("PASS Cocoa DataGrid column width visible bounds contract (B-1404)");
+    eprintln!("PASS Cocoa DataGrid column width visible bounds contract");
 }
 
 /// A split pane lays its two panes side by side by default (GTK/Win32
@@ -1524,7 +1524,7 @@ fn cocoa_run_loop_wake_contract(ui: &mut Ui<MacosBackend>) {
     ui.remove(window).expect("remove window");
 }
 
-/// CAP-006: the native `NSStatusItem` tray contract.
+/// The native `NSStatusItem` tray contract.
 ///
 /// Proves the Cocoa backend implements the same lifecycle the Mock and GTK
 /// backends do: creation installs a live status item, tooltip / menu /
@@ -2916,14 +2916,14 @@ fn cocoa_multi_select_contract(ui: &mut Ui<MacosBackend>) {
     assert_eq!(
         ui.backend().native_allows_multiple_selection(multi_select),
         Some(true),
-        "MultiSelect NSTableView must have allowsMultipleSelection: true from inception (B-1437)"
+        "MultiSelect NSTableView must have allowsMultipleSelection: true from inception"
     );
 
     ui.remove(window).expect("remove window");
     eprintln!("PASS Cocoa MultiSelect multiple selection default contract");
 }
 
-/// CAP-009 Cocoa native drag session capabilities, source/target options,
+/// Cocoa native drag session capabilities, source/target options,
 /// monotonic session ID generation, ordered lifecycle event delivery, and cancellation.
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn cocoa_drag_and_drop_session_contracts_b1047(ui: &mut Ui<MacosBackend>) {
@@ -3113,7 +3113,7 @@ fn cocoa_drag_and_drop_session_contracts_b1047(ui: &mut Ui<MacosBackend>) {
     ui.remove(container_id).ok();
     ui.remove(window_id).ok();
 
-    eprintln!("PASS Cocoa native drag-and-drop session contracts (B-1047)");
+    eprintln!("PASS Cocoa native drag-and-drop session contracts");
 }
 
 /// Attaching a native chrome `Toolbar` and showing the window on Cocoa
@@ -3191,7 +3191,7 @@ fn cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(ui: &mut 
     };
 
     let window = ui
-        .create(WidgetKind::Window, Some("B-1695 Toolbar Content Size"))
+        .create(WidgetKind::Window, Some("Toolbar Content Size"))
         .expect("window");
     let column = ui.create(WidgetKind::Container, None).expect("column");
     ui.set_container_direction(column, ContainerDirection::Vertical)
@@ -3357,7 +3357,7 @@ fn cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(ui: &mut 
         for i in 0..count {
             let win: *mut AnyObject = msg_send![windows, objectAtIndex: i];
             let title: *mut AnyObject = msg_send![win, title];
-            if nsstring_to_string(title) == "B-1695 Toolbar Content Size" {
+            if nsstring_to_string(title) == "Toolbar Content Size" {
                 let tb: *mut AnyObject = msg_send![win, toolbar];
                 let vis = if !tb.is_null() {
                     msg_send![tb, isVisible]
@@ -3391,7 +3391,7 @@ fn cocoa_toolbar_preserves_window_content_size_and_bottom_status_b1695(ui: &mut 
     );
 
     ui.remove(window).unwrap();
-    eprintln!("PASS Cocoa toolbar preserves content size and bottom status (B-1695)");
+    eprintln!("PASS Cocoa toolbar preserves content size and bottom status");
 }
 
 /// Guards the Photo Gallery nested SplitPane startup flow on Cocoa:
@@ -4136,7 +4136,7 @@ fn cocoa_tabs_pre_attach_labels_and_content_rect_fit_b1748(ui: &mut Ui<MacosBack
 
     // 1. Pre-attach set_tab_items + set_selected_index + compute_layout (`gui_preferences` shape).
     let win = ui
-        .create(WidgetKind::Window, Some("B-1748 Tabs Pre-Attach"))
+        .create(WidgetKind::Window, Some("Tabs Pre-Attach"))
         .unwrap();
     ui.set_size(win, 640, 540).unwrap();
     let root = ui.create(WidgetKind::Container, None).unwrap();
@@ -4190,7 +4190,7 @@ fn cocoa_tabs_pre_attach_labels_and_content_rect_fit_b1748(ui: &mut Ui<MacosBack
     ui.show(win).unwrap();
     // SAFETY: Live AppKit NSWindow/NSTabView on main thread.
     unsafe {
-        let w = find_cocoa_window("B-1748 Tabs Pre-Attach");
+        let w = find_cocoa_window("Tabs Pre-Attach");
         assert!(!w.is_null());
         let cv: *mut AnyObject = msg_send![w, contentView];
         let sub: *mut AnyObject = msg_send![cv, subviews];
@@ -4228,7 +4228,7 @@ fn cocoa_tabs_pre_attach_labels_and_content_rect_fit_b1748(ui: &mut Ui<MacosBack
 
     // 2. HTTP-inspector-style Tabs + flex_grow row + min_size(840) child through ui.show().
     let hwin = ui
-        .create(WidgetKind::Window, Some("B-1748 HTTP Tabs Fit"))
+        .create(WidgetKind::Window, Some("HTTP Tabs Fit"))
         .unwrap();
     ui.set_size(hwin, 880, 820).unwrap();
     let hroot = ui.create(WidgetKind::Container, None).unwrap();
@@ -4320,7 +4320,7 @@ fn cocoa_tabs_pre_attach_labels_and_content_rect_fit_b1748(ui: &mut Ui<MacosBack
     );
 
     ui.remove(hwin).unwrap();
-    eprintln!("PASS Cocoa Tabs pre-attach labels and contentRect child fit (B-1748)");
+    eprintln!("PASS Cocoa Tabs pre-attach labels and contentRect child fit");
 }
 
 /// Scrolling vertical containers (`gui_log_viewer`), explicit `SplitPane`
@@ -4332,9 +4332,7 @@ fn cocoa_scrolling_container_split_and_wrap_label_b1748(ui: &mut Ui<MacosBackend
     use native_gui::{ContainerDirection, LabelWrap};
 
     // 1. Scrolling container preserves 34pt row heights and 36pt pitch across ui.show().
-    let lwin = ui
-        .create(WidgetKind::Window, Some("B-1748 Scroll Rows"))
-        .unwrap();
+    let lwin = ui.create(WidgetKind::Window, Some("Scroll Rows")).unwrap();
     ui.set_size(lwin, 960, 820).unwrap();
     let lroot = ui.create(WidgetKind::Container, None).unwrap();
     ui.set_container_direction(lroot, ContainerDirection::Vertical)
@@ -4378,9 +4376,7 @@ fn cocoa_scrolling_container_split_and_wrap_label_b1748(ui: &mut Ui<MacosBackend
     ui.remove(lwin).unwrap();
 
     // 2. Explicit SplitPane panes + compute_layout keep reflow_split bounds so 664pt TextInput fits.
-    let wwin = ui
-        .create(WidgetKind::Window, Some("B-1748 Split Input"))
-        .unwrap();
+    let wwin = ui.create(WidgetKind::Window, Some("Split Input")).unwrap();
     ui.set_size(wwin, 960, 600).unwrap();
     let wcol = ui.create(WidgetKind::Container, None).unwrap();
     ui.set_container_direction(wcol, ContainerDirection::Vertical)
@@ -4419,9 +4415,7 @@ fn cocoa_scrolling_container_split_and_wrap_label_b1748(ui: &mut Ui<MacosBackend
     ui.remove(wwin).unwrap();
 
     // 3. Multi-line wrapped Label preserves its laid-out slot height without unwrapped fittingSize shrink.
-    let ewin = ui
-        .create(WidgetKind::Window, Some("B-1748 Wrap Label"))
-        .unwrap();
+    let ewin = ui.create(WidgetKind::Window, Some("Wrap Label")).unwrap();
     ui.set_size(ewin, 900, 400).unwrap();
     let eroot = ui.create(WidgetKind::Container, None).unwrap();
     ui.set_container_direction(eroot, ContainerDirection::Vertical)
@@ -4436,9 +4430,7 @@ fn cocoa_scrolling_container_split_and_wrap_label_b1748(ui: &mut Ui<MacosBackend
     assert_eq!(ui.backend().native_frame(elbl), Some((0, 0, 772, 192)));
     ui.remove(ewin).unwrap();
 
-    eprintln!(
-        "PASS Cocoa scrolling container, SplitPane input, and wrapped Label contract (B-1748)"
-    );
+    eprintln!("PASS Cocoa scrolling container, SplitPane input, and wrapped Label contract");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

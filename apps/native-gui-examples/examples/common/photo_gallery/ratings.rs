@@ -1,5 +1,5 @@
 //! Versioned ratings/favorites/settings store with atomic writes and
-//! missing-file pruning (PG-110; PRD section 7.5).
+//! missing-file pruning (PRD section 7.5).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -170,7 +170,7 @@ impl RatingsStore {
     }
 
     /// Loads the store, distinguishing missing, foreign-version, and invalid
-    /// files so the shell can report them honestly.
+    /// files so the shell can report them accurately.
     pub fn load_from(file: &Path) -> StoreLoad {
         let json = match fs::read_to_string(file) {
             Ok(json) => json,

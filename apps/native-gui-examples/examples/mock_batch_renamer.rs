@@ -585,7 +585,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("  [OK] Mock shell apply with mutation allowed");
 
     test_extension_preservation_in_mock_shell()?;
-    println!("  [OK] Extension preservation in mock shell (B-1456)");
+    println!("  [OK] Extension preservation in mock shell");
 
     println!("All mock_batch_renamer tests passed successfully!");
     Ok(())

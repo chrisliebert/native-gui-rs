@@ -287,11 +287,11 @@ Copyable template for the PR or backlog row:
 - Default:         <required | delegate to X | query returning Y | UnsupportedCapability("<key>")>
 - Capability key:  <"name"> (matchable) / n-a for required methods
 - Mock:            <what Mock records/emits; the test that pins it>
-- Parity owner:    <B-nnn — lanes done, lanes pending, evidence level per lane>
+- Parity owner:    <backlog row — lanes done, lanes pending, evidence level per lane>
 - Docs:            <widget-reference / roadmap / book chapter synced in the same change>
 ```
 
-**Worked example — the toolbar family (NPC-007/NPC-008).** The two composition
+**Worked example — the toolbar family.** The two composition
 methods (`set_toolbar_items`, `set_toolbar_orientation`) illustrate the
 declarations:
 

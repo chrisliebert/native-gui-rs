@@ -284,12 +284,12 @@ fn run_calculator_scenario(ctx: &mut ScenarioContext) -> GuiResult<()> {
     app.sync(ctx)?;
     assert_eq!(display.text(ctx.driver)?, "Error");
 
-    ctx.step("Undo after error (B-1463): restores expression 7/0, never Erro");
+    ctx.step("Undo after error: restores expression 7/0, never Erro");
     btn_undo.click(ctx.driver)?;
     app.sync(ctx)?;
     assert_eq!(display.text(ctx.driver)?, "7/0");
 
-    ctx.step("Digit after error (B-1463): 7 / 0 =, then 8 -> starts fresh entry 8, never Erro8");
+    ctx.step("Digit after error: 7 / 0 =, then 8 -> starts fresh entry 8, never Erro8");
     btn_clear.click(ctx.driver)?;
     app.sync(ctx)?;
     btn_7.click(ctx.driver)?;

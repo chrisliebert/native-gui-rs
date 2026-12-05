@@ -15,7 +15,7 @@
 
 `native-gui` is a cross-platform native GUI library and application framework for Rust. A developer defines a widget graph once through a backend-agnostic abstraction layer (`WidgetKind`, `WidgetSpec`, `Ui<B: Backend>`, and declarative macros), and the library compiles it down to genuine, platform-authentic controls across six target environments:
 
-1. **Windows**: Authentic Win32 controls via `windows-rs` (`native-gui-win32`), supporting standard Win32 window classes, common controls, HiDPI scaling, shell file drops (`DragAcceptFiles` / `WM_DROPFILES`), and row/CAP-009 drag sessions.
+1. **Windows**: Authentic Win32 controls via `windows-rs` (`native-gui-win32`), supporting standard Win32 window classes, common controls, HiDPI scaling, shell file drops (`DragAcceptFiles` / `WM_DROPFILES`), and row and drag-and-drop sessions.
 2. **Linux**: Native GTK4 widgets via `gtk4-rs` (`native-gui-gtk`), featuring Wayland/X11 support, native modal dialogs (`GtkColorDialog`, `GtkFontDialog`), and DBusMenu / StatusNotifier tray icons.
 3. **macOS**: Authentic AppKit controls via modern `objc2` and `objc2-app-kit` (`native-gui-cocoa`), featuring Tier 1–3 AppKit controls, `CAMetalLayer` hardware rendering, Finder file drops, and VoiceOver accessibility.
 4. **Web**: Semantic HTML5 DOM elements via WebAssembly (`wasm32-unknown-unknown`, `native-gui-web`), with DOM event listeners, CSS flex layout, HTML5 2D canvas, and non-blocking `requestAnimationFrame` event dispatch.
@@ -109,7 +109,7 @@ The abstraction layer supports six first-party backends:
 
 - **MockBackend (`native-gui-mock`)**: Headless, zero-dependency engine modeling tree mutations, property sets, layout bounds, and injected events for deterministic CI test suites.
 - **GtkBackend (`native-gui-gtk`)**: Genuine Linux GTK4 controls with Wayland/X11 compatibility, native `GtkColorDialog`/`GtkFontDialog`, DBusMenu tray items, and $O(|\Delta|)$ row patching.
-- **Win32Backend (`native-gui-win32`)**: Genuine Windows Win32 controls via `windows-rs`, HiDPI monitor scaling, menu bar geometry compensation, `WM_DROPFILES` shell file drops, subclassed row/CAP-009 drag sessions, and notification area tray icons.
+- **Win32Backend (`native-gui-win32`)**: Genuine Windows Win32 controls via `windows-rs`, HiDPI monitor scaling, menu bar geometry compensation, `WM_DROPFILES` shell file drops, subclassed row and drag-and-drop sessions, and notification area tray icons.
 - **CocoaBackend (`native-gui-cocoa`)**: Genuine macOS AppKit controls built on modern `objc2` (0.6.4), `objc2-foundation`, and `objc2-app-kit`, featuring `CAMetalLayer` Metal viewports, Finder file drop targets, and VoiceOver accessibility.
 - **WebBackend (`native-gui-web`)**: Genuine semantic HTML5 DOM controls for `wasm32-unknown-unknown`, non-blocking `requestAnimationFrame` event dispatch, CSS flex layout, and HTML5 2D canvas.
 - **TuiBackend (`native-gui-tui`)**: Headless, deterministic cell-grid terminal engine, rendering all 34 `WidgetKind` variants via box-drawing glyphs, ANSI styling, 16-color block selectors, typographic toggles, and async-signal-safe termios restoration.
@@ -201,7 +201,7 @@ The abstraction layer supports six first-party backends:
 - Number, currency, and date widgets format values using platform locale conventions.
 - Runtime locale switches refresh visible widget text dynamically without restarting the application process.
 
-### 4.17 Native drag-and-drop sessions (Priority: P1, CAP-009, M13)
+### 4.17 Native drag-and-drop sessions (Priority: P1, M13)
 
 - Comprehensive drag-and-drop session lifecycle: `DragSessionId`, `DragEntered`, `DragMoved`, `DragExited`, `FilesDropped`, `DragCancelled`.
 - Handles custom MIME payloads, plain text transfers, and OS-native file manager drops across Windows Win32 (`DragAcceptFiles` / `WM_DROPFILES` and subclassed drag tracking), Linux GTK4 (`GdkDropTarget`), and macOS AppKit (`NSDraggingDestination`).
@@ -330,11 +330,11 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 | M10 | Visual regression tests | Screenshot manifest, golden-image baselines, visual glitch linters | Shipped |
 | M11 | DPI & Polish APIs | HiDPI scale factor, stock art provider (`StockIcon`), tooltips, cursor styles | Shipped |
 | M12 | Motion system | Motion primitives (`motion.rs`), animation timing callbacks, and virtual clock timers | Core Landed / In Progress |
-| M13 | Drag and drop | CAP-009 drag sessions, custom MIME payloads, OS file manager drops | Shipped |
+| M13 | Drag and drop | Drag sessions, custom MIME payloads, OS file manager drops | Shipped |
 | M14 | Window state persistence | Window geometry persistence (`window_state.rs`) and multi-monitor clamping | Shipped |
 | M15 | Threading contract hardening | Thread-bound `Ui` (`!Send`/`!Sync`), sendable `UiProxy`, Send/Sync policies | Shipped |
 | M16 | WYSIWYG visual designer | Standalone `apps/native-gui-builder` desktop app with palette, canvas, inspector, preview | Shipped (v1) |
-| M17 | Embedded GPU & Metal bridge | `MetalCanvas`, `VulkanCanvas`, CAP-026 degradation contracts | Shipped |
+| M17 | Embedded GPU & Metal bridge | `MetalCanvas`, `VulkanCanvas`, GPU-surface degradation contracts | Shipped |
 | M18 | Competitive task benchmarks | Real task/KPI benchmarks against egui, Slint, iced, Tauri (`BENCH-001`) | In Progress |
 | M19 | Native end-to-end automation | In-process test driver, locators, semantic actions, multi-platform runner (`e2e`) | Shipped (Core & Adapters) |
 | M20 | Owned layout engine | Original flexbox layout engine, root layout caching, auto-wrapping | Shipped |
@@ -371,7 +371,7 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 | GH-084 Modern objc2 Cocoa & Metal | M1, M17 | P0 | Shipped |
 | GH-085 Widget-family feature slicing | Architecture | P1 | Shipped |
 | GH-086 Owned layout engine & wrapping | M20 | P0 | Shipped |
-| GH-087 Native drag-and-drop sessions | M13, CAP-009 | P1 | Shipped |
+| GH-087 Native drag-and-drop sessions | M13 | P1 | Shipped |
 | GH-088 In-process E2E & visual linters | M19, M10 | P1 | Shipped |
 | GH-089 Advanced substrates & system tray | Architecture | P2 | Shipped (Core/Tray) |
 | GH-090 Raw Window Handle 0.6 interop | Architecture | P1 | Shipped |
@@ -417,7 +417,7 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
   - Building with `--features windows-backend` enables the Win32 backend (`native-gui-win32`) on Windows.
   - Standard Win32 control classes (`STATIC`, `BUTTON`, `EDIT`, `SysListView32`, `SysTreeView32`, `msctls_trackbar32`, `msctls_progress32`) instantiate directly from shared widget definitions.
   - In-window menu bars adjust client area geometry dynamically via `AdjustWindowRectEx` preventing menu bar client area theft.
-  - Win32 `WM_DROPFILES` / `DragAcceptFiles` file drops and subclassed row/CAP-009 drag sessions handle drops cleanly.
+  - Win32 `WM_DROPFILES` / `DragAcceptFiles` file drops and subclassed row and drag-and-drop sessions handle drops cleanly.
   - System notification area icons render stock 32-bit ARGB pixmaps with native context menus.
 
 ### 10.5. Ship macOS Cocoa backend parity with modern objc2

@@ -1,4 +1,4 @@
-//! Headless walkthrough for the download-manager example pair (ASYNC-005).
+//! Headless walkthrough for the download-manager example pair.
 //!
 //! Runs the real worker (transport → part file → `UiProxy`) against the
 //! deterministic [`ScriptedTransport`] and the real `ureq` transport talking

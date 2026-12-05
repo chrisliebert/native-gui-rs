@@ -1,4 +1,4 @@
-//! Owned native-GUI grid layout solver (LAYOUT-OWN-008).
+//! Owned native-GUI grid layout solver.
 //!
 //! Implements the frozen grid contract from `docs/design/owned-layout-engine.md`
 //! (sections 2, 3, and 7) as an native-gui-owned solver, consistent with the owned
@@ -8,7 +8,7 @@
 //! - Placement: explicit 1-based start line + span, plus sequential row-major
 //!   (`GridAutoFlow::Row`) or column-major (`GridAutoFlow::Column`) auto flow.
 //! - Sparse placement only. Dense packing and subgrid are rejected by the
-//!   contract (CAP-002 keyboard-accessibility invariant) and are not modeled here.
+//!   contract (keyboard-accessibility invariant) and are not modeled here.
 //! - Gaps are applied *between* tracks only, never outside the track set.
 //! - Items are positioned within their grid area by `justify` (inline axis) and
 //!   `align` (block axis), defaulting to `Start`.

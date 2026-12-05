@@ -1,4 +1,4 @@
-//! Native tab-order demo: focus traversal and disabled-widget skipping (CAP-002).
+//! Native tab-order demo: focus traversal and disabled-widget skipping.
 //!
 //! The shared model lives in `examples/common/taborder_core.rs`; the headless
 //! counterpart is `examples/mock_taborder.rs`. Click `Focus next` /

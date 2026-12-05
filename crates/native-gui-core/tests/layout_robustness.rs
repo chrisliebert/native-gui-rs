@@ -901,7 +901,7 @@ fn test_numerical_robustness_10000_seeded_trees_and_mutation_sequences() {
 
     let elapsed = start_all.elapsed();
     println!(
-        "LAYOUT-OWN-010 Robustness Gate: 10,000 seeded trees & 30,000 mutation solves passed in {:.2}s ({:.2} us/tree)",
+        "Layout robustness gate: 10,000 seeded trees & 30,000 mutation solves passed in {:.2}s ({:.2} us/tree)",
         elapsed.as_secs_f64(),
         (elapsed.as_secs_f64() * 1_000_000.0) / (TREE_COUNT as f64)
     );

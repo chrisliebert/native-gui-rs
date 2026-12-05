@@ -580,12 +580,12 @@ mod win32_evidence {
         let tabs_spec = ui.widget(tab_strip).unwrap();
         assert!(
             tabs_spec.size.is_some_and(|(_, h)| h <= 36),
-            "Tabs natural height must not exceed tab strip height (B-1062)"
+            "Tabs natural height must not exceed tab strip height"
         );
         let split_spec = ui.widget(split).unwrap();
         assert!(
             split_spec.size.is_some_and(|(_, h)| h >= 480),
-            "Split pane must expand without blank gutter (B-1062)"
+            "Split pane must expand without blank gutter"
         );
     }
 
@@ -739,10 +739,7 @@ mod win32_evidence {
         .expect("restore filter");
         let restore_elapsed = t_restore.elapsed();
 
-        println!(
-            "B-1786 narrow={:?}, restore={:?}",
-            narrow_elapsed, restore_elapsed
-        );
+        println!("narrow={:?}, restore={:?}", narrow_elapsed, restore_elapsed);
         assert!(
             narrow_elapsed < FEEDBACK_BUDGET,
             "narrow filter must stay under {FEEDBACK_BUDGET:?}, was {narrow_elapsed:?}"
@@ -763,7 +760,7 @@ fn win32_runtime_evidence_requires_windows_backend_feature() {
     #[cfg(target_os = "windows")]
     eprintln!(
         "NOTICE: `win32_runtime_evidence` was executed on Windows without `--features windows-backend`.\n\
-         The Win32 runtime evidence tests (B-807, B-821, B-741) were skipped.\n\
+         The Win32 runtime evidence tests were skipped.\n\
          To execute this suite, run: cargo test -p native-gui-examples --test win32_runtime_evidence --features windows-backend"
     );
     #[cfg(not(target_os = "windows"))]

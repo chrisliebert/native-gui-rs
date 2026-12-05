@@ -1,4 +1,4 @@
-//! Backend-agnostic model for the accessibility example pair (CAP-001e).
+//! Backend-agnostic model for the accessibility example pair.
 //!
 //! Both `gui_access` and `mock_access` drive this module: it builds a form of
 //! real controls that each carry an accessible name and description, and it
@@ -222,7 +222,7 @@ impl AccessDemo {
         ui.set_position(save_button, 150, 274)?;
         ui.set_size(save_button, 150, 30)?;
         ui.set_min_size(save_button, 150, 30)?;
-        // ARTPROV-UI-005: the action buttons carry stock art beside
+        // The action buttons carry stock art beside
         // their labels.
         ui.set_icon(save_button, Some(IconRole::Save))?;
         apply_metadata(

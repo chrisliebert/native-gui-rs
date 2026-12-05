@@ -1,6 +1,6 @@
 #![cfg(all(target_os = "linux", feature = "gtk-backend"))]
 
-//! GTK evidence: the WINWIDGET-012 columned `ListView` through the
+//! GTK evidence: the columned `ListView` through the
 //! shared `Ui`. The lane composes columns inside the shipped `gtk::ListBox`
 //! row contract (see `columned_list_view_composes_headers_and_cells` in
 //! `src/backend/linux_gtk.rs` for the native structure), so the shipped
@@ -79,7 +79,7 @@ fn columned_list_keeps_the_row_contract_on_gtk() {
     .expect("install row cells");
 
     // A keyed apply still classifies through the shared model; the ListView
-    // keyed contract is one cell per row (DX-009).
+    // keyed contract is one cell per row.
     let delta = ui
         .set_rows_keyed(
             list,

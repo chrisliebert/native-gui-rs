@@ -1,9 +1,9 @@
-//! Tile-grid math and viewer zoom/pan coordinate pipeline for the photo gallery (PG-110, PG-117).
+//! Tile-grid math and viewer zoom/pan coordinate pipeline for the photo gallery.
 //!
 //! Pure geometry:
 //! 1. Tile grid math: how many tiles fit in a viewport, which slice of the photo
 //!    list a page shows, and where one tile sits.
-//! 2. Viewer zoom and pan (PG-117): discrete zoom ladder (25%..800%), affine
+//! 2. Viewer zoom and pan: discrete zoom ladder (25%..800%), affine
 //!    forward/inverse coordinate transformations, focal-point invariance, drag-pan
 //!    physics, damage rect translation, and boundary viewport clamping.
 //!
@@ -154,13 +154,13 @@ pub fn tile_position(index: usize, columns: usize, tile: (u32, u32), gap: u32) -
 }
 
 // ---------------------------------------------------------------------------
-// PG-117: Photo Gallery Viewer Zoom and Pan on Canvas
+// Photo Gallery Viewer Zoom and Pan on Canvas
 // ---------------------------------------------------------------------------
 
-/// Minimum allowable zoom scale factor (25%, PG-117 section 3.1).
+/// Minimum allowable zoom scale factor (25% section 3.1).
 pub const MIN_ZOOM: f64 = 0.25;
 
-/// Maximum allowable zoom scale factor (800%, PG-117 section 3.1).
+/// Maximum allowable zoom scale factor (800% section 3.1).
 pub const MAX_ZOOM: f64 = 8.00;
 
 /// Natural 100% (1:1) scale factor.
@@ -169,7 +169,7 @@ pub const ZOOM_100_PERCENT: f64 = 1.00;
 /// Default zoom factor when viewing an image.
 pub const DEFAULT_ZOOM: f64 = 1.00;
 
-/// Discrete zoom scale ladder (PG-117 section 3.1).
+/// Discrete zoom scale ladder.
 ///
 /// Prevents blurred bilinear resampling artifacts at irrational zoom levels.
 pub const ZOOM_LADDER: [f64; 11] = [
@@ -181,7 +181,7 @@ pub const ZOOM_PERCENTAGES: [f64; 11] = [
     25.0, 33.3, 50.0, 66.7, 100.0, 150.0, 200.0, 300.0, 400.0, 600.0, 800.0,
 ];
 
-/// Recommended canvas sampling filter mode for a given scale factor (PG-117 section 3.1).
+/// Recommended canvas sampling filter mode for a given scale factor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CanvasFilterMode {
     AreaBoxAveraging,
@@ -189,7 +189,7 @@ pub enum CanvasFilterMode {
     Nearest,
 }
 
-/// Canvas capabilities bitfield for zoom/pan fallback negotiation (PG-117 section 7).
+/// Canvas capabilities bitfield for zoom/pan fallback negotiation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct CanvasCapabilities {
     pub affine_transforms: bool,
@@ -216,9 +216,9 @@ impl CanvasCapabilities {
     }
 }
 
-/// Validates whether the backend canvas capabilities support hardware zoom and pan (PG-117 section 7.1).
+/// Validates whether the backend canvas capabilities support hardware zoom and pan.
 ///
-/// Returns `Err("canvas_affine_transforms")` if affine transforms are unsupported (PG117-014).
+/// Returns `Err("canvas_affine_transforms")` if affine transforms are unsupported.
 pub fn validate_zoom_pan_capabilities(caps: CanvasCapabilities) -> Result<(), &'static str> {
     if !caps.affine_transforms {
         Err("canvas_affine_transforms")
@@ -227,7 +227,7 @@ pub fn validate_zoom_pan_capabilities(caps: CanvasCapabilities) -> Result<(), &'
     }
 }
 
-/// Returns the recommended filter mode for a zoom step index in `ZOOM_LADDER` (PG-117 section 3.1).
+/// Returns the recommended filter mode for a zoom step index in `ZOOM_LADDER`.
 pub fn step_filter_mode(index: usize) -> CanvasFilterMode {
     match index {
         0 => CanvasFilterMode::AreaBoxAveraging,
@@ -267,7 +267,7 @@ pub fn nearest_zoom_index(scale: f64) -> usize {
     best_idx
 }
 
-/// Next higher scale factor in `ZOOM_LADDER`, clamped to `MAX_ZOOM` (800%, PG117-005, PG117-007).
+/// Next higher scale factor in `ZOOM_LADDER`, clamped to `MAX_ZOOM` (800%).
 pub fn zoom_in_scale(current: f64) -> f64 {
     for &step in &ZOOM_LADDER {
         if step > current + 1e-4 {
@@ -277,7 +277,7 @@ pub fn zoom_in_scale(current: f64) -> f64 {
     MAX_ZOOM
 }
 
-/// Next lower scale factor in `ZOOM_LADDER`, clamped to `MIN_ZOOM` (25%, PG117-006, PG117-007).
+/// Next lower scale factor in `ZOOM_LADDER`, clamped to `MIN_ZOOM` (25%).
 pub fn zoom_out_scale(current: f64) -> f64 {
     for &step in ZOOM_LADDER.iter().rev() {
         if step < current - 1e-4 {
@@ -288,7 +288,7 @@ pub fn zoom_out_scale(current: f64) -> f64 {
 }
 
 /// Computes forward affine coordinate transformation from document space `(u, v)`
-/// to viewport screen space `(x_s, y_s)` (PG-117 section 2.2, PG117-001..003):
+/// to viewport screen space `(x_s, y_s)`:
 ///
 /// x_s = z * u + pan_x
 /// y_s = z * v + pan_y
@@ -297,7 +297,7 @@ pub fn forward_transform(image_pt: (f64, f64), scale: f64, pan: (f64, f64)) -> (
 }
 
 /// Computes inverse affine coordinate transformation from viewport screen space `(x_s, y_s)`
-/// to document image space `(u, v)` (PG-117 section 2.3, PG117-004):
+/// to document image space `(u, v)`:
 ///
 /// u = (x_s - pan_x) / z
 /// v = (y_s - pan_y) / z
@@ -309,7 +309,7 @@ pub fn inverse_transform(screen_pt: (f64, f64), scale: f64, pan: (f64, f64)) -> 
     }
 }
 
-/// Computes the 3x3 forward affine transformation matrix (PG-117 section 2.2):
+/// Computes the 3x3 forward affine transformation matrix:
 ///
 /// [ z   0   pan_x ]
 /// [ 0   z   pan_y ]
@@ -325,7 +325,7 @@ pub fn affine_matrix_2x3(scale: f64, pan: (f64, f64)) -> [f64; 6] {
 }
 
 /// Calculates the new pan offset required to keep a focal point (e.g. mouse cursor)
-/// invariant when changing scale from `old_scale` to `new_scale` (PG-117 section 3.2, PG117-008):
+/// invariant when changing scale from `old_scale` to `new_scale`:
 ///
 /// u0 = (px - pan_x_old) / z_old
 /// v0 = (py - pan_y_old) / z_old
@@ -346,7 +346,7 @@ pub fn pan_for_focal_zoom(
     (pan_x, pan_y)
 }
 
-/// Applies a pointer drag delta to a base pan offset (PG-117 section 4.1, PG117-009):
+/// Applies a pointer drag delta to a base pan offset:
 ///
 /// pan_x = pan_x_base + dx
 /// pan_y = pan_y_base + dy
@@ -354,7 +354,7 @@ pub fn apply_pan_delta(base_pan: (f64, f64), delta: (f64, f64)) -> (f64, f64) {
     (base_pan.0 + delta.0, base_pan.1 + delta.1)
 }
 
-/// Clamps pan along a single dimension according to PG-117 section 4.2:
+/// Clamps pan along a single dimension as follows:
 ///
 /// - When `scaled_len >= view_len`: clamped to `[view_len - scaled_len, 0]`.
 /// - When `scaled_len < view_len`: locked to center `(view_len - scaled_len) / 2`.
@@ -372,7 +372,7 @@ pub fn clamp_pan_axis(pan: f64, view_len: f64, img_len: f64, scale: f64) -> f64 
     }
 }
 
-/// Clamps 2D pan offsets to maintain boundary invariants (PG-117 section 4.2, PG117-010, PG117-011).
+/// Clamps 2D pan offsets to maintain boundary invariants.
 pub fn clamp_pan(
     pan: (f64, f64),
     viewport_size: (f64, f64),
@@ -386,7 +386,7 @@ pub fn clamp_pan(
 }
 
 /// Computes the scale factor and centered pan offset to fit the entire image
-/// within the viewport (PG-117 section 3.3, PG117-013).
+/// within the viewport.
 ///
 /// z_fit = min(W_view / W_img, H_view / H_img), centered along both axes.
 pub fn zoom_to_fit(viewport_size: (f64, f64), image_size: (f64, f64)) -> (f64, (f64, f64)) {
@@ -402,7 +402,7 @@ pub fn zoom_to_fit(viewport_size: (f64, f64), image_size: (f64, f64)) -> (f64, (
     (z_fit, pan)
 }
 
-/// Computes scale (1.00) and clamped pan offset for Actual Size 1:1 view (PG-117 section 3.3, PG117-012).
+/// Computes scale (1.00) and clamped pan offset for Actual Size 1:1 view.
 pub fn reset_actual_size(
     viewport_size: (f64, f64),
     image_size: (f64, f64),
@@ -414,7 +414,7 @@ pub fn reset_actual_size(
 }
 
 /// Projects a document-space damage rectangle `[u1, v1, u2, v2]` into screen space
-/// and clamps it to viewport boundaries `[0, 0, W_view, H_view]` (PG-117 section 6.2).
+/// and clamps it to viewport boundaries `[0, 0, W_view, H_view]`.
 ///
 /// Returns `None` if the damage rectangle is completely outside the viewport.
 pub fn damage_rect_to_screen(
@@ -444,7 +444,7 @@ pub fn damage_rect_to_screen(
     }
 }
 
-/// Comprehensive viewer zoom and pan state machine (PG-117).
+/// Comprehensive viewer zoom and pan state machine.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewerZoomPan {
     pub scale: f64,
@@ -509,7 +509,7 @@ impl ViewerZoomPan {
         self.pan_y = cy;
     }
 
-    /// Applies pointer drag delta and clamps to viewport boundaries (PG117-009).
+    /// Applies pointer drag delta and clamps to viewport boundaries.
     pub fn drag_pan(
         &mut self,
         delta: (f64, f64),
@@ -544,7 +544,7 @@ impl ViewerZoomPan {
         self.set_scale_around(target_scale, focal_point, viewport_size, image_size);
     }
 
-    /// Sets scale around focal point and clamps pan to viewport boundaries (PG117-008).
+    /// Sets scale around focal point and clamps pan to viewport boundaries.
     pub fn set_scale_around(
         &mut self,
         new_scale: f64,
@@ -560,7 +560,7 @@ impl ViewerZoomPan {
         self.pan_y = cy;
     }
 
-    /// Resets scale to 1.00 (Actual Size) and re-evaluates boundary clamping (PG117-012).
+    /// Resets scale to 1.00 (Actual Size) and re-evaluates boundary clamping.
     pub fn reset_actual_size(&mut self, viewport_size: (f64, f64), image_size: (f64, f64)) {
         let (scale, pan) = reset_actual_size(viewport_size, image_size, self.pan());
         self.scale = scale;
@@ -568,7 +568,7 @@ impl ViewerZoomPan {
         self.pan_y = pan.1;
     }
 
-    /// Computes zoom-to-fit scale and centers image in viewport (PG117-013).
+    /// Computes zoom-to-fit scale and centers image in viewport.
     pub fn zoom_to_fit(&mut self, viewport_size: (f64, f64), image_size: (f64, f64)) {
         let (scale, pan) = zoom_to_fit(viewport_size, image_size);
         self.scale = scale;
@@ -576,7 +576,7 @@ impl ViewerZoomPan {
         self.pan_y = pan.1;
     }
 
-    /// Resets transform to identity on photo swap or pane close (PG117-015).
+    /// Resets transform to identity on photo swap or pane close.
     pub fn reset(&mut self) {
         *self = Self::identity();
     }
@@ -697,7 +697,7 @@ mod tests {
 
     #[test]
     fn pg117_001_identity_transform() {
-        // PG117-001 (Identity Transform at 100%): At 100% zoom with zero pan,
+        // Identity Transform at 100%: At 100% zoom with zero pan,
         // image coordinate (100, 100) maps exactly to screen coordinate (100, 100).
         let screen = forward_transform((100.0, 100.0), 1.0, (0.0, 0.0));
         assert_eq!(screen, (100.0, 100.0));
@@ -705,7 +705,7 @@ mod tests {
 
     #[test]
     fn pg117_002_scaling_math_200() {
-        // PG117-002 (Scaling Math 200%): At 200% zoom (z = 2.0) with zero pan,
+        // Scaling Math 200%: At 200% zoom (z = 2.0) with zero pan,
         // image coordinate (50, 40) maps to screen coordinate (100, 80).
         let screen = forward_transform((50.0, 40.0), 2.0, (0.0, 0.0));
         assert_eq!(screen, (100.0, 80.0));
@@ -713,7 +713,7 @@ mod tests {
 
     #[test]
     fn pg117_003_translation_math() {
-        // PG117-003 (Translation Math): At z = 1.0 with pan = (20, -10),
+        // Translation Math: At z = 1.0 with pan = (20, -10),
         // image coordinate (0, 0) maps to (20, -10).
         let screen = forward_transform((0.0, 0.0), 1.0, (20.0, -10.0));
         assert_eq!(screen, (20.0, -10.0));
@@ -721,7 +721,7 @@ mod tests {
 
     #[test]
     fn pg117_004_inverse_coordinate_transform() {
-        // PG117-004 (Inverse Coordinate Transform): For any valid scale z in [0.25, 8.00]
+        // Inverse Coordinate Transform: For any valid scale z in [0.25, 8.00]
         // and pan (pan_x, pan_y), M^{-1}(M(u, v)) == (u, v) within epsilon < 10^{-6}.
         let scales = [0.25, 0.3333, 0.5, 0.6667, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0];
         let test_points = [(0.0, 0.0), (12.5, 34.2), (1024.0, 768.0), (4000.0, 3000.0)];
@@ -749,7 +749,7 @@ mod tests {
 
     #[test]
     fn pg117_005_discrete_zoom_ladder_forward() {
-        // PG117-005 (Discrete Zoom Ladder Forward): Triggering zoom in from 100%
+        // Discrete Zoom Ladder Forward: Triggering zoom in from 100%
         // selects exactly 150%, then 200%, up to 800% max.
         let mut z = 1.00;
         let expected = [1.50, 2.00, 3.00, 4.00, 6.00, 8.00];
@@ -761,7 +761,7 @@ mod tests {
 
     #[test]
     fn pg117_006_discrete_zoom_ladder_backward() {
-        // PG117-006 (Discrete Zoom Ladder Backward): Triggering zoom out from 100%
+        // Discrete Zoom Ladder Backward: Triggering zoom out from 100%
         // selects exactly 66.7%, 50%, 33.3%, down to 25% min.
         let mut z = 1.00;
         let expected = [0.6667, 0.50, 0.3333, 0.25];
@@ -773,7 +773,7 @@ mod tests {
 
     #[test]
     fn pg117_007_zoom_clamping_limits() {
-        // PG117-007 (Zoom Clamping Limits): Repeated zoom in requests at 800%
+        // Zoom Clamping Limits: Repeated zoom in requests at 800%
         // remain clamped at 800%; repeated zoom out requests at 25% remain clamped at 25%.
         assert_eq!(zoom_in_scale(8.00), 8.00);
         assert_eq!(zoom_in_scale(10.00), 8.00);
@@ -783,7 +783,7 @@ mod tests {
 
     #[test]
     fn pg117_008_focal_point_invariance() {
-        // PG117-008 (Focal Point Invariance): Zooming from 100% to 200% around
+        // Focal Point Invariance: Zooming from 100% to 200% around
         // cursor (300, 200) preserves the underlying image pixel directly beneath (300, 200).
         let cursor = (300.0, 200.0);
         let old_scale = 1.00;
@@ -808,7 +808,7 @@ mod tests {
 
     #[test]
     fn pg117_009_pointer_drag_pan_delta() {
-        // PG117-009 (Pointer Drag Pan Delta): Dragging pointer by (+45, -30) pixels
+        // Pointer Drag Pan Delta: Dragging pointer by (+45, -30) pixels
         // updates pan_x and pan_y by exactly +45 and -30 before clamping.
         let base_pan = (100.0, 50.0);
         let delta = (45.0, -30.0);
@@ -818,7 +818,7 @@ mod tests {
 
     #[test]
     fn pg117_010_boundary_clamping_large_image() {
-        // PG117-010 (Boundary Clamping Large Image): For an image scaled larger than
+        // Boundary Clamping Large Image: For an image scaled larger than
         // the viewport, pan_x cannot exceed 0 (left boundary) and cannot decrease
         // below W_view - W_scaled (right boundary).
         let viewport = (800.0, 600.0);
@@ -842,7 +842,7 @@ mod tests {
 
     #[test]
     fn pg117_011_centering_small_image() {
-        // PG117-011 (Centering Small Image): For an image scaled smaller than
+        // Centering Small Image: For an image scaled smaller than
         // the viewport, pan offsets are locked to (W_view - W_scaled)/2 and (H_view - H_scaled)/2.
         let viewport = (800.0, 600.0);
         let image = (400.0, 300.0);
@@ -855,7 +855,7 @@ mod tests {
 
     #[test]
     fn pg117_012_reset_to_actual_size() {
-        // PG117-012 (Reset to Actual Size): Triggering Actual Size (Ctrl + 0)
+        // Reset to Actual Size: Triggering Actual Size (Ctrl + 0)
         // sets z = 1.00 and re-evaluates boundary clamping.
         let viewport = (800.0, 600.0);
         let image = (400.0, 300.0);
@@ -871,7 +871,7 @@ mod tests {
 
     #[test]
     fn pg117_013_reset_to_fit() {
-        // PG117-013 (Reset to Fit): Triggering Zoom to Fit computes
+        // Reset to Fit: Triggering Zoom to Fit computes
         // z_fit = min(W_view/W_img, H_view/H_img) and centers the image.
         let viewport = (800.0, 600.0);
         let wide_image = (1600.0, 600.0);
@@ -889,7 +889,7 @@ mod tests {
 
     #[test]
     fn pg117_014_capability_fallback_refusal() {
-        // PG117-014 (Capability Fallback Refusal): Calling set_canvas_transform
+        // Capability Fallback Refusal: Calling set_canvas_transform
         // on a backend reporting affine_transforms == false returns GuiError::UnsupportedCapability.
         let headless_caps = CanvasCapabilities {
             affine_transforms: false,
@@ -909,7 +909,7 @@ mod tests {
 
     #[test]
     fn pg117_015_resource_lifecycle_cleanup() {
-        // PG117-015 (Resource Lifecycle Cleanup): Swapping the viewed photo
+        // Resource Lifecycle Cleanup: Swapping the viewed photo
         // calls release_image_resource on the previous resource ID and zeroes
         // out the previous transform.
         let mut zp = ViewerZoomPan::new(3.0, (-150.0, -80.0));

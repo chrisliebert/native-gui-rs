@@ -1,4 +1,4 @@
-//! Multi-document builder workspace (PLAN-005).
+//! Multi-document builder workspace.
 //!
 //! The workspace owns one [`EditorShell`] per open document, so every tab
 //! keeps its own undo history, selection, dirty flag, and geometry — the
@@ -7,7 +7,7 @@
 //! design list. Every path lives under `Ui::app_data_dir()` (plan section 4:
 //! never CWD-relative).
 //!
-//! Single-journal note: the shared autosave journal (PLAN-003) describes the
+//! Single-journal note: the shared autosave journal describes the
 //! most recently active document. Switching tabs is the caller's flush point
 //! ([`EditorShell::autosave_flush`]) because the workspace has no clock;
 //! per-tab journals are a follow-up.
@@ -29,7 +29,7 @@ pub const RECENTS_FILE_NAME: &str = "recent-designs.json";
 /// How many recent designs the MRU store keeps.
 pub const MAX_RECENTS: usize = 10;
 
-/// The persisted most-recently-used design list (PLAN-005).
+/// The persisted most-recently-used design list.
 ///
 /// The store is a convenience, never a correctness store: a missing or
 /// corrupt file loads as an empty list, a newer version is refused without
@@ -168,14 +168,14 @@ impl Tab {
     }
 }
 
-/// The autosave wiring applied to every tab (PLAN-003).
+/// The autosave wiring applied to every tab.
 #[derive(Debug, Clone)]
 struct JournalSetup {
     path: PathBuf,
     debounce_ms: u64,
 }
 
-/// The multi-document workspace: tabs plus the shared MRU store (PLAN-005).
+/// The multi-document workspace: tabs plus the shared MRU store.
 pub struct Workspace {
     tabs: Vec<Tab>,
     active: usize,
@@ -258,7 +258,7 @@ impl Workspace {
         index
     }
 
-    /// Adds an unsaved design — a first-run template (PLAN-008) — as a new
+    /// Adds an unsaved design — a first-run template — as a new
     /// tab. The tab has no path yet and counts as dirty until it is saved.
     pub fn new_tab_from_document(&mut self, title: &str, document: DesignDocument) -> usize {
         let mut shell = EditorShell::new(title);
@@ -499,7 +499,7 @@ mod tests {
         assert_eq!(workspace.active_shell().primary(), None);
 
         // Switching back restores the first document's selection, history,
-        // and dirty state (per-document state, PLAN-005).
+        // and dirty state (per-document state).
         assert!(workspace.activate(0));
         assert_eq!(workspace.active_shell().primary(), Some(placed_id));
         assert!(workspace.active_shell().history.can_undo());

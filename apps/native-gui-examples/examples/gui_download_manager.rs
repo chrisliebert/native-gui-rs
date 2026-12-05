@@ -1,6 +1,6 @@
 //! Native download-manager demo: fetch a URL on a worker thread, watch
 //! byte/percent progress, cancel, retry, and keep a persisted list of
-//! completed downloads (ASYNC-005).
+//! completed downloads.
 //!
 //! The window talks to the std-only demo server from
 //! `examples/common/download_manager_core.rs` (three paced files) through a
@@ -270,7 +270,7 @@ impl<B: Backend> App<B> for DownloadManagerApp {
         let retry = ui.create(WidgetKind::Button, Some("Retry last"))?;
         ui.attach(button_row, retry)?;
         ui.set_size(retry, 110, 28)?;
-        // ARTPROV-UI-005: action icons across download, cancel, and retry.
+        // Action icons across download, cancel, and retry.
         ui.set_icon(retry, Some(IconRole::Refresh))?;
 
         let paste = ui.create(WidgetKind::Button, Some("Paste URL"))?;

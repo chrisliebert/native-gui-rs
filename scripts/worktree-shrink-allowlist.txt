@@ -7,8 +7,8 @@
 # its shrinkage has been reviewed and is intentional - an unlisted path that has
 # lost most of its content is damage, which is the point of the rule.
 
-docs/backlog.md  the completed tail is archived into docs/archive/backlog-archive.md by scripts/archive_backlog_done.py, so the active table legitimately shrinks by more than half (B-896)
-crates/native-gui-web/src/showcase.rs  scene builders extracted into crates/native-gui-showcase leaf crate (B-1212/B-1223)
+docs/backlog.md  the completed tail is archived into docs/archive/backlog-archive.md by scripts/archive_backlog_done.py, so the active table legitimately shrinks by more than half
+crates/native-gui-web/src/showcase.rs  scene builders extracted into crates/native-gui-showcase leaf crate
 docs/archive/backlog-archive.md  cleanup of 28 duplicate historical archive entries and redundant table block
 docs/benchmarks/v1-performance-benchmarks.md  timing figures with no committed raw Criterion data were removed on purpose; the CI-enforced budgets and the figures backed by committed data stay
 docs/benchmarks/benchmark-results.md  timing figures with no committed raw Criterion data were removed on purpose; the sections now describe what the benchmarks measure

@@ -1,5 +1,5 @@
 //! Native socket-chat demo: an event-driven TCP client against an in-process
-//! echo server (ASYNC-006).
+//! echo server.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
 //! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.

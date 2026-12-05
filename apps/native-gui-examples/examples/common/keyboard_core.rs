@@ -1,4 +1,4 @@
-//! Backend-agnostic model for the keyboard example pair (CAP-002c/CAP-002d).
+//! Backend-agnostic model for the keyboard example pair.
 //!
 //! Both `gui_keyboard` and `mock_keyboard` drive this module. It builds the
 //! demo window on any backend, folds the shared keyboard events into the

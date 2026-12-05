@@ -5,7 +5,7 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
-  # B-1200: the Web/TUI capture gate is opt-in and nightly only, so pull
+  # The Web/TUI capture gate is opt-in and nightly only, so pull
   # requests never run a full screenshot capture.
   workflow_dispatch:
     inputs:
@@ -19,7 +19,7 @@ on:
     # Web and TUI captures without putting that cost on every pull request.
     - cron: "17 5 * * *"
 
-# B-1200: keep scheduled and manual capture runs in their own concurrency
+# Keep scheduled and manual capture runs in their own concurrency
 # group. With `github.ref` alone, a push to main would cancel an in-flight
 # nightly capture (both resolve to refs/heads/main). The job-level
 # `screenshot-capture` group still serializes every capture run.
@@ -109,39 +109,39 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo nextest run --profile ci
 
-      # B-880: `crates/native-gui-core` is not in the workspace `default-members`, so
+      # `crates/native-gui-core` is not in the workspace `default-members`, so
       # `cargo nextest run` (and plain `cargo test`) never compile its own test
       # targets — the in-crate `#[cfg(test)]` modules silently rotted after the
       # Mock backend moved out to `native-gui-mock`. Type-check every native-gui-core target
       # (unit, integration, and example) with every feature, so the
       # feature-gated modules (`property-grid`, ...) cannot go dark again.
-      - name: Check native-gui-core test targets (B-880)
+      - name: Check native-gui-core test targets
         if: matrix.backend == 'mock'
         run: cargo check -p native-gui-core --all-targets --all-features
 
-      # B-912: `crates/native-gui-core` is excluded from default-members, so `cargo
+      # `crates/native-gui-core` is excluded from default-members, so `cargo
       # test` / nextest never execute its 333 unit + 9 doctest = 342 tests.
-      # The existing check (B-880) only compiles. Add explicit test execution
+      # The existing check only compiles. Add explicit test execution
       # on all three OS runners (Mock cells cover the full suite; native cells
       # add cross-compilation coverage for doctests and cfg(test) modules).
-      - name: Run native-gui-core tests (B-912)
+      - name: Run native-gui-core tests
         if: matrix.backend == 'mock' || matrix.backend == 'gtk' || matrix.backend == 'win32' || matrix.backend == 'cocoa'
         run: cargo test -p native-gui-core --all-features
 
-      # B-887: `apps/native-gui-builder` is a workspace member but not a
+      # `apps/native-gui-builder` is a workspace member but not a
       # `default-members` entry, so `cargo nextest run` and `cargo clippy
       # --all-targets` never compile it -- commit 9c14dea shipped a builder
       # that failed with 9x E0433 and only an accidental `native-gui-examples`
       # dependency edge exposed it. Check the crate's targets explicitly.
-      - name: Check native-gui-builder targets (B-887)
+      - name: Check native-gui-builder targets
         if: matrix.backend == 'mock'
         run: cargo check -p native-gui-builder --all-targets
 
-      - name: Run native-gui-builder tests (B-930)
+      - name: Run native-gui-builder tests
         if: matrix.backend == 'mock'
         run: cargo test -p native-gui-builder
 
-      # Backlog B-328 / DEFENSE-003: the cores under `examples/common/` carry
+      # The cores under `examples/common/` carry
       # their own unit tests (wysiwyg editor, file manager, paint engine, photo
       # gallery, calculator, ...) that `cargo check --examples` only compiles.
       # Run them explicitly on the pure-Rust Mock cells (no display needed).
@@ -150,11 +150,11 @@ jobs:
         run: cargo test --examples
 
       # Run the driver unit tests, app scenarios, and gallery suites together.
-      - name: Run E2E suites (B-904/B-910)
+      - name: Run E2E suites
         if: matrix.backend == 'mock'
         run: cargo test --features e2e
 
-      - name: Run GTK contracts and E2E suites (B-911)
+      - name: Run GTK contracts and E2E suites
         if: matrix.backend == 'gtk'
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -178,12 +178,12 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: xvfb-run -a cargo test --features gtk-backend,raw-window-handle --test gtk_window_handle
 
-      # Backlog B-432 / IRB-006: the app walkthroughs under `examples/mock_*.rs`
+      # The app walkthroughs under `examples/mock_*.rs`
       # are `main()` PASS/FAIL flows, so `cargo test --examples` never executes
       # them. Run the full Mock walkthrough suite on the Linux Mock cell so a
       # drifted scenario (the audit found one: a stale controls-lab catalog
       # assertion) fails CI instead of waiting for a human.
-      - name: Run Mock example walkthroughs (B-432)
+      - name: Run Mock example walkthroughs
         if: matrix.backend == 'mock' && runner.os == 'Linux'
         run: bash scripts/run_mock_widget_examples.sh
 
@@ -191,24 +191,24 @@ jobs:
         if: matrix.backend != 'mock' && matrix.backend != 'gtk'
         run: cargo nextest run --profile ci --no-default-features --features ${{ matrix.features }}
 
-      # B-865: `crates/native-gui-win32` is not in the workspace `default-members`, so
+      # `crates/native-gui-win32` is not in the workspace `default-members`, so
       # `cargo nextest run` (and the Mock cells' plain `cargo test`) never
       # compile or execute its unit tests. Run them explicitly on the Windows
       # cell. They stay out of `default-members` because the crate is
       # `#![cfg(target_os = "windows")]` and its tests drive real top-level
       # windows, GDI brushes, and `WindowFromPoint` hit-testing.
-      - name: Run Win32 backend unit tests (B-865)
+      - name: Run Win32 backend unit tests
         if: matrix.backend == 'win32'
         run: cargo test -p native-gui-win32 --lib
 
-      # RBE-002 / B-463: the Cocoa cell's headless suite (widget-creation
+      # The Cocoa cell's headless suite (widget-creation
       # metadata, setter kind-guards, and Objective-C target/delegate to
       # `UiEvent` translation) must execute on every run. nextest already
       # covers the unit tests; this step additionally runs the crate's
       # doctests with the exact command the macOS docs name. The cell is
       # reused (no dedicated macOS runner) to keep runner cost flat; the
-      # live capture smoke stays gated on the B-442 autoclose hooks (B-444).
-      - name: Run Cocoa headless suite (B-463)
+      # live capture smoke stays gated on the autoclose hooks.
+      - name: Run Cocoa headless suite
         if: matrix.backend == 'cocoa'
         timeout-minutes: 25
         run: cargo test --features cocoa-backend
@@ -247,11 +247,11 @@ jobs:
         if: matrix.backend == 'mock'
         run: cargo check --examples
 
-      # Backlog B-262 / DX-008: the starter template must keep meeting the
+      # The starter template must keep meeting the
       # acceptance metrics from the app-authoring DX research spike (the-native-contract repo) —
       # platform-free entry point, tutorial sample budget, and a headless Mock
       # run of the rendered template.
-      - name: Check DX acceptance metrics (DX-008)
+      - name: Check DX acceptance metrics
         if: matrix.backend == 'mock' && runner.os == 'Linux'
         run: python3 scripts/check_dx_metrics.py --run
 
@@ -265,12 +265,12 @@ jobs:
 
       - name: Clippy (default features)
         if: matrix.backend == 'mock'
-        # `bench` keeps the Criterion bench targets in the lint graph (B-452).
+        # `bench` keeps the Criterion bench targets in the lint graph.
         run: cargo clippy --all-targets --features bench -- -D warnings
 
       - name: Clippy (native feature)
         if: matrix.backend != 'mock'
-        # `bench` keeps the Criterion bench targets in the lint graph (B-452).
+        # `bench` keeps the Criterion bench targets in the lint graph.
         run: cargo clippy --all-targets --features bench,${{ matrix.features }} -- -D warnings
 
       # `cargo doc --no-deps` alone covers only workspace
@@ -350,10 +350,10 @@ jobs:
         if: matrix.backend == 'mock' && runner.os == 'Linux'
         run: cargo test --example mcp_stdio_prototype
 
-      # Backlog B-326 / DEFENSE-001: run every Criterion benchmark once
+      # Run every Criterion benchmark once
       # (test mode) so the suite cannot regress into a non-building state and
       # the PRD section 8.3 budgets keep a CI-visible execution path. The
-      # Criterion targets live behind the `bench` feature since B-452.
+      # Criterion targets live behind the `bench` feature.
       - name: Benchmark smoke (criterion test mode)
         if: matrix.backend == 'mock' && runner.os == 'Linux'
         run: cargo bench --features bench --benches -- --test
@@ -363,14 +363,14 @@ jobs:
         timeout-minutes: 30
         run: bash scripts/run_widget_examples_headless.sh
 
-      # Backlog B-303 / PA-101c: prove the paint app's GTK CanvasSurface path
+      # Prove the paint app's GTK CanvasSurface path
       # produces a non-blank native frame under the same Xvfb lane.
       - name: Capture GTK CanvasSurface evidence
         if: matrix.backend == 'gtk'
         timeout-minutes: 15
         run: bash scripts/capture_linux_canvas_surface_evidence.sh
 
-      # Backlog B-356 / DRAW-001d: prove the retained CanvasScene path paints
+      # Prove the retained CanvasScene path paints
       # show, replacement, redraw, and resize under the same Xvfb lane.
       - name: Capture GTK CanvasScene evidence
         if: matrix.backend == 'gtk'
@@ -429,7 +429,7 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-  # RBE-001 / B-462: Miri interprets the core + Mock unit tests and is the UB
+  # Miri interprets the core + Mock unit tests and is the UB
   # oracle for the Rust side of the safety boundary (the native FFI lanes are
   # covered by the sanitizer lanes in scripts/safety_evidence.sh; see
   # docs/quality/safety-evidence.md for the recorded results and the UBSan finding).
@@ -447,7 +447,7 @@ jobs:
       - name: Miri (core + Mock unit tests)
         run: cargo miri test --lib
 
-  # Backlog B-343 / DEFENSE-001b: the PRD section 8.3 performance budgets are
+  # The PRD section 8.3 performance budgets are
   # enforced here, not just documented. The checker runs the four
   # budget-relevant Criterion benchmarks (Mock backend, headless) and fails
   # when a measured median exceeds its budget (widget-graph mutation < 100 us
@@ -476,7 +476,7 @@ jobs:
           path: target/bench-budget/last-run.txt
           if-no-files-found: warn
 
-  # Backlog B-329 / B-429 (DEFENSE-004 / IRB-003): screenshot content drift is
+  # Screenshot content drift is
   # enforced here. The manifest check proves a capture exists and is non-empty;
   # this job proves it still looks like what was blessed, comparing the
   # committed captures under docs/screenshots/<lane>/ against the baselines in
@@ -503,7 +503,7 @@ jobs:
           retention-days: 30
           if-no-files-found: warn
 
-  # Backlog B-1200: enforce the five-lane gallery with real headless capture
+  # Enforce the five-lane gallery with real headless capture
   # runs. The Web (WASM/Firefox) and TUI (cell-grid) scripts already enforce
   # settle, fixed viewports, PNG size floors, stale-file removal, and global
   # flock serialization. This job adds the CI orchestration: nightly or an
@@ -584,7 +584,7 @@ jobs:
         run: python3 scripts/update_screenshot_gallery.py --verify
 
       # `--verify` only proves that captures the manifest calls `captured`
-      # exist. This check closes the B-1200 acceptance gap: every manifest
+      # exist. This check closes a gap in the screenshot checks: every manifest
       # entry must have a Web image and a TUI image, except cells the contract
       # explicitly marks `unsupported`.
       - name: Fail when a Web or TUI manifest entry has no image
@@ -639,7 +639,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          # B-888: the content-mass shrink guard walks `git log --numstat`, so a
+          # The content-mass shrink guard walks `git log --numstat`, so a
           # default depth-1 clone (a synthetic merge commit on PRs) would make
           # the check vacuous. The hygiene job needs real history.
           fetch-depth: 0
@@ -659,7 +659,7 @@ jobs:
         run: python3 scripts/check_corruption.py
       - name: Check corruption checker self-tests
         run: python3 scripts/check_corruption.py --self-test
-      # B-888: the signature guard cannot see stub-style replacement (commit
+      # The signature guard cannot see stub-style replacement (commit
       # 9c14dea deleted the whole WYSIWYG builder with plausible prose). The
       # content-mass guard scans the newest non-merge commit for files that lost
       # more than half their lines with no matching rewrite.
@@ -667,11 +667,11 @@ jobs:
         run: python3 scripts/check_content_shrink.py
       - name: Check content-shrink checker self-tests
         run: python3 scripts/check_content_shrink.py --self-test
-      # B-895: the recovery tool performs the repair the guards describe. Its
+      # The recovery tool performs the repair the guards describe. Its
       # fixtures prove the dry run writes nothing and the restore is byte-exact.
       - name: Check recovery tool self-tests
         run: python3 scripts/recover_worktree.py --self-test
-      # B-896: the archive tool keeps the active backlog table small; its
+      # The archive tool keeps the active backlog table small; its
       # fixtures prove it moves only completed rows and preserves the rest.
       - name: Check backlog archive tool self-tests
         run: python3 scripts/archive_backlog_done.py --self-test

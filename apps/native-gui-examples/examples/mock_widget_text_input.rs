@@ -1,4 +1,4 @@
-//! Headless walkthrough for the `TextInput` completion demo (INPUT-001d).
+//! Headless walkthrough for the `TextInput` completion demo.
 //!
 //! Drives the shared completion contract on the Mock backend: the item list
 //! is recorded only after the backend accepts it (transactional), the

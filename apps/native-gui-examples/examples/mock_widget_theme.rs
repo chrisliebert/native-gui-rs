@@ -1,4 +1,4 @@
-//! Headless walkthrough for CAP-004 theming (default features, CI-runnable).
+//! Headless walkthrough for theming (default features, CI-runnable).
 //!
 //! Mirrors `gui_widget_theme.rs` through the Mock backend: per-widget
 //! overrides are recorded on the shared spec and the backend, the theme mode

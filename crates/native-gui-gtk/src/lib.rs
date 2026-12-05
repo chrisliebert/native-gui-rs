@@ -50,14 +50,14 @@ use native_gui_core::{CanvasPrimitive, CanvasRect};
 #[cfg(feature = "widgets-pickers")]
 use native_gui_core::{FontDescriptor, FontWeight, Rgba};
 
-/// Largest raster edge the cairo X11 image backend accepts (PERF-005b):
+/// Largest raster edge the cairo X11 image backend accepts:
 /// probed on the wave host, `32767` rasterizes and `32768` reports
 /// `InvalidSize`.
 #[cfg(feature = "widgets-canvas")]
 const CAIRO_MAX_RASTER_EDGE: u32 = 32767;
 
 /// Validates a canvas surface against the GTK lane's raster limits and
-/// returns the `(width, height, stride)` triple cairo needs (PERF-005b).
+/// returns the `(width, height, stride)` triple cairo needs.
 ///
 /// Two failure modes are mapped to a typed error *before* any draw callback
 /// touches cairo: cairo refuses image edges above [`CAIRO_MAX_RASTER_EDGE`],
@@ -79,7 +79,7 @@ fn canvas_surface_raster_geometry(surface: &CanvasSurface) -> GuiResult<(i32, i3
     Ok((width as i32, height as i32, width as i32 * 4))
 }
 
-/// Draws a `CanvasSurface` at the canvas origin (PA-101a), premultiplying
+/// Draws a `CanvasSurface` at the canvas origin, premultiplying
 /// into cairo's native-endian `ARgb32` layout.
 #[cfg(feature = "widgets-canvas")]
 fn draw_canvas_surface(ctx: &gtk::cairo::Context, surface: &CanvasSurface) {
@@ -165,7 +165,7 @@ fn gtk_datetime_from_calendar_date(
     .map_err(|_| GuiError::UnsupportedCapability("calendar_date_range".to_owned()))
 }
 
-/// Maps a GDK monitor to the portable display metrics (CAP-005).
+/// Maps a GDK monitor to the portable display metrics.
 ///
 /// GDK exposes no persistent monitor id, so the ordinal (1-based) is used as
 /// the session identifier, and the monitor containing the desktop origin is
@@ -220,7 +220,7 @@ fn display_info_for_surface(surface: &gtk::gdk::Surface) -> Option<native_gui_co
     Some(display_info_for_monitor(&monitor, 0))
 }
 
-/// Installs the CAP-005 DPI bridge on a window's surface: GDK raises
+/// Installs the DPI bridge on a window's surface: GDK raises
 /// `notify::scale-factor` when the window moves to a monitor with a
 /// different scale, so the bridge re-reports the window's display as
 /// `UiEvent::DisplayChanged` (the Win32 `WM_DPICHANGED` analogue). The weak
@@ -474,7 +474,7 @@ fn emit_tool_click(
     }
 }
 
-/// NPC-008b: pointer enter/leave over a tool queues `ToolHovered`
+/// Pointer enter/leave over a tool queues `ToolHovered`
 /// (the tool id on enter, `None` on leave), matching the Win32 lane's
 /// `TBN_HOTITEMCHANGE` bridge.
 fn emit_tool_hover(
@@ -487,7 +487,7 @@ fn emit_tool_hover(
         .push_back(UiEvent::ToolHovered { widget_id, tool_id });
 }
 
-/// NPC-008b: a right-click on a tool queues `ToolContext`; the
+/// A right-click on a tool queues `ToolContext`; the
 /// application composes the menu — the same contract Win32's context bridge
 /// and Mock's injection follow.
 fn emit_tool_context(
@@ -759,7 +759,7 @@ fn tree_rows(spec: &WidgetSpec) -> Vec<String> {
         .collect()
 }
 
-/// WINWIDGET-012: column bookkeeping for one `ListView`.
+/// Column bookkeeping for one `ListView`.
 ///
 /// The lane composes columns inside the shipped `gtk::ListBox` row contract
 /// (one row per record, so selection/activation/drag indexes are data-row
@@ -1085,8 +1085,7 @@ struct RowLayout<'a> {
     mode: ThemeMode,
 }
 
-/// Splices row cell vectors into the list's existing rows (DX-009,
-/// WINWIDGET-012).
+/// Splices row cell vectors into the list's existing rows.
 ///
 /// Keyed applies route through the plain population setter, so the lane
 /// splices instead of rebuilding: the longest common prefix and suffix stay
@@ -1309,7 +1308,7 @@ fn apply_row_ops_to_list_box(
 }
 
 /// The nearest `GtkScrolledWindow` ancestor of `widget`, if any:
-/// the scroll state the DX-009 anchor capability observes and drives.
+/// the scroll state the anchor capability observes and drives.
 fn scrolled_ancestor(widget: &gtk::Widget) -> Option<gtk::ScrolledWindow> {
     let mut current = widget.parent();
     while let Some(parent) = current {
@@ -1792,7 +1791,7 @@ fn to_gtk_accelerator(shortcut: &str) -> Option<String> {
 
 /// Whether a key stroke is claimed by a registered menu accelerator.
 ///
-/// The CAP-002c precedence contract resolves accelerators before the widget
+/// The keyboard precedence contract resolves accelerators before the widget
 /// sees the press: a claimed stroke reports `MenuItemSelected` and produces
 /// no `KeyDown`/`Char`. GTK resolves application accelerators late (in the
 /// window's shortcut pass, after the focused widget had the event), so the
@@ -1915,7 +1914,7 @@ fn apply_widget_background_color(
     Ok(())
 }
 
-/// DX-006b: applies a container's uniform content inset as a per-widget CSS
+/// Applies a container's uniform content inset as a per-widget CSS
 /// padding rule (GTK boxes have no padding property of their own).
 fn apply_widget_padding(
     widget: &gtk::Widget,
@@ -1959,7 +1958,7 @@ fn rgb(color: Color) -> String {
     format!("rgb({}, {}, {})", color.r, color.g, color.b)
 }
 
-/// Resolves the GTK light/dark preference (CAP-004c): the explicit
+/// Resolves the GTK light/dark preference: the explicit
 /// `gtk-application-prefer-dark-theme` flag wins, otherwise a `-dark` theme
 /// name counts as dark.
 fn is_high_contrast_from_settings(settings: &gtk::Settings) -> bool {
@@ -1984,7 +1983,7 @@ fn theme_mode_from_settings(settings: &gtk::Settings) -> Option<ThemeMode> {
     })
 }
 
-/// Resolves one icon name to a file-backed theme hit (CAP-004d).
+/// Resolves one icon name to a file-backed theme hit.
 ///
 /// GTK answers a missing name with an `image-missing` fallback paintable, so
 /// a hit is only accepted when the paintables name is the requested one and
@@ -2007,8 +2006,7 @@ fn theme_icon_path(theme: &gtk::IconTheme, name: &str, pixels: u32) -> Option<st
 }
 
 /// Converts a gdk-pixbuf into the shared straight-alpha RGBA contract,
-/// scaling to the requested edge while preserving the aspect ratio
-/// (CAP-004d).
+/// scaling to the requested edge while preserving the aspect ratio.
 fn pixbuf_to_stock_raster(
     pixbuf: &gtk::gdk_pixbuf::Pixbuf,
     requested: u32,
@@ -2054,7 +2052,7 @@ fn pixbuf_to_stock_raster(
     native_gui_core::artprov::resample_rgba_centered(&rgba, width, height, requested)
 }
 
-/// Provider CSS for a resolved theme (CAP-004b): token colors, typography
+/// Provider CSS for a resolved theme: token colors, typography
 /// through `font-size`, and spacing through padding rules (plus utility
 /// classes for the remaining scale steps the built-in controls do not use).
 fn theme_css(theme: &Theme) -> String {
@@ -2235,7 +2233,7 @@ const DEFAULT_PROGRESS_BAR_SIZE: (i32, i32) = (240, 24);
 /// Widget kinds that fill their parent box's cross axis, mirroring the Win32
 /// `layout_plan` rule (`fills_cross_axis`): layout containers and the row
 /// widgets stretch across the box, every other kind keeps its natural cross
-/// size (GALLERY-005b - a nested horizontal group's buttons were
+/// size (a nested horizontal group's buttons were
 /// rendering as full-height ribbons because GTK's default is Fill).
 fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
     #[cfg(feature = "widgets-canvas")]
@@ -2611,7 +2609,7 @@ struct NativeContainer {
     label_frame: Option<gtk::Frame>,
 }
 
-/// GTK4 composition for `WidgetKind::Toolbar` (NPC-008b): a
+/// GTK4 composition for `WidgetKind::Toolbar`: a
 /// `gtk::Box` of native buttons (GTK4 has no `GtkToolbar`), driven by the
 /// shared toolbar model so click semantics cannot drift from Mock/Win32.
 struct NativeToolbar {
@@ -3182,7 +3180,7 @@ struct NativeTextArea {
     view: gtk::TextView,
 }
 
-/// Internal record of one active GTK timer (CAP-010).
+/// Internal record of one active GTK timer.
 #[derive(Debug, Clone, Copy)]
 struct GtkTimer {
     spec: TimerSpec,
@@ -3255,7 +3253,7 @@ enum NativeWidget {
     Calendar(NativeCalendar),
 }
 
-/// One recorded entry in a menu's slot order (MENU-002b).
+/// One recorded entry in a menu's slot order.
 ///
 /// `gio::Menu` exposes no read-back of its entries, so the lane records what
 /// it appended; the slot index is the model position used by relabel,
@@ -3284,13 +3282,13 @@ struct NativeMenu {
     submenus: HashMap<MenuId, String>,
 }
 
-/// The `app.<name>` action name for one menu row (MENU-002b).
+/// The `app.<name>` action name for one menu row.
 fn menu_action_name(menu_id: MenuId, item_id: MenuItemId) -> String {
     format!("menu_{}_{}", menu_id.0, item_id.0)
 }
 
-/// Parses an optional shared shortcut into a GTK accelerator string
-/// (MENU-002b); validation runs before any model mutation so a
+/// Parses an optional shared shortcut into a GTK accelerator string;
+/// validation runs before any model mutation so a
 /// rejected shortcut cannot leave a dangling row.
 fn menu_accelerator(shortcut: Option<&str>) -> GuiResult<Option<String>> {
     match shortcut {
@@ -3320,7 +3318,7 @@ struct NativeCalendar {
     last_selected_date: Rc<Cell<native_gui_core::widgets::CalendarDate>>,
 }
 
-/// Native state of an active StatusNotifierItem tray icon (CAP-006).
+/// Native state of an active StatusNotifierItem tray icon.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NativeTrayState {
     pub id: TrayIconId,
@@ -3565,15 +3563,15 @@ pub struct FramePacingReport {
 
 pub struct GtkBackend {
     app: gtk::Application,
-    /// Registration failure of the shared `GApplication` (PERF-005b):
+    /// Registration failure of the shared `GApplication`:
     /// `None` when the application reached the primary-instance state, which
     /// window creation requires.
     app_registration: Option<String>,
     widgets: HashMap<WidgetId, NativeWidget>,
     menus: Rc<RefCell<HashMap<MenuId, NativeMenu>>>,
-    /// MENU-002b: owning menu per registered row.
+    /// Owning menu per registered row.
     menu_item_homes: HashMap<MenuItemId, MenuId>,
-    /// MENU-002b: parent link per submenu, so `remove_submenu` can
+    /// Parent link per submenu, so `remove_submenu` can
     /// detach it from its parent's slot.
     menu_parents: HashMap<MenuId, MenuId>,
     context_menus: HashMap<WidgetId, MenuId>,
@@ -3585,9 +3583,9 @@ pub struct GtkBackend {
     row_list_drop_targets: HashMap<WidgetId, gtk::DropTarget>,
     /// External shell file drop targets per widget.
     file_drop_targets: HashMap<WidgetId, gtk::DropTarget>,
-    /// Native CAP-009 drag sources per widget.
+    /// Native drag sources per widget.
     native_drag_sources: HashMap<WidgetId, (gtk::DragSource, DragSourceOptions)>,
-    /// Native CAP-009 drop targets per widget.
+    /// Native drag-and-drop drop targets per widget.
     native_drop_targets: HashMap<WidgetId, (gtk::DropTarget, DragTargetOptions)>,
     /// Active in-process drag session id.
     active_drag_session: Rc<RefCell<Option<DragSessionId>>>,
@@ -3608,7 +3606,7 @@ pub struct GtkBackend {
     /// Label wrapping modes, retained so later geometry updates cannot
     /// silently replace an application's requested mode.
     label_wrap_modes: HashMap<WidgetId, LabelWrap>,
-    /// INPUT-001a: completion wiring per `TextInput`, replaced by
+    /// Completion wiring per `TextInput`, replaced by
     /// `set_text_completion_items` and dropped on `remove`.
     completions: HashMap<WidgetId, text_completion::NativeCompletion>,
     canvas_scenes: HashMap<WidgetId, Rc<RefCell<Option<CanvasScene>>>>,
@@ -3619,7 +3617,7 @@ pub struct GtkBackend {
     webviews: HashMap<WidgetId, webview::GtkWebView>,
     close_guards: Rc<RefCell<HashSet<WidgetId>>>,
     alert_levels: Rc<RefCell<HashMap<WidgetId, AlertLevel>>>,
-    /// Picker mode per file chooser, read at dialog time (PG-103).
+    /// Picker mode per file chooser, read at dialog time.
     #[allow(dead_code)]
     file_chooser_modes: Rc<RefCell<HashMap<WidgetId, FileChooserMode>>>,
     color_dialog_data: Rc<RefCell<HashMap<WidgetId, ColorDialogData>>>,
@@ -3636,7 +3634,7 @@ pub struct GtkBackend {
     /// Locally cached clipboard text to satisfy in-process reads without
     /// pumping nested main context iterations.
     cached_clipboard_text: Option<String>,
-    /// Resolved theme applied by `set_theme` (CAP-004b); its CSS is loaded
+    /// Resolved theme applied by `set_theme`; its CSS is loaded
     /// into a single display provider that is reloaded in place.
     theme: Option<Theme>,
     theme_provider: Option<gtk::CssProvider>,
@@ -3668,17 +3666,17 @@ pub struct GtkBackend {
     /// Win32 `BS_AUTORADIOBUTTON` default, and a lone radio still renders a
     /// circle instead of the checkbox square.
     radio_groups: HashMap<WidgetId, gtk::CheckButton>,
-    /// Surface each window's CAP-005 DPI bridge was installed on:
+    /// Surface each window's DPI bridge was installed on:
     /// re-shown windows keep their bridge, and a re-created surface gets a
     /// fresh one.
     display_bridges: HashMap<WidgetId, gtk::gdk::Surface>,
-    /// WINWIDGET-012: column model and per-column size groups for
+    /// Column model and per-column size groups for
     /// columned `ListView` widgets.
     list_columns: HashMap<WidgetId, NativeListColumns>,
-    /// ARTPROV-UI-005: label text per icon-capable button, so
+    /// Label text per icon-capable button, so
     /// `set_text` can recompose the child without losing the icon half.
     button_labels: HashMap<WidgetId, String>,
-    /// ARTPROV-UI-005: stock-art role per icon-capable button.
+    /// Stock-art role per icon-capable button.
     button_icons: HashMap<WidgetId, IconRole>,
     /// Accessible name set by the application per widget, re-applied after a
     /// caption or child rebuild resets GTK's caption relation.
@@ -3689,13 +3687,13 @@ pub struct GtkBackend {
     /// `set_*` call raises synchronously (the widget echoing the write
     /// back), so programmatic setters match the silent Mock/Win32 recorders.
     echo_suppression: Rc<Cell<usize>>,
-    /// Active system tray icons registered with this backend (CAP-006).
+    /// Active system tray icons registered with this backend.
     tray_icons: HashMap<TrayIconId, NativeTrayIcon>,
-    /// Extended window options per top-level window (CAP-008).
+    /// Extended window options per top-level window.
     window_options: HashMap<WidgetId, WindowOptions>,
-    /// Transient owner tracking per window (CAP-008).
+    /// Transient owner tracking per window.
     transient_parents: HashMap<WidgetId, WidgetId>,
-    /// Active timer records (CAP-010).
+    /// Active timer records.
     timers: HashMap<TimerId, GtkTimer>,
 }
 
@@ -3736,7 +3734,7 @@ impl GtkBackend {
             .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
             .build();
         app.connect_activate(|_| {});
-        // PERF-005b: keep the registration result instead of dropping
+        // Keep the registration result instead of dropping
         // it. A `GApplication` that failed to register (a colliding id, a
         // session-bus refusal) cannot host windows - GTK warns "New
         // application windows must be added after the GApplication::startup
@@ -3748,8 +3746,8 @@ impl GtkBackend {
             .err()
             .map(|error| error.to_string());
         let events = Rc::new(RefCell::new(VecDeque::new()));
-        // Report system light/dark transitions through the event stream
-        // (CAP-004c): GTK's settings object owns the desktop preference.
+        // Report system light/dark transitions through the event stream:
+        // GTK's settings object owns the desktop preference.
         if let Some(settings) = gtk::Settings::default() {
             let theme_events = Rc::clone(&events);
             // `connect_notify` requires a `Send + Sync` closure; the event queue
@@ -3843,8 +3841,8 @@ impl GtkBackend {
         }
     }
 
-    /// Guards window creation against a failed `GApplication` registration
-    /// (PERF-005b): GTK only tracks windows for an application that
+    /// Guards window creation against a failed `GApplication` registration:
+    /// GTK only tracks windows for an application that
     /// reached the primary-instance `startup` state, so the stored failure is
     /// reported as a typed error instead of building a window the application
     /// cannot own.
@@ -3857,8 +3855,7 @@ impl GtkBackend {
         }
     }
 
-    /// Recomposes an icon-capable button's child from its recorded halves
-    /// (ARTPROV-UI-005).
+    /// Recomposes an icon-capable button's child from its recorded halves.
     ///
     /// A `GtkButton` has one child slot, so Win32's "attach an image beside
     /// the text" is a child rebuild here: `set_icon`/`set_text` call this so
@@ -4163,8 +4160,8 @@ impl GtkBackend {
             .set(self.echo_suppression.get().saturating_sub(1));
     }
 
-    /// The column model and per-column size groups of a columned list widget
-    /// (WINWIDGET-012); empty for lists on the shipped single-column
+    /// The column model and per-column size groups of a columned list widget;
+    /// empty for lists on the shipped single-column
     /// contract. Cloned, so the caller can compose rows while holding only
     /// immutable backend state.
     fn list_column_record(&self, widget_id: WidgetId) -> (Vec<ColumnSpec>, Vec<gtk::SizeGroup>) {
@@ -4189,7 +4186,7 @@ impl GtkBackend {
         Err(GuiError::UnsupportedWidget(operation))
     }
 
-    /// Registers the `SimpleAction` behind one menu row (MENU-002b):
+    /// Registers the `SimpleAction` behind one menu row:
     /// activation reports the shared `MenuItemSelected`, and `accel` (an
     /// already-validated GTK accelerator) becomes the row's shortcut.
     fn register_menu_action(&mut self, menu_id: MenuId, item_id: MenuItemId, accel: Option<&str>) {
@@ -4208,8 +4205,7 @@ impl GtkBackend {
         }
     }
 
-    /// Removes one row's action (and its accelerator) from the application
-    /// (MENU-002b).
+    /// Removes one row's action (and its accelerator) from the application.
     fn drop_menu_item_action(&mut self, menu_id: MenuId, item_id: MenuItemId) {
         let action_name = menu_action_name(menu_id, item_id);
         self.app
@@ -4218,7 +4214,7 @@ impl GtkBackend {
     }
 
     /// Drops one menu (and everything nested under it) from the bookkeeping
-    /// along with its rows' actions (MENU-002b).
+    /// along with its rows' actions.
     fn drop_menu_subtree(&mut self, menu_id: MenuId) {
         let Some(menu) = self.menus.borrow_mut().remove(&menu_id) else {
             return;
@@ -4547,7 +4543,7 @@ impl GtkBackend {
         Ok(())
     }
 
-    /// Rebuilds a toolbar's native composition (NPC-008b). Shared by
+    /// Rebuilds a toolbar's native composition. Shared by
     /// `create_widget` (declarative rows) and `set_toolbar_items`.
     fn apply_toolbar_items(
         &mut self,
@@ -4596,7 +4592,7 @@ impl GtkBackend {
                     button.add_css_class("flat");
                     button.set_child(Some(&toolbar_button_child(tool, mode)?));
                     // An icon-only tool keeps its label as the tooltip source
-                    // (NPC-007 `ToolDisplay` contract).
+                    // (`ToolDisplay` contract).
                     let tooltip = tool.tooltip.clone().or_else(|| {
                         (tool.display == ToolDisplay::IconOnly).then(|| tool.label.clone())
                     });
@@ -4638,7 +4634,7 @@ impl GtkBackend {
                             }
                         });
                     }
-                    // NPC-008b: hover and right-click travel the same
+                    // Hover and right-click travel the same
                     // normalized path as clicks (Win32's hot-item and context
                     // bridges), so applications never see lane-specific tool
                     // input.
@@ -4874,45 +4870,45 @@ impl GtkBackend {
         })
     }
 
-    /// Returns the number of active system tray icons registered with this backend (CAP-006).
+    /// Returns the number of active system tray icons registered with this backend.
     pub fn tray_icon_count(&self) -> usize {
         self.tray_icons.len()
     }
 
-    /// Returns whether the given tray icon exists in this backend (CAP-006).
+    /// Returns whether the given tray icon exists in this backend.
     pub fn has_tray_icon(&self, id: TrayIconId) -> bool {
         self.tray_icons.contains_key(&id)
     }
 
-    /// Returns the tooltip text of the given tray icon, if present (CAP-006).
+    /// Returns the tooltip text of the given tray icon, if present.
     pub fn tray_icon_tooltip(&self, id: TrayIconId) -> Option<String> {
         self.tray_icons
             .get(&id)
             .map(|icon| icon.state.borrow().tooltip.clone())
     }
 
-    /// Returns the menu bound to the given tray icon, if present (CAP-006).
+    /// Returns the menu bound to the given tray icon, if present.
     pub fn tray_icon_menu(&self, id: TrayIconId) -> Option<Option<MenuId>> {
         self.tray_icons
             .get(&id)
             .map(|icon| icon.state.borrow().menu)
     }
 
-    /// Returns whether the given tray icon is visible (CAP-006).
+    /// Returns whether the given tray icon is visible.
     pub fn tray_icon_visible(&self, id: TrayIconId) -> Option<bool> {
         self.tray_icons
             .get(&id)
             .map(|icon| icon.state.borrow().visible)
     }
 
-    /// Returns whether the tray icon has an active D-Bus SNI registration (CAP-006).
+    /// Returns whether the tray icon has an active D-Bus SNI registration.
     pub fn tray_icon_is_registered(&self, id: TrayIconId) -> bool {
         self.tray_icons
             .get(&id)
             .is_some_and(|icon| icon.reg_id.is_some())
     }
 
-    /// Returns the icon bytes of the given tray icon, if present (CAP-006).
+    /// Returns the icon bytes of the given tray icon, if present.
     pub fn tray_icon_bytes(&self, id: TrayIconId) -> Option<Option<Vec<u8>>> {
         self.tray_icons
             .get(&id)
@@ -5311,7 +5307,7 @@ impl GtkBackend {
         Ok(())
     }
 
-    /// Replaces the tray icon image pixels (CAP-006).
+    /// Replaces the tray icon image pixels.
     pub fn set_tray_icon_icon_impl(
         &mut self,
         id: TrayIconId,
@@ -5331,9 +5327,9 @@ impl GtkBackend {
         Ok(())
     }
 
-    // --- Window Capabilities (CAP-008) ---
+    // --- Window Capabilities ---
 
-    /// Reports extended window capabilities on GTK4 (CAP-008).
+    /// Reports extended window capabilities on GTK4.
     pub fn window_capabilities(&self) -> WindowCapabilities {
         if std::env::var("NATIVE_GUI_DISABLE_EXTENDED_WINDOWS").is_ok_and(|val| val == "1") {
             return WindowCapabilities::none();
@@ -5352,7 +5348,7 @@ impl GtkBackend {
         }
     }
 
-    /// Applies extended window options to an existing top-level GTK window (CAP-008).
+    /// Applies extended window options to an existing top-level GTK window.
     pub fn set_window_options(
         &mut self,
         widget_id: WidgetId,
@@ -5425,7 +5421,7 @@ impl GtkBackend {
         Ok(())
     }
 
-    /// Returns the options last applied to a window, if recorded (CAP-008).
+    /// Returns the options last applied to a window, if recorded.
     pub fn window_options(&self, widget_id: WidgetId) -> Option<WindowOptions> {
         self.window_options.get(&widget_id).copied()
     }
@@ -5435,9 +5431,9 @@ impl GtkBackend {
         self.hide(widget_id)
     }
 
-    // --- Timers (CAP-010) ---
+    // --- Timers ---
 
-    /// Reports native timer capabilities on GTK (CAP-010).
+    /// Reports native timer capabilities on GTK.
     pub fn timer_capabilities(&self) -> TimerCapabilities {
         if std::env::var("NATIVE_GUI_DISABLE_TIMERS").is_ok_and(|val| val == "1") {
             return TimerCapabilities::none();
@@ -5448,7 +5444,7 @@ impl GtkBackend {
         }
     }
 
-    /// Starts a standalone one-shot or repeating timer (CAP-010).
+    /// Starts a standalone one-shot or repeating timer.
     pub fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
         let caps = self.timer_capabilities();
         if !caps.timers {
@@ -5481,7 +5477,7 @@ impl GtkBackend {
         Ok(())
     }
 
-    /// Starts a timer bound to a widget lifecycle (CAP-010).
+    /// Starts a timer bound to a widget lifecycle.
     pub fn start_widget_timer(
         &mut self,
         timer: TimerId,
@@ -5526,7 +5522,7 @@ impl GtkBackend {
         Ok(())
     }
 
-    /// Cancels a live timer id (CAP-010).
+    /// Cancels a live timer id.
     pub fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
         if self.timers.remove(&timer).is_some() {
             Ok(())
@@ -5535,7 +5531,7 @@ impl GtkBackend {
         }
     }
 
-    /// Advances and services any due timers, queueing `UiEvent::TimerFired` events (CAP-010).
+    /// Advances and services any due timers, queueing `UiEvent::TimerFired` events.
     pub fn service_due_timers(&mut self) -> GuiResult<()> {
         let now = Instant::now();
         let mut due: Vec<(TimerId, GtkTimer)> = self
@@ -5938,7 +5934,7 @@ fn find_text_control_im_context(widget: &gtk::Widget) -> Option<gtk::IMContext> 
 }
 
 /// Reports committed text and the composition lifecycle from an IM context as
-/// the CAP-002c `Char`/`CompositionChanged` events (extended to the
+/// the keyboard `Char`/`CompositionChanged` events (extended to the
 /// standard text controls). One `Char` is reported per commit;
 /// preedit updates are de-duplicated and the end of a composition reports
 /// `None` exactly once, matching the Win32 lane's contract.
@@ -6016,7 +6012,7 @@ fn bridge_text_changes(
     }
 }
 
-/// INPUT-001a: the GTK `TextInput` completion mapping.
+/// The GTK `TextInput` completion mapping.
 ///
 /// `GtkEntryCompletion` and its `GtkListStore` source are deprecated since
 /// GTK 4.10 — without a drop-in replacement (GTK points applications at
@@ -6030,7 +6026,7 @@ mod text_completion {
     use super::*;
     use gtk::glib::SignalHandlerId;
 
-    /// The completion wiring installed on one `TextInput` (INPUT-001a).
+    /// The completion wiring installed on one `TextInput`.
     ///
     /// `session` tracks the shared popup-session contract: it turns on when
     /// the stored list has a match for the current text (Escape, a focus
@@ -6103,8 +6099,8 @@ mod text_completion {
             });
         }
 
-        // Commit bridge: a selection is a notification, not a model write
-        // (INPUT-001), so the default text replacement is suppressed
+        // Commit bridge: a selection is a notification, not a model write,
+        // so the default text replacement is suppressed
         // (`Propagation::Stop`) and the application applies the accepted text
         // through `Ui::set_text`.
         {
@@ -6177,7 +6173,7 @@ mod text_completion {
         };
 
         // IME guard: observe the entry's own IM context (the one the
-        // CAP-002c bridge already reports from) and keep the popup
+        // Keyboard bridge already reports from) and keep the popup
         // non-interactive while a preedit is active.
         if let Some(im_context) = find_text_control_im_context(entry.upcast_ref()) {
             let completion = completion.clone();
@@ -6199,7 +6195,7 @@ mod text_completion {
     }
 }
 
-/// Applies a portable `ImageFit` to a GTK picture (PG-102).
+/// Applies a portable `ImageFit` to a GTK picture.
 ///
 /// `ContentFit` has no natural-size value, so `ImageFit::None` reports the
 /// typed capability error instead of approximating; the candidate mapping
@@ -6286,7 +6282,7 @@ fn load_image_texture(picture: &gtk::Picture, source: &str) -> GuiResult<()> {
 /// palette resolved for `mode`, so a tool strip follows the active theme the
 /// same way `Ui::stock_icon` does; GTK scales the texture for HiDPI displays.
 ///
-/// PERF-005b: `Pixbuf::from_mut_slice` panics on zero dimensions or an
+/// `Pixbuf::from_mut_slice` panics on zero dimensions or an
 /// undersized raster, so a malformed art-provider raster becomes a typed
 /// error instead.
 fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> {
@@ -6670,7 +6666,7 @@ impl Backend for GtkBackend {
         let _ = &echo_suppression;
         let native = match spec.kind {
             WidgetKind::Window => {
-                // PERF-005b: a window for an unregistered application
+                // A window for an unregistered application
                 // is not tracked by GTK; report the registration failure as a
                 // typed error instead.
                 self.require_registered()?;
@@ -6985,7 +6981,7 @@ impl Backend for GtkBackend {
                 // instead of stretching to full window width.
                 button.set_halign(gtk::Align::Start);
                 button.set_valign(gtk::Align::Start);
-                // ARTPROV-UI-005: keep the label half so `set_icon`/
+                // Keep the label half so `set_icon`/
                 // `set_text` recompose the child from both halves.
                 self.button_labels.insert(spec.id, label);
                 let widget_id = spec.id;
@@ -7111,7 +7107,7 @@ impl Backend for GtkBackend {
                 // widget creation.
                 let _ = apply_image_fit(&picture, spec.image_fit);
 
-                // PG-101: the first click reports `Clicked` on release; the
+                // The first click reports `Clicked` on release; the
                 // second press of a double click reports `Activated`, so a
                 // grid observes selection before activation (the same split
                 // the row widgets use).
@@ -7137,7 +7133,7 @@ impl Backend for GtkBackend {
                 });
                 picture.add_controller(click);
 
-                // Keyboard activation follows the CAP-002 opt-in: the image
+                // Keyboard activation follows the keyboard opt-in: the image
                 // becomes focusable through `Ui::set_focusable`, and Enter or
                 // Space on the focused picture reports `Activated` like the
                 // other controls' native activation.
@@ -7259,7 +7255,7 @@ impl Backend for GtkBackend {
                         drop_config,
                     );
                 } else {
-                    // Creation-time column model (WINWIDGET-012):
+                    // Creation-time column model:
                     // render the spec's rows under its columns directly.
                     let groups: Vec<gtk::SizeGroup> = spec
                         .list_columns
@@ -7320,14 +7316,14 @@ impl Backend for GtkBackend {
                 let button = gtk::Button::with_label(&label);
                 let (width, height) = spec.size.unwrap_or((180, 40));
                 button.set_size_request(width, height);
-                // ARTPROV-UI-005: keep the label half so `set_icon`/
+                // Keep the label half so `set_icon`/
                 // `set_text` recompose the child from both halves.
                 self.button_labels.insert(spec.id, label);
 
                 let widget_id = spec.id;
                 let events = Rc::clone(&events);
                 // The mode is read at click time so `Ui::set_file_chooser_mode`
-                // applies to the next invocation (PG-103).
+                // applies to the next invocation.
                 let chooser_modes = Rc::clone(&self.file_chooser_modes);
                 chooser_modes
                     .borrow_mut()
@@ -8197,7 +8193,7 @@ impl Backend for GtkBackend {
             }
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => {
-                // PERF-005b: refuse a spec surface the lane cannot
+                // Refuse a spec surface the lane cannot
                 // rasterize before any state is built (the shared model
                 // already validates the buffer length).
                 if let Some(surface) = &spec.canvas_surface {
@@ -8440,7 +8436,7 @@ impl Backend for GtkBackend {
             }
             WidgetKind::Toolbar => {
                 // GTK4 has no `GtkToolbar`; the lane composes a `gtk::Box` of
-                // native buttons driven by the shared model (NPC-008b),
+                // native buttons driven by the shared model,
                 // matching the Win32 mapping. Declarative rows are applied
                 // after registration.
                 let root = gtk::Box::new(gtk_toolbar_orientation(spec.toolbar_orientation), 4);
@@ -8547,7 +8543,7 @@ impl Backend for GtkBackend {
         // Native focus transitions feed `UiEvent::FocusChanged`:
         // `GtkEventControllerFocus` reports enter/leave whenever GTK moves
         // focus, including `grab_focus` from `Backend::set_focus`. The same
-        // state guards the CAP-002c keyboard bridge below so key events
+        // state guards the keyboard bridge below so key events
         // bubbled from a focused child are not reported as the parent's
         // input.
         let has_focus = Rc::new(Cell::new(false));
@@ -8577,7 +8573,7 @@ impl Backend for GtkBackend {
             native.widget().add_controller(focus);
         }
 
-        // CAP-002c keyboard bridge: focusable widgets report raw key
+        // Keyboard keyboard bridge: focusable widgets report raw key
         // transitions; a stroke claimed by a registered menu accelerator is
         // left to GTK's accelerator pass (which reports `MenuItemSelected`),
         // the same precedence the Win32 lane resolves explicitly. Committed
@@ -8678,7 +8674,7 @@ impl Backend for GtkBackend {
                 }
             };
             if icon_capable {
-                // ARTPROV-UI-005: a declarative icon applies after
+                // A declarative icon applies after
                 // registration like the other creation-time spec fields.
                 self.set_icon(spec.id, Some(role))?;
             }
@@ -8701,7 +8697,7 @@ impl Backend for GtkBackend {
         }
         #[cfg(feature = "widgets-text")]
         if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
-            // INPUT-001a: a declarative completion list applies after
+            // A declarative completion list applies after
             // registration like the other creation-time spec fields.
             let _ = self.set_text_completion_items(spec.id, &spec.completion_items);
         }
@@ -8727,7 +8723,7 @@ impl Backend for GtkBackend {
         #[cfg(not(feature = "widgets-containers"))]
         let is_container_or_group = spec.kind == WidgetKind::Container;
         if is_container_or_group {
-            // DX-006b: creation-time flow spacing/inset from the spec (the
+            // Creation-time flow spacing/inset from the spec (the
             // `Ui::create_with` path); live updates use the setters.
             if let Some(gap) = spec.container_gap {
                 let _ = self.set_container_gap(spec.id, gap);
@@ -8780,7 +8776,7 @@ impl Backend for GtkBackend {
         };
         let items = gtk::gio::Menu::new();
         // Shared labels mark access keys with `&`; GTK underlines the
-        // character after `_` (FS-312).
+        // character after `_`.
         let label = native_gui_core::menus::translate_access_keys(
             text,
             native_gui_core::menus::AccessKeyStyle::Underscore,
@@ -8812,7 +8808,7 @@ impl Backend for GtkBackend {
         text: &str,
         shortcut: Option<&str>,
     ) -> GuiResult<()> {
-        // Validate the shortcut before touching the model (MENU-002b):
+        // Validate the shortcut before touching the model:
         // a rejected accelerator leaves no dangling row.
         let accel = menu_accelerator(shortcut)?;
         let mut menus = self.menus.borrow_mut();
@@ -8822,7 +8818,7 @@ impl Backend for GtkBackend {
 
         let detailed = format!("app.{}", menu_action_name(menu_id, item_id));
         // Shared labels mark access keys with `&`; GTK underlines the
-        // character after `_` (FS-312).
+        // character after `_`.
         let label = native_gui_core::menus::translate_access_keys(
             text,
             native_gui_core::menus::AccessKeyStyle::Underscore,
@@ -8897,7 +8893,7 @@ impl Backend for GtkBackend {
         text: &str,
         shortcut: Option<&str>,
     ) -> GuiResult<()> {
-        // Validate before mutating (MENU-002b); an index past the end
+        // Validate before mutating; an index past the end
         // appends, matching the shared rule.
         let accel = menu_accelerator(shortcut)?;
         let mut menus = self.menus.borrow_mut();
@@ -9312,7 +9308,7 @@ impl Backend for GtkBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
 
-        // ARTPROV-UI-005: an icon-capable button owns a composed
+        // An icon-capable button owns a composed
         // child, so the label update rebuilds the presentation from the
         // recorded halves instead of replacing the icon child.
         let icon_capable = matches!(widget, NativeWidget::Button(_)) || {
@@ -9374,7 +9370,7 @@ impl Backend for GtkBackend {
                 };
                 frame.set_label(Some(text));
             }
-            // Icon-capable buttons returned above (ARTPROV-UI-005).
+            // Icon-capable buttons returned above.
             NativeWidget::Button(_) => {
                 unreachable!("icon-capable buttons recompose above")
             }
@@ -9538,7 +9534,7 @@ impl Backend for GtkBackend {
         };
 
         // GTK positions selections in characters, matching the shared
-        // contract, so the offsets apply directly (FS-312).
+        // contract, so the offsets apply directly.
         #[allow(unreachable_patterns)]
         match widget {
             #[cfg(feature = "widgets-text")]
@@ -11020,7 +11016,7 @@ impl Backend for GtkBackend {
             NativeWidget::MultiSelect(list) => list,
             _ => return Err(GuiError::UnsupportedWidget("set_data_list_items")),
         };
-        // DX-009: splice against what the rows currently render
+        // Splice against what the rows currently render
         // (cell-wise) so a keyed apply reuses row widgets instead
         // of rebuilding and keeps the native selection and scroll metrics.
         let (columns, groups) = self.list_column_record(widget_id);
@@ -11549,7 +11545,7 @@ impl Backend for GtkBackend {
         if !self.widgets.contains_key(&widget_id) {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         }
-        // GALLERY-012: the GTK grid cannot apply per-cell metrics
+        // The GTK grid cannot apply per-cell metrics
         // yet; refuse with a typed error instead of the former silent no-op
         // (no example calls these setters on this lane).
         Err(GuiError::UnsupportedCapability(
@@ -12766,7 +12762,7 @@ impl Backend for GtkBackend {
             let NativeWidget::Canvas(area) = widget else {
                 return Err(GuiError::UnsupportedWidget("set_canvas_surface"));
             };
-            // PERF-005b: refuse a surface the X11/cairo raster pipeline
+            // Refuse a surface the X11/cairo raster pipeline
             // cannot take before touching backend state, so a refusal leaves the
             // previously stored surface (if any) in place.
             canvas_surface_raster_geometry(surface)?;
@@ -12900,7 +12896,7 @@ impl Backend for GtkBackend {
                         None => content.append(&child_native),
                     }
                     sync_overlay_content_targeting(&content);
-                    // GALLERY-005b: leaves stop filling the cross axis of
+                    // Leaves stop filling the cross axis of
                     // a horizontal box, matching the Win32 layout plan.
                     apply_box_child_cross_alignment(&content, &child_native, child_widget.kind());
                 }
@@ -12950,7 +12946,7 @@ impl Backend for GtkBackend {
         if let NativeWidget::Window(window) = widget {
             let window = window.clone();
             window.present();
-            // CAP-005: bridge the surface's scale-factor changes (GDK
+            // Bridge the surface's scale-factor changes (GDK
             // raises them when the window moves to another-DPI monitor) into
             // `UiEvent::DisplayChanged`. Install once per surface: a re-shown
             // window keeps its bridge, a re-created surface gets a fresh one.
@@ -13029,16 +13025,16 @@ impl Backend for GtkBackend {
         }
         self.window_hosts.remove(&widget_id);
         self.window_content_layers.remove(&widget_id);
-        // INPUT-001a: the completion wiring goes with the widget.
+        // The completion wiring goes with the widget.
         self.completions.remove(&widget_id);
         self.label_wrap_modes.remove(&widget_id);
-        // WINWIDGET-012: the column record goes with the widget.
+        // The column record goes with the widget.
         self.list_columns.remove(&widget_id);
         self.data_grid_rows.remove(&widget_id);
         self.data_list_items.remove(&widget_id);
         self.list_view_rows.remove(&widget_id);
         self.row_icons.remove(&widget_id);
-        // ARTPROV-UI-005: the button presentation record dies with
+        // The button presentation record dies with
         // the widget too.
         self.button_labels.remove(&widget_id);
         self.button_icons.remove(&widget_id);
@@ -15092,7 +15088,7 @@ mod tests {
 
     /// GTK evidence: a commit on a bridge-wired IM context
     /// reports exactly one `UiEvent::Char` per commit, with control
-    /// characters filtered out (the documented CAP-002c contract).
+    /// characters filtered out (the documented keyboard input contract).
     #[test]
     fn ime_commit_bridge_reports_char_events() {
         use gtk::prelude::*;
@@ -15229,7 +15225,7 @@ mod tests {
         assert_eq!(
             text_changes,
             Vec::<(WidgetId, String)>::new(),
-            "programmatic set_text is silent (B-585); saw {after:?}"
+            "programmatic set_text is silent; saw {after:?}"
         );
         assert!(
             !after
@@ -15239,7 +15235,7 @@ mod tests {
         );
     }
 
-    /// INPUT-001a: the GTK completion mapping - a one-column store
+    /// The GTK completion mapping - a one-column store
     /// behind `GtkEntryCompletion` (inline completion off), the lane filter
     /// (case-insensitive prefix on the trimmed query), the commit bridge
     /// (`match-selected` reports `SuggestionSelected` and suppresses GTK's
@@ -15502,7 +15498,7 @@ mod tests {
         assert_eq!(buffer.text(&start, &end, true), "After");
     }
 
-    /// FS-312: `set_text_selection` applies the shared character offsets to
+    /// `set_text_selection` applies the shared character offsets to
     /// the native GTK selection of entries and text views.
     #[test]
     #[cfg(feature = "widgets-text")]
@@ -15518,7 +15514,7 @@ mod tests {
         }
 
         // GTK positions selections in characters, so a non-BMP character
-        // stays one offset (FS-312 contract).
+        // stays one offset (the selection contract).
         backend.set_text(input, "🦀name").unwrap();
         backend.set_text_selection(input, 1, 3).unwrap();
         {
@@ -15766,7 +15762,7 @@ mod tests {
         assert_eq!(button.label().as_deref(), Some("2026-03-09"));
     }
 
-    /// CAP-005: GDK enumeration reports the Xvfb monitor honestly -
+    /// GDK enumeration reports the Xvfb monitor as it is -
     /// positive physical bounds, a scale factor, one primary, and no
     /// fabricated work area (the gtk4-rs 0.11 bindings expose none, so the
     /// full geometry is reported).
@@ -15802,7 +15798,7 @@ mod tests {
         }
     }
 
-    /// CAP-005: the surface's scale-factor notification (how GDK
+    /// The surface's scale-factor notification (how GDK
     /// reports a window moving to a different-DPI monitor) re-reports the
     /// window's display through `UiEvent::DisplayChanged`, mirroring the
     /// Win32 `WM_DPICHANGED` bridge.
@@ -15940,7 +15936,7 @@ mod tests {
         assert_eq!(frame.label().as_deref(), Some("After"));
     }
 
-    /// ARTPROV-UI-005: `set_icon` composes the portable art-provider
+    /// `set_icon` composes the portable art-provider
     /// image beside the label child, `set_text` recomposes without losing the
     /// art, clearing restores the plain label presentation, and other kinds
     /// are refused with the shared operation name.
@@ -16409,7 +16405,7 @@ mod tests {
         }
     }
 
-    /// CAP-004d runtime evidence: the native tier resolves the
+    /// Runtime evidence: the native tier resolves the
     /// freedesktop names through the active icon theme for both DPI
     /// variants; every served raster is non-empty at the requested edge, and
     /// roles the installed theme cannot serve stay typed
@@ -16444,7 +16440,7 @@ mod tests {
             );
         }
 
-        // The full role set must degrade honestly: a valid raster or the
+        // The full role set must degrade cleanly: a valid raster or the
         // typed capability error — never a panic, an empty raster, or
         // fabricated art.
         let mut resolved = 0usize;
@@ -16467,7 +16463,7 @@ mod tests {
             }
         }
         eprintln!(
-            "B-581 GTK native tier: {resolved} resolved, {refused} typed refusals over {} role-size probes",
+            "GTK native tier: {resolved} resolved, {refused} typed refusals over {} role-size probes",
             IconRole::ALL.len() * IconSize::ALL.len()
         );
     }
@@ -17235,7 +17231,7 @@ mod tests {
         }
     }
 
-    /// DX-006b: the container gap maps to the GTK box spacing and the padding
+    /// The container gap maps to the GTK box spacing and the padding
     /// lands as a per-widget CSS rule on the same box; `SplitPane` keeps its
     /// ratio semantics and refuses both.
     #[test]
@@ -17392,7 +17388,7 @@ mod tests {
         assert_eq!(label, "New");
     }
 
-    /// MENU-002b: the dynamic-menu mapping updates the live
+    /// The dynamic-menu mapping updates the live
     /// `gio::Menu` model in place - relabel keeps the position and the row's
     /// action, insert lands at the requested index (past the end appends),
     /// remove drops the row and its action, and `remove_submenu` detaches a
@@ -17662,7 +17658,7 @@ mod tests {
     }
 
     /// GTK runtime evidence: real X key events reach a mapped
-    /// window's focused text input and follow the CAP-002c ordering contract
+    /// window's focused text input and follow the keyboard ordering contract
     /// (`KeyDown -> Char -> KeyUp`), while a stroke claimed by a menu
     /// accelerator reports `MenuItemSelected` and no widget `KeyDown`/`Char`
     /// and its `KeyUp` still arrives so apps can clear pressed-key state. The
@@ -17820,7 +17816,7 @@ mod tests {
         );
     }
 
-    /// PERF-005b: a canvas surface the X11/cairo raster pipeline
+    /// A canvas surface the X11/cairo raster pipeline
     /// cannot take is refused with a typed error at both entry points, and a
     /// refusal leaves the previously stored surface in place.
     #[test]
@@ -17874,7 +17870,7 @@ mod tests {
         );
     }
 
-    /// PERF-005b: a backend whose `GApplication` failed to register
+    /// A backend whose `GApplication` failed to register
     /// (a colliding id) reports a typed error for window creation instead of
     /// running the window outside the application; the registering backend
     /// keeps creating windows.
@@ -17904,7 +17900,7 @@ mod tests {
         );
     }
 
-    /// WINWIDGET-012: the columned `ListView` composes columns
+    /// The columned `ListView` composes columns
     /// inside the shipped `ListBox` row contract - one row per record (so
     /// row indexes stay data-row indexes for selection, keyed applies, and
     /// the scroll anchor), a header above the first row, one cell per
@@ -18146,7 +18142,7 @@ mod tests {
         assert_eq!(container.content.spacing(), 8);
     }
 
-    /// GALLERY-005b: in a horizontal box a leaf keeps its natural
+    /// In a horizontal box a leaf keeps its natural
     /// cross size. The `gui_widget_container_directions` tree attaches a
     /// vertical and a horizontal group to a horizontal root: the groups fill
     /// the root's height, and the horizontal group's leaf buttons must stay
@@ -18296,7 +18292,7 @@ mod tests {
         );
     }
 
-    /// GALLERY-027b: Unconstrained containers expand to absorb layout space
+    /// Unconstrained containers expand to absorb layout space
     /// while explicitly sized containers remain rigid (hexpand/vexpand false, propagate false).
     #[test]
     fn container_sizing_rigid_panes_do_not_expand() {
@@ -18412,7 +18408,7 @@ mod tests {
         assert_eq!(native.margin_top(), 0);
     }
 
-    /// GALLERY-018: Window content layer fixed container expands to fill the window
+    /// Window content layer fixed container expands to fill the window
     /// so positioned direct children layout cleanly across the window area.
     #[test]
     fn window_content_layer_fixed_expands_to_window() {
@@ -19633,7 +19629,7 @@ mod tests {
         ));
     }
 
-    /// CAP-006: tray_bytes_to_pixmap converts square straight-alpha RGBA to
+    /// `tray_bytes_to_pixmap` converts square straight-alpha RGBA to
     /// network byte order ARGB32 pixmap (width, height, data), and refuses non-square or invalid buffers.
     #[test]
     fn tray_bytes_to_pixmap_converts_and_refuses_invalid() {
@@ -19680,7 +19676,7 @@ mod tests {
         assert_eq!(argb, expected_argb);
     }
 
-    /// CAP-006: set_tray_icon_icon_impl updates icon_bytes, refuses invalid payloads
+    /// `set_tray_icon_icon_impl` updates icon_bytes, refuses invalid payloads
     /// transactionally, restores default on None, and reports WidgetNotFound for unknown ID.
     #[test]
     fn tray_icon_set_icon_swaps_pixels_and_refuses_invalid() {
@@ -20646,7 +20642,7 @@ mod tests {
     #[test]
     fn test_b1236_gtk_frame_pacing_and_gdk_frame_timings() {
         let mut backend = backend();
-        let win = create(&mut backend, 1, WidgetKind::Window, Some("B-1236 Test"));
+        let win = create(&mut backend, 1, WidgetKind::Window, Some("Test"));
         // Prior to being mapped/realized, frame_clock() is None and reports an error
         let pre_show = backend.frame_pacing_timings(win);
         assert!(
@@ -20816,10 +20812,10 @@ mod tests {
     }
 }
 
-/// ADV-002b: typed default for the GTK lane.
+/// Typed default for the GTK lane.
 ///
 /// The substrate spike proves the pattern in Mock and on Win32; GTK carries
-/// an honest capability default until its lane verifies real hosting, so a
+/// a conservative capability default until its lane verifies real hosting, so a
 /// request against GTK never silently pretends to work. The arm uses no GTK
 /// APIs, so it compiles for the Linux CI lane from any host.
 #[cfg(feature = "property-grid")]

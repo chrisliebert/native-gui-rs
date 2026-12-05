@@ -1,4 +1,4 @@
-//! Window state and geometry persistence (`CAP-025`).
+//! Window state and geometry persistence.
 //!
 //! Provides data structures and multi-monitor clamping algorithms for persisting
 //! and restoring window positions, sizes, and maximized states across application sessions.

@@ -212,8 +212,8 @@ classes may render a clearly labeled placeholder:
 | `MetalCanvas` | labeled placeholder; no Metal surface | labeled placeholder (Metal is not a browser API) |
 | Tray icon / notification-area icon | labeled placeholder; no OS tray exists | labeled placeholder; no browser tray exists |
 | `FileChooserDialog` (OS file picker) | labeled placeholder; headless lane has no OS picker | browser-native `<input type="file">` is a real control; use it when available, otherwise labeled placeholder |
-| `ColorDialog` (OS color picker) | 16-color ANSI block selector grid (§8.5, RFC CAP-029) | browser-native `<input type="color">` is a real control; use it when available, otherwise labeled placeholder |
-| `FontDialog` (OS font picker) | terminal typographic attribute toggles (§8.5, RFC CAP-029) | semantic typography affordance (`<div class="ng-font-picker">`, §8.5, RFC CAP-029) |
+| `ColorDialog` (OS color picker) | 16-color ANSI block selector grid (§8.5) | browser-native `<input type="color">` is a real control; use it when available, otherwise labeled placeholder |
+| `FontDialog` (OS font picker) | terminal typographic attribute toggles (§8.5) | semantic typography affordance (`<div class="ng-font-picker">`, §8.5) |
 
 All other widget kinds must have a real mapping on the lane. If a new kind
 cannot be represented, its manifest cell is `unsupported` with no PNG; it is
@@ -288,9 +288,9 @@ policy mounts the labeled placeholder through the shared `Ui` API.
   promoted by copying a Web/desktop image or by a hand-written manifest row.
 - No placeholder may be counted as native parity evidence in documentation.
 
-### 8.5 Picker capability progression path (RFC CAP-029)
+### 8.5 Picker capability progression path
 
-Under normative RFC `CAP-029`,
+Under the picker RFC,
 picker dialogs (`FontDialog` on Web; `ColorDialog`, `FontDialog`, `FileChooserDialog`
 on TUI) progress from static `[degraded capability placeholder]` frames to
 standard platform affordances:

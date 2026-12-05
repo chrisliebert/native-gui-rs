@@ -1,4 +1,4 @@
-//! Syntax highlighting lexer core and incremental token cache (ST-003).
+//! Syntax highlighting lexer core and incremental token cache.
 //!
 //! Normative contract: the `st-003-styledtext-editing-presentation-and-lexing.md` decision record.
 //!
@@ -9,7 +9,7 @@
 //! - Comprehensive Rust syntax rule definitions (standard keywords, type identifiers,
 //!   line and doc comments, nested block comments, raw and byte strings, numeric literals
 //!   with suffixes, compound operators, and punctuation).
-//! - Deterministic mapping to `StyleId` and `StyleSpan` presentation primitives per ST-003.
+//! - Deterministic mapping to `StyleId` and `StyleSpan` presentation primitives.
 //! - Multi-line `LexerState` tracking (block comment nesting depth, raw string hashes,
 //!   multiline strings).
 //! - Incremental line-by-line lexing cache (`IncrementalLexerCache`) with change-propagation
@@ -21,10 +21,10 @@ use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 
 // ============================================================================
-// Section 1: Style Identifiers & Spans (ST-003 Alignment)
+// Section 1: Style Identifiers & Spans
 // ============================================================================
 
-/// Strongly typed identifier for a syntax or presentation style (ST-003 S8).
+/// Strongly typed identifier for a syntax or presentation style.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StyleId(pub u16);
 
@@ -69,7 +69,7 @@ impl fmt::Display for StyleId {
     }
 }
 
-/// Contiguous range of bytes associated with a specific style ID (ST-003 §3.3).
+/// Contiguous range of bytes associated with a specific style ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StyleSpan {
     pub style: StyleId,
@@ -98,7 +98,7 @@ impl StyleSpan {
     }
 }
 
-/// Strongly typed index for one of four independent keyword banks (0..3) per ST-003 §3.4.
+/// Strongly typed index for one of four independent keyword banks (0..3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct KeywordBank(pub u8);
 
@@ -113,7 +113,7 @@ impl KeywordBank {
     pub const USER: KeywordBank = KeywordBank(3);
 }
 
-/// Key-value tuning properties passed to the lexer engine (ST-003 §3.4).
+/// Key-value tuning properties passed to the lexer engine.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LexerProperties(pub BTreeMap<String, String>);
 
@@ -172,7 +172,7 @@ impl TokenType {
         }
     }
 
-    /// Maps the semantic token type to its canonical ST-003 default StyleId.
+    /// Maps the semantic token type to its canonical styled-text default StyleId.
     pub const fn default_style_id(&self) -> StyleId {
         match self {
             Self::Unknown => StyleId::DEFAULT,
@@ -291,13 +291,13 @@ impl Token {
         }
     }
 
-    /// Converts this token to an ST-003 `StyleSpan`.
+    /// Converts this token to a styled-text `StyleSpan`.
     #[inline]
     pub const fn to_style_span(&self) -> StyleSpan {
         StyleSpan::new(self.style_id(), self.start, self.len())
     }
 
-    /// Converts this token to an ST-003 `StyleSpan` adjusted by a base byte offset.
+    /// Converts this token to a styled-text `StyleSpan` adjusted by a base byte offset.
     #[inline]
     pub const fn to_style_span_with_offset(&self, base_offset: usize) -> StyleSpan {
         StyleSpan::new(self.style_id(), base_offset + self.start, self.len())
@@ -490,7 +490,7 @@ impl SyntaxRules {
         }
     }
 
-    /// Loads whitespace- or newline-delimited keywords into the specified bank (ST-003 `set_keywords`).
+    /// Loads whitespace- or newline-delimited keywords into the specified bank (styled-text `set_keywords`).
     pub fn load_keywords(&mut self, bank: KeywordBank, words: &str) {
         for word in words.split_whitespace() {
             if !word.is_empty() {
@@ -1506,14 +1506,14 @@ impl TokenStream {
         tokens.iter().find(|t| t.contains_offset(offset))
     }
 
-    /// Returns the ST-003 `StyleId` active at a given byte offset within a line.
+    /// Returns the styled-text `StyleId` active at a given byte offset within a line.
     pub fn style_at_offset(tokens: &[Token], offset: usize) -> StyleId {
         Self::find_token_at_offset(tokens, offset)
             .map(|t| t.style_id())
             .unwrap_or(StyleId::DEFAULT)
     }
 
-    /// Generates ST-003 `StyleSpan` entries for an entire line.
+    /// Generates styled-text `StyleSpan` entries for an entire line.
     pub fn line_style_spans(tokens: &[Token], line_start_byte: usize) -> Vec<StyleSpan> {
         tokens
             .iter()
@@ -1522,7 +1522,7 @@ impl TokenStream {
             .collect()
     }
 
-    /// Generates ST-003 `StyleSpan` entries for a byte sub-range `[range_start, range_end)`.
+    /// Generates styled-text `StyleSpan` entries for a byte sub-range `[range_start, range_end)`.
     pub fn spans_for_byte_range(
         tokens: &[Token],
         line_start_byte: usize,
@@ -1949,7 +1949,7 @@ mod tests {
         let elapsed = start.elapsed();
 
         assert_eq!(cache.line_count(), 501); // 500 lines + trailing newline
-        // ST-003 §6.1 specifies: Incremental Lexing Latency (p95) <= 100 ms for 500-line blocks
+        // The lexing budget: Incremental Lexing Latency (p95) <= 100 ms for 500-line blocks
         assert!(
             elapsed.as_millis() <= 100,
             "Lexing 500 lines took {} ms, exceeding 100 ms budget!",

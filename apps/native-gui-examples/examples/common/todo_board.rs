@@ -49,7 +49,7 @@ impl Column {
     }
 
     /// Soft accent tint for the column background, resolved for the active
-    /// theme mode (DX-010: the dark palette keeps each column's hue but
+    /// theme mode (the dark palette keeps each column's hue but
     /// drops the luminance so the tint reads as a surface, not a highlight).
     pub fn accent(self, mode: ThemeMode) -> Color {
         match (self, mode) {
@@ -251,7 +251,7 @@ pub enum Action {
     Quit,
 }
 
-/// Typed messages produced by the board's event-route table (DX-004).
+/// Typed messages produced by the board's event-route table.
 ///
 /// The former `handle_event` match is now a [`Routes`] table built from the
 /// widget ids plus one [`TodoBoard::handle_message`] arm per message, so the
@@ -303,7 +303,7 @@ pub struct TodoBoard {
     pub draft: Option<String>,
     /// Transient feedback shown next to the status line (e.g. save errors).
     pub note: Option<String>,
-    /// Retained widget writers (DX-005): render passes call them
+    /// Retained widget writers: render passes call them
     /// unconditionally and unchanged values are skipped, so idle renders do
     /// no native work without per-column dirty flags.
     bindings: Bindings,
@@ -362,8 +362,7 @@ fn column_node<'a>(col: Column, theme: &Theme, widgets: &'a mut ColumnWidgets) -
     node
 }
 
-/// Builds the board's event-route table once the widget ids are known
-/// (DX-004).
+/// Builds the board's event-route table once the widget ids are known.
 ///
 /// Fixed messages cover the buttons and menu items; payload mappers cover the
 /// input (`TextChanged`/`TextSubmitted`), each column list (`SelectionChanged`
@@ -424,7 +423,7 @@ fn build_routes(widgets: &Widgets) -> Routes<BoardMessage> {
 impl TodoBoard {
     /// Builds the full widget skeleton and native menu on `ui`.
     pub fn build<B: Backend>(ui: &mut Ui<B>) -> GuiResult<Self> {
-        // DX-010 demo-styling contract: app-style pairs adopt the built-in
+        // Demo-styling contract: app-style pairs adopt the built-in
         // theme at startup and take their flow spacing from its scale, so the
         // same composition reads natively (dark background, consistent insets)
         // on every backend and stays reproducible for captures.
@@ -618,7 +617,7 @@ impl TodoBoard {
             ui.set_container_scroll(widgets.column(col).container, true, false)?;
         }
 
-        // DX-004: route each widget/menu id to a typed message once, now that
+        // Route each widget/menu id to a typed message once, now that
         // the ids exist; `handle_event` then only translates and dispatches.
         let routes = build_routes(&widgets);
 
@@ -637,7 +636,7 @@ impl TodoBoard {
     }
 
     /// Maps one native event to a list of actions through the board's route
-    /// table (DX-004): [`Routes`] decides which [`BoardMessage`] the event
+    /// table: [`Routes`] decides which [`BoardMessage`] the event
     /// carries and [`Self::handle_message`] owns the state transition, so the
     /// former `widget_id ==` chains are gone and unrouted events are ignored.
     pub fn handle_event(&mut self, event: UiEvent) -> Vec<Action> {
@@ -838,7 +837,7 @@ impl TodoBoard {
     ///
     /// The writers run unconditionally and skip values that are already
     /// current, so an idle render performs zero native work and returns `0`
-    /// (DX-005; the former per-column dirty flags are gone).
+    /// (the former per-column dirty flags are gone).
     pub fn render<B: Backend>(&mut self, ui: &mut Ui<B>) -> GuiResult<usize> {
         let before = self.bindings.writes();
         let mut selection_writes = 0;
@@ -1103,7 +1102,7 @@ mod tests {
             .expect("progress label rect");
         assert!(
             rect.width >= 48.0,
-            "progress_label width ({}) must fit 25%/100% without right-edge clipping (B-1694)",
+            "progress_label width ({}) must fit 25%/100% without right-edge clipping",
             rect.width
         );
     }

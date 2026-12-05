@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DX acceptance-metric checker (DX-008).
+"""DX acceptance-metric checker.
 
 Guards the section-8 acceptance metrics from
 ``native-gui-docs/spikes/app-authoring-dx-research.md`` in the-native-contract that are cheap and deterministic to
@@ -17,7 +17,7 @@ check:
    builds with default features, and — with ``--run`` — executes the headless
    Mock path and prints its banner.
 
-The DX-008 surfaces themselves are checked too: the cookbook keeps its recipe
+The surfaces themselves are checked too: the cookbook keeps its recipe
 sections and the examples index keeps the authoring before/after entry.
 
 Usage::
@@ -49,7 +49,7 @@ PROJECT_NAME = "starter-check"
 TUTORIAL_SAMPLE_BUDGET = 30
 MOCK_BANNER = "built on the Mock backend"
 
-# Heading that must stay in `docs/guides/cookbook.md` for DX-008's recipe coverage.
+# Heading that must stay in `docs/guides/cookbook.md` for the recipe coverage metric.
 COOKBOOK_SECTIONS = (
     "## Dialogs",
     "## Menus",
@@ -99,7 +99,7 @@ def scan_entry_point(text: str) -> list[str]:
         "use native_gui::prelude::*;" not in text
         and "use native_gui::prelude::*;" not in text
     ):
-        issues.append(f"{MAIN_RS}: entry point does not use the DX-008 prelude")
+        issues.append(f"{MAIN_RS}: entry point does not use the prelude")
     return issues
 
 
@@ -137,7 +137,7 @@ def scan_tutorial(markdown: str) -> list[str]:
 
 
 def scan_surfaces(cookbook: str, examples_index: str) -> list[str]:
-    """DX-008 surface checks: cookbook recipes and the examples-index before/after entry."""
+    """surface checks: cookbook recipes and the examples-index before/after entry."""
     issues: list[str] = []
     for heading in COOKBOOK_SECTIONS:
         if heading not in cookbook:

@@ -151,7 +151,7 @@ pub fn spawn_job(
     thread::spawn(move || run_job(&proxy, &token, targets, &spec))
 }
 
-/// A list widget a worker keeps up to date through the proxy (ASYNC-007): rows live in a shared
+/// A list widget a worker keeps up to date through the proxy: rows live in a shared
 /// buffer so several workers can append without
 /// owning the widget, and every completed run posts the full row set through
 /// the same bounded queue as text updates — no text rendering required.
@@ -206,7 +206,7 @@ impl HistoryList {
 }
 
 /// Runs a job like [`run_job`] and then records its outcome in a list widget
-/// through the proxy (ASYNC-007) — the collection counterpart of the
+/// through the proxy — the collection counterpart of the
 /// final status text.
 pub fn run_job_with_history(
     proxy: &UiProxy,

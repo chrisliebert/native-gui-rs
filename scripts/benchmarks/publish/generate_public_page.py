@@ -12,6 +12,8 @@ Design rules
   The manifest pins every artifact *and* every component source by SHA-256.
 * A measurement artifact hash mismatch is a hard error: a stale, tampered, or
   partially updated bundle never publishes.
+* Component sources are hashed with CRLF line endings read as LF, so a
+  Windows and a Linux checkout of the same commit pin the same digest.
 * A component-source hash mismatch does not abort the page; it marks the
   affected claims ``INVALIDATED`` so the page stays available while making the
   stale claim explicit. Recorded component updates work the same way.
@@ -89,6 +91,21 @@ def _load_json(path: Path, what: str) -> dict:
 def _require(condition: bool, message: str) -> None:
     if not condition:
         raise PublishError(message)
+
+
+def _sha256_source(path: Path) -> str:
+    """SHA-256 of a component source with CRLF line endings read as LF.
+
+    Component sources are ordinary checked-out text files, and the repository
+    has no ``.gitattributes`` rule for them, so a Windows checkout and a Linux
+    checkout of the same commit differ only in line endings. Normalizing them
+    keeps the pin stable across hosts while any real edit still changes it.
+    """
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise PublishError(f"cannot read component source {path}: {exc}") from exc
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
 
 
 def _sha256_file(path: Path) -> str:
@@ -309,7 +326,7 @@ def _component_drift(repo_root: Path, sources: Iterable[tuple[str, str, str]]) -
                 "message": f"component source missing: {component} ({relative})",
             })
             continue
-        actual = _sha256_file(absolute)
+        actual = _sha256_source(absolute)
         if actual != expected:
             drift.append({
                 "component": component,

@@ -12,7 +12,7 @@ use native_gui_builder::wysiwyg::document::{
 use native_gui_builder::wysiwyg::json;
 
 fn main() {
-    // Ledger generator (PLAN-006): rewrite the checked-in coverage
+    // Ledger generator: rewrite the checked-in coverage
     // markdown from the table (run from the workspace root).
     if std::env::args().any(|arg| arg == "--coverage") {
         let path = std::path::Path::new("docs/design/wysiwyg-coverage.md");
@@ -345,7 +345,7 @@ fn main() {
         }
     }
 
-    // 17. Autosave journal kill-test (PLAN-003): a session commits
+    // 17. Autosave journal kill-test: a session commits
     // edits, flushes at rest, and "crashes" without saving; recovery returns
     // the exact committed document with zero loss.
     use native_gui_builder::wysiwyg::journal;
@@ -537,7 +537,7 @@ fn main() {
     }
     let _ = std::fs::remove_dir_all(&kill_dir);
 
-    // 22. Preview auto-refresh (PLAN-004): the shell records the
+    // 22. Preview auto-refresh: the shell records the
     // applied-command batch, the preview derives coalesced diffed operations
     // from it, and widgets keep their identity — no per-edit rebuild.
     use native_gui_builder::wysiwyg::preview::{PatchOp, PreviewSession};
@@ -718,7 +718,7 @@ fn main() {
         }
     }
 
-    // 25. Multi-document workspace (PLAN-005): each tab keeps its own
+    // 25. Multi-document workspace: each tab keeps its own
     // undo history, selection, and dirty state, and switching tabs restores
     // them instead of sharing one document.
     use native_gui_builder::wysiwyg::workspace::{RecentDesigns, Workspace};
@@ -865,7 +865,7 @@ fn main() {
     );
     let _ = std::fs::remove_dir_all(&workspace_dir);
 
-    // 28. First-run templates (PLAN-008): the gallery exposes six
+    // 28. First-run templates: the gallery exposes six
     // designs; each loads into its own workspace tab as unsaved work, passes
     // the versioned schema, and previews on Mock within covered capabilities.
     use native_gui_builder::wysiwyg::templates;
@@ -910,7 +910,7 @@ fn main() {
     assert!(templates::tutorial_step(6).is_none());
     let _ = std::fs::remove_dir_all(&template_home);
 
-    // 29. Editor localization (PLAN-010): every shell string resolves
+    // 29. Editor localization: every shell string resolves
     // from the shipped catalog in both locales, a switch re-renders live
     // widget text, the choice persists under app-data, RTL locales isolate
     // dynamic values, and unknown locales fall back instead of failing.

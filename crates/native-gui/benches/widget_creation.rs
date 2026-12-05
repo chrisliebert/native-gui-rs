@@ -127,7 +127,7 @@ fn bench_keyed_rows(c: &mut Criterion) {
         .expect("data grid created");
     tree.ui.attach(tree.container, grid).expect("grid attached");
 
-    // PERF-009: 5,000 rows x 8 cells DataGrid.
+    // 5,000 rows x 8 cells DataGrid.
     let mut rows_a = Vec::with_capacity(5_000);
     let mut rows_b = Vec::with_capacity(5_000);
     for i in 0..5_000 {
@@ -165,7 +165,7 @@ fn bench_keyed_rows(c: &mut Criterion) {
         .expect("initial rows set");
     assert_eq!(initial_delta.inserted, 5_000);
 
-    // PERF-009 / PERF-013: Keyed rows no-op pass (same 5,000 rows x 8 cells)
+    // Keyed rows no-op pass (same 5,000 rows x 8 cells)
     c.bench_function("keyed_rows/5k_grid_noop_apply", |b| {
         b.iter(|| {
             let delta = tree
@@ -176,7 +176,7 @@ fn bench_keyed_rows(c: &mut Criterion) {
         });
     });
 
-    // PERF-009 / PERF-013: Single-cell update on 5,000 rows x 8 cells
+    // Single-cell update on 5,000 rows x 8 cells
     let mut toggle = false;
     c.bench_function("keyed_rows/5k_grid_one_cell_update", |b| {
         b.iter(|| {

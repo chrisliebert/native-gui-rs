@@ -1,4 +1,4 @@
-//! Native setup wizard: the WXEX-003 example pair's native twin.
+//! Native setup wizard: the example pair's native twin.
 //!
 //! `NATIVE_GUI_SHOWCASE_LIST=1` prints the documented actions;
 //! `NATIVE_GUI_SHOWCASE_STEP=<id>` starts in that action's result state.
@@ -112,7 +112,7 @@ impl WizardApp {
 
 /// Builds the widget tree; returns the ids the event loop works with.
 fn build_widgets<B: Backend>(ui: &mut Ui<B>, state: &WizardState) -> GuiResult<Ids> {
-    // DX-010 demo-styling contract: app-style examples adopt the built-in
+    // Demo-styling contract: app-style examples adopt the built-in
     // theme at startup and take their shell insets and rhythm from the theme
     // spacing scale, so the layout reads natively on every backend.
     ui.set_theme_mode(ThemeMode::Dark)?;

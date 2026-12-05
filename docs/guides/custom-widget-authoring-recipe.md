@@ -1,6 +1,6 @@
 # Custom Composite Widget Authoring Recipe
 
-> Architectural Contract: Widget Expansion Roadmap · [DRAW-002 Canvas API RFC](../design/canvas-api-rfc.md)  
+> Architectural Contract: Widget Expansion Roadmap · [Canvas API RFC](../design/canvas-api-rfc.md)  
 
 In modern desktop applications, complex user interface elements rarely exist as monolithic, single-purpose controls. Instead, real-world interfaces demand sophisticated compound components: numeric steppers with increment and decrement buttons, search fields with clear buttons and filter chips, audio rotary dials with value readouts and reset buttons, color pickers combining palettes and sliders, and interactive chart panels with navigation controls.
 

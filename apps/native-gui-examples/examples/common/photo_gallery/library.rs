@@ -1,4 +1,4 @@
-//! Photo sources, identity, and the cancellable scan (PG-110).
+//! Photo sources, identity, and the cancellable scan.
 
 use std::collections::BTreeMap;
 use std::fs;

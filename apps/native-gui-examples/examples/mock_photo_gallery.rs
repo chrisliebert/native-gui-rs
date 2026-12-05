@@ -1,4 +1,4 @@
-//! Headless walkthrough for the photo gallery core (PG-110/PG-111/PG-114) — the GH-048 proof of the
+//! Headless walkthrough for the photo gallery core — the GH-048 proof of the
 //! workflow.
 //!
 //! Runs with default features in CI and covers scanning (filtering,
@@ -446,7 +446,7 @@ fn main() {
     ));
     let _ = std::fs::remove_file(&inspector_file);
 
-    // 14. Shell viewer flow (PG-113): open at the selection with
+    // 14. Shell viewer flow: open at the selection with
     // wrap-around stepping, fit toggling, and Escape back to the grid.
     let mut viewer_state = ShellState::new(6);
     viewer_state.model.apply_scan(
@@ -479,7 +479,7 @@ fn main() {
         opened && label && stepped && wrapped && fit && escaped,
     ));
 
-    // 15. Shell slideshow flow (PG-113): Space toggles, ticks advance, the
+    // 15. Shell slideshow flow: Space toggles, ticks advance, the
     // non-looping end hints, replay restarts, and controls hide while playing.
     let started = viewer_state
         .apply(&flat, ShellCommand::ToggleSlideshow)
@@ -514,7 +514,7 @@ fn main() {
             && interval,
     ));
 
-    // 16. Grid keyboard map (PG-113): normalized keys drive selection,
+    // 16. Grid keyboard map: normalized keys drive selection,
     // paging, rating, and clear-on-Escape while the viewer is closed.
     let mut key_state = ShellState::new(6);
     key_state.model.apply_scan(
@@ -708,7 +708,7 @@ fn main() {
 
         let _ = std::fs::remove_dir_all(&test_dir);
         results.push((
-            "B-1473: 9 photos with 2 unreadable files report matching counts and unreadable status",
+            "9 photos with 2 unreadable files report matching counts and unreadable status",
             status_ok,
         ));
     }

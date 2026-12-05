@@ -1,4 +1,4 @@
-# Canvas API RFC (frozen decisions for DRAW-002)
+# Canvas API RFC (frozen decisions)
 
 Status: **frozen 2026-09-12**. Derived from
 the drawing API migration spike ("Recommended Public Model"). The
@@ -7,7 +7,7 @@ decisions; changing one requires a new record and a superseding note
 here.
 
 > **1.0 implementation status note:** `CanvasScene`, `CanvasSurface`,
-> `Ui::set_canvas_scene`, and `Ui::set_canvas_surface` (`PA-101a`, see §8 below)
+> `Ui::set_canvas_scene`, and `Ui::set_canvas_surface` (see §8 below)
 > are implemented in `1.0.0`. The additional RFC-proposed image/invalidation and
 > extended failure/metrics APIs (`Ui::load_canvas_image`,
 > `Ui::invalidate_canvas`, `UiEvent::CanvasRenderFailed`,
@@ -203,7 +203,7 @@ logical_height }` is a **legacy scene** until the implementation rows land:
 
 ---
 
-## Superseding note: PA-101a full-canvas raster surface (2026-09-13)
+## Superseding note: full-canvas raster surface (2026-09-13)
 
 The paint application (`docs/prds/prd-paint-app.md`) needs one capability before
 the recorder, native renderer parity and image resources can generalize it: display an application-owned RGBA buffer

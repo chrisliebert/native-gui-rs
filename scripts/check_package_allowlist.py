@@ -33,7 +33,7 @@ ALLOWLIST = REPO_ROOT / "scripts" / "package-allowlist.txt"
 SYNTHETIC = {".cargo_vcs_info.json", "Cargo.lock", "Cargo.toml", "Cargo.toml.orig"}
 
 HEADER = """\
-# B-824 — checked-in package-content allowlist for `cargo package --list`.
+# Checked-in package-content allowlist for `cargo package --list`.
 #
 # Purpose: detect drift in what each publishable crate ships to crates.io.
 # Regenerate after an intentional `include` change with:

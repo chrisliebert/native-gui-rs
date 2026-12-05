@@ -15,25 +15,25 @@
 // the OS clipboard (`NSPasteboard`), `SplitPane` (`NSSplitView`),
 // `FileChooserDialog` (`NSOpenPanel`), `AlertDialog` (`NSAlert` by level), and
 // `Canvas` (an `NativeGuiCanvasView` subclass that replays `CanvasScene`
-// primitives in `drawRect:` and bridges AppKit pointer events). CAP-026
+// primitives in `drawRect:` and bridges AppKit pointer events). The GPU-surface contract
 // reports that no Vulkan surface is
 // available and refuses `VulkanCanvas` with
 // `UnsupportedCapability("vulkan_surface")`.
 //
-// Display metrics (CAP-005c) enumerate the connected `NSScreen`s
+// Display metrics enumerate the connected `NSScreen`s
 // (`frame`/`visibleFrame`/`backingScaleFactor`, with `NSScreenNumber` as the
 // stable display id) and a per-window observer of
 // `NSApplicationDidChangeScreenParametersNotification` re-reports the
 // window's display as `UiEvent::DisplayChanged`.
 //
-// `TextInput` completion (INPUT-001c) uses AppKit's own field-editor popup:
+// `TextInput` completion uses AppKit's own field-editor popup:
 // the control delegate answers
 // `control:textView:completions:forPartialWordRange:indexOfSelectedItem:`
 // from the shared item list, and a popup session reports exactly one of
 // `UiEvent::SuggestionSelected` / `UiEvent::SuggestionDismissed`, with the marked-text (IME) guard
 // keeping a composition in charge.
 //
-// `Toolbar` (NPC-008c) maps to a window-owned `NSToolbar` attached through
+// `Toolbar` maps to a window-owned `NSToolbar` attached through
 // the window's `toolbar`: item identifiers carry the widget and tool ids,
 // dropdown tools use `NSMenuToolbarItem` where AppKit provides it, and the
 // retained action target translates clicks through the shared toolbar rules
@@ -42,13 +42,13 @@
 // `UnsupportedCapability("toolbar_vertical")`; overflow and hover stay
 // AppKit-owned (no bridge), which the lane reports as capability gaps.
 //
-// Context menus (COCOA-005) use AppKit's own `NSView.menu`: the right-click
+// Context menus use AppKit's own `NSView.menu`: the right-click
 // hit-test lands on the widget's view, and selecting an entry runs the same
 // `MenuItemSelected` target the menu bar uses. Collection widgets carry the
 // menu on their hit-testing table view as well, and row drag/drop reports
 // `DragStarted`/`Dropped` from the table bridge over the shared contract.
 //
-// System tray / status items (CAP-006) are application-level services
+// System tray / status items are application-level services
 // outside the widget tree, exactly as the shared contract defines them: each
 // `TrayIconSpec` becomes one `NSStatusItem` in
 // `NSStatusBar.systemStatusBar`, the tooltip maps to the item button's
@@ -66,7 +66,7 @@
 // status bar is unavailable (`NATIVE_GUI_DISABLE_SYSTEM_TRAY` forces it, mirroring
 // the GTK probe).
 //
-// The shared accessibility metadata (CAP-001) is applied through the
+// The shared accessibility metadata is applied through the
 // `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
 // `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
 // for the kinds where AppKit derives no meaningful role (`Container`, `Canvas`,
@@ -317,13 +317,13 @@ const ACTION_KIND_FILE_CHOOSER: u64 = 3;
 const ACTION_KIND_ALERT: u64 = 4;
 const ACTION_KIND_CALENDAR: u64 = 8;
 /// Colour and font chooser buttons open the shared `NSColorPanel` /
-/// `NSFontPanel` (NPC-004 / NPC-006).
+/// `NSFontPanel`.
 const ACTION_KIND_COLOR_DIALOG: u64 = 6;
 const ACTION_KIND_FONT_DIALOG: u64 = 7;
-/// Toolbar tool click (NPC-008c); the tool is resolved from the sender's item
+/// Toolbar tool click; the tool is resolved from the sender's item
 /// identifier, not from ivars.
 const ACTION_KIND_TOOLBAR_TOOL: u64 = 5;
-/// Tray icon click (CAP-006). The tray id fills the first ivar and is
+/// Tray icon click. The tray id fills the first ivar and is
 /// reported in `UiEvent::Clicked.widget_id`, the same slot mapping the GTK
 /// StatusNotifierItem `Activate` handler uses, because the portable event has
 /// no tray-specific variant.
@@ -351,8 +351,8 @@ const NS_TRACKING_AREA_IN_VISIBLE_RECT: u64 = 1 << 7;
 /// Largest accepted edge (in pixels) of a raw square icon raster, so a
 /// mis-detected buffer cannot ask AppKit for an absurd bitmap.
 const TRAY_ICON_MAX_SIDE: u32 = 1024;
-/// `NSImagePosition`'s `NSImageLeft`: keeps a button's title beside its art
-/// (ARTPROV-UI-005). AppKit `NSCellImagePosition::NSImageLeft` is 2 (`NSImageOnly` is 1).
+/// `NSImagePosition`'s `NSImageLeft`: keeps a button's title beside its art.
+/// AppKit `NSCellImagePosition::NSImageLeft` is 2 (`NSImageOnly` is 1).
 const NS_IMAGE_LEFT: u64 = 2;
 /// `NSImageOnly`: the button shows its image without the title.
 const NS_IMAGE_ONLY: u64 = 1;
@@ -469,13 +469,13 @@ const NS_TABLE_GRID_LINES: u64 = 3;
 /// text views. AppKit's `NSNoBorder` default leaves an empty list or text
 /// area invisible on the white window background of current macOS.
 const NS_BEZEL_BORDER: u64 = 2;
-/// `NSTableViewAnimationEffectNone`: keyed row splices (DX-009) apply
+/// `NSTableViewAnimationEffectNone`: keyed row splices apply
 /// structurally without animating.
 const NS_TABLE_ANIMATION_NONE: u64 = 0;
 /// Default row height for the collection tables (AppKit's default is 17 pt).
 const TABLE_ROW_HEIGHT: f64 = 22.0;
 /// Header height of the `NSTableHeaderView` shown by the columned list
-/// contract (WINWIDGET-012) so the `ColumnSpec` titles render.
+/// contract so the `ColumnSpec` titles render.
 const TABLE_HEADER_HEIGHT: f64 = 24.0;
 
 /// Desired frame in the library's top-left coordinate space.
@@ -1005,10 +1005,10 @@ fn ns_role_string(role: AccessibleRole) -> &'static str {
 }
 
 /// Role override applied to a view at creation, or `None` when AppKit's
-/// class-derived role is the honest native mapping for that kind.
+/// class-derived role is the correct native mapping for that kind.
 ///
-/// The CAP-001 design makes portably overriding derived roles a non-goal, so
-/// only the kinds without an honest derived role are overridden: the plain
+/// The accessibility design makes portably overriding derived roles a non-goal, so
+/// only the kinds without a meaningful derived role are overridden: the plain
 /// `NSView` container and the custom canvas view derive nothing, and the
 /// borderless `NSButton` used for links would otherwise announce as a
 /// button. `FileChooserDialog`/`AlertDialog` keep the derived button role
@@ -1024,7 +1024,7 @@ fn role_override_for_kind(kind: WidgetKind) -> Option<&'static str> {
     }
 }
 
-/// Applies the shared accessibility metadata (CAP-001) through the
+/// Applies the shared accessibility metadata through the
 /// `NSAccessibility` selectors: `setAccessibilityLabel:` for the name,
 /// `setAccessibilityHelp:` for the description, and `setAccessibilityRole:`
 /// where [`role_override_for_kind`] returns one.
@@ -1104,7 +1104,7 @@ thread_local! {
     /// in `drawRect:` and `set_canvas_scene` requests a redraw.
     static CANVAS_SCENES: RefCell<HashMap<u64, native_gui_core::CanvasScene>> =
         RefCell::new(HashMap::new());
-    /// Latest raster surface per canvas widget id (PA-101a).
+    /// Latest raster surface per canvas widget id.
     static CANVAS_SURFACES: RefCell<HashMap<u64, native_gui_core::CanvasSurface>> =
         RefCell::new(HashMap::new());
     /// Native Metal canvas handles per widget id.
@@ -1127,7 +1127,7 @@ thread_local! {
 }
 
 thread_local! {
-    /// Picker mode per `FileChooserDialog` widget id (PG-103); the action
+    /// Picker mode per `FileChooserDialog` widget id; the action
     /// bridge reads it when the button is activated.
     static FILE_CHOOSER_MODES: RefCell<HashMap<u64, FileChooserMode>> =
         RefCell::new(HashMap::new());
@@ -1779,8 +1779,8 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
                 return;
             }
             ACTION_KIND_TOOLBAR_TOOL => {
-                // The tool is resolved from the sender's minted identifier
-                // (NPC-008c), so no per-item target state is needed.
+                // The tool is resolved from the sender's minted identifier,
+                // so no per-item target state is needed.
                 let identifier: id = msg_send![sender, itemIdentifier];
                 if let Some((widget_id, tool_id)) =
                     parse_toolbar_tool_identifier(&nsstring_to_string(identifier))
@@ -1820,7 +1820,7 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
     }
 }
 
-/// Double-click handler for clickable images (PG-101): `NSClickGestureRecognizer`
+/// Double-click handler for clickable images: `NSClickGestureRecognizer`
 /// instances wired to this selector report `Activated`, keeping the
 /// click-then-activate order the GTK lane produces.
 unsafe extern "C-unwind" fn handle_image_activated(this: id, _cmd: Sel, _sender: id) {
@@ -1964,10 +1964,10 @@ unsafe extern "C-unwind" fn handle_split_view_did_resize_subviews(
 thread_local! {
     /// Colour-dialog preferences per widget; the panel opens with `initial`
     /// and the accepted colour is remembered here so reopening starts where
-    /// the user finished (NPC-004).
+    /// the user finished.
     static COLOR_DIALOG_DATA: RefCell<HashMap<u64, ColorDialogData>> =
         RefCell::new(HashMap::new());
-    /// Font-dialog preferences per widget (NPC-006).
+    /// Font-dialog preferences per widget.
     static FONT_DIALOG_DATA: RefCell<HashMap<u64, FontDialogData>> =
         RefCell::new(HashMap::new());
     /// The one open colour/font panel session; the shared `NSColorPanel` and
@@ -2265,7 +2265,7 @@ unsafe extern "C-unwind" fn handle_picker_will_close(_this: id, _cmd: Sel, _noti
     picker_finish();
 }
 
-/// Opens the shared `NSColorPanel` for `widget_id` (NPC-004).
+/// Opens the shared `NSColorPanel` for `widget_id`.
 fn open_color_panel(widget_id: WidgetId) {
     picker_finish();
     let data = COLOR_DIALOG_DATA.with(|map| map.borrow().get(&widget_id.0).cloned());
@@ -2295,7 +2295,7 @@ fn open_color_panel(widget_id: WidgetId) {
     }
 }
 
-/// Opens the shared `NSFontPanel` for `widget_id` (NPC-006).
+/// Opens the shared `NSFontPanel` for `widget_id`.
 fn open_font_panel(widget_id: WidgetId) {
     picker_finish();
     let data = FONT_DIALOG_DATA.with(|map| map.borrow().get(&widget_id.0).cloned());
@@ -2420,7 +2420,7 @@ fn split_view_delegate_class() -> &'static Class {
 }
 
 /// Returns the process-wide appearance observer class, registering it on
-/// first use (CAP-004c).
+/// first use.
 fn appearance_observer_class() -> &'static Class {
     if let Some(class) = class_get("NativeGuiAppearanceObserver") {
         return class;
@@ -2452,8 +2452,8 @@ unsafe extern "C-unwind" fn handle_appearance_change(_this: id, _cmd: Sel, _noti
     }
 }
 
-/// Resolves the app's `effectiveAppearance` into a light/dark mode
-/// (CAP-004c); `None` when AppKit reports no appearance (for example before
+/// Resolves the app's `effectiveAppearance` into a light/dark mode;
+/// `None` when AppKit reports no appearance (for example before
 /// the app is fully initialized).
 unsafe fn effective_theme_mode(app: id) -> Option<ThemeMode> {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
@@ -2734,7 +2734,7 @@ unsafe fn make_ns_color(color: Color) -> id {
 }
 
 /// Widget kinds whose AppKit view exposes `setTextColor:`/`setFont:` for the
-/// theme (CAP-004b).
+/// theme.
 fn theme_text_kind(kind: WidgetKind) -> bool {
     #[cfg(feature = "widgets-choice")]
     if kind == WidgetKind::ComboBox {
@@ -2922,7 +2922,7 @@ unsafe fn apply_control_text_color(view: id, color: id) {
 }
 
 /// Applies the Aqua/Dark Aqua app appearance that switches AppKit's own
-/// control rendering (CAP-004b).
+/// control rendering.
 unsafe fn apply_app_appearance(app: id, mode: ThemeMode) {
     // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
     unsafe {
@@ -2963,7 +2963,7 @@ fn nsimage_draw_should_respect_flipped() -> BOOL {
 }
 
 #[cfg(feature = "widgets-canvas")]
-/// Draws a `CanvasSurface` at the view origin (PA-101a). The bitmap rep is
+/// Draws a `CanvasSurface` at the view origin. The bitmap rep is
 /// filled with premultiplied RGB (AppKit requirement); alpha is preserved.
 unsafe fn draw_canvas_surface(surface: &native_gui_core::CanvasSurface) {
     // SAFETY: This native operation uses a live object and obeys the surrounding Cocoa ABI and ownership contract.
@@ -3167,7 +3167,7 @@ unsafe fn run_save_panel() -> Option<String> {
     }
 }
 
-/// Runs an `NSOpenPanel` for the widget's mode (PG-103); returns the chosen
+/// Runs an `NSOpenPanel` for the widget's mode; returns the chosen
 /// path (`None` on cancel).
 unsafe fn run_open_panel(mode: FileChooserMode) -> Option<String> {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
@@ -3397,7 +3397,7 @@ unsafe extern "C-unwind" fn canvas_is_flipped(_this: id, _cmd: Sel) -> BOOL {
 
 #[cfg(feature = "widgets-canvas")]
 /// Reports that the canvas can take keyboard focus: `keyDown:`/`keyUp:`
-/// (CAP-002c) need the view to be a valid first responder, and the `Backend::set_focus` checks
+/// need the view to be a valid first responder, and the `Backend::set_focus` checks
 /// `acceptsFirstResponder` before
 /// `makeFirstResponder:`.
 unsafe extern "C-unwind" fn canvas_accepts_first_responder(_this: id, _cmd: Sel) -> BOOL {
@@ -3421,7 +3421,7 @@ unsafe fn nsstring_to_string(value: id) -> String {
     }
 }
 
-/// UTF-16 code-unit offset of a character offset (FS-312).
+/// UTF-16 code-unit offset of a character offset.
 ///
 /// AppKit text containers position selections in UTF-16 units while the shared
 /// `set_text_selection` contract counts characters, so non-BMP text needs
@@ -3432,7 +3432,7 @@ fn utf16_units_for_chars(text: &str, chars: usize) -> usize {
 }
 
 /// Clamps a shared character range onto `text` and returns it as an AppKit
-/// `NSRange` in UTF-16 units (FS-312). AppKit raises a range exception for
+/// `NSRange` in UTF-16 units. AppKit raises a range exception for
 /// out-of-bounds selections, so a stale or oversized request clamps to the
 /// text's end instead of trapping (GTK and Win32 both clamp silently too).
 fn text_selection_range(text: &str, start: usize, end: usize) -> NSRange {
@@ -3595,7 +3595,7 @@ fn canvas_view_class() -> &'static Class {
     decl.register()
 }
 
-/// Returns the process-wide clickable image view class (PG-101), registering
+/// Returns the process-wide clickable image view class, registering
 /// it on first use. Subclassing `NSImageView` gives the tile a first-responder
 /// and `keyDown:` story so a focused tile activates with Return/Space;
 /// pointer clicks arrive through `NSClickGestureRecognizer` targets wired in
@@ -3639,7 +3639,7 @@ unsafe extern "C-unwind" fn image_is_flipped(_this: id, _cmd: Sel) -> BOOL {
 }
 
 /// Accepts keyboard focus exactly when `Backend::set_focusable` cleared
-/// `NSControl.refusesFirstResponder`, so the CAP-002 opt-in stays honest.
+/// `NSControl.refusesFirstResponder`, so the keyboard opt-in stays accurate.
 #[cfg(feature = "widgets-media")]
 unsafe extern "C-unwind" fn image_accepts_first_responder(this: id, _cmd: Sel) -> BOOL {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
@@ -3653,7 +3653,7 @@ unsafe extern "C-unwind" fn image_accepts_first_responder(this: id, _cmd: Sel) -
     }
 }
 
-/// Reports Return/Space on a focused image as `Activated` (PG-101); other
+/// Reports Return/Space on a focused image as `Activated`; other
 /// strokes are ignored, matching the Win32/GTK first cut.
 #[cfg(feature = "widgets-media")]
 unsafe extern "C-unwind" fn image_key_down(this: id, _cmd: Sel, event: id) {
@@ -3735,7 +3735,7 @@ fn image_cover_source_rect(image_size: NSSize, bounds_size: NSSize) -> Option<NS
 }
 
 // ---------------------------------------------------------------------------
-// Display metrics (CAP-005c): NSScreen enumeration + screen-parameter bridge
+// Display metrics: NSScreen enumeration + screen-parameter bridge
 // ---------------------------------------------------------------------------
 
 /// `NSApplicationDidChangeScreenParametersNotification`: AppKit posts it on
@@ -3754,8 +3754,7 @@ fn display_scale(scale: f64) -> f64 {
     }
 }
 
-/// Converts an AppKit screen rectangle into the shared display vocabulary
-/// (CAP-005c).
+/// Converts an AppKit screen rectangle into the shared display vocabulary.
 ///
 /// AppKit reports `frame`/`visibleFrame` in points inside one global space
 /// whose origin is the zero screen's top-left corner — the shared model's
@@ -3797,7 +3796,7 @@ unsafe fn anchor_scale(screens: id) -> f64 {
     display_scale(scale)
 }
 
-/// Converts one live `NSScreen` into the shared display metrics (CAP-005c):
+/// Converts one live `NSScreen` into the shared display metrics:
 /// `frame` as the bounds, `visibleFrame` as the work area (menu bar and Dock
 /// excluded), `backingScaleFactor` as the scale factor, the `NSScreenNumber`
 /// device id (the `CGDirectDisplayID`, stable while the display stays
@@ -3858,7 +3857,7 @@ unsafe fn display_info_for_screen(
     }
 }
 
-/// Enumerates the connected displays through `NSScreen.screens` (CAP-005c).
+/// Enumerates the connected displays through `NSScreen.screens`.
 ///
 /// A lane with no screens (no window server) answers the typed
 /// [`GuiError::UnsupportedCapability`] instead of fabricating geometry, and
@@ -3913,7 +3912,7 @@ unsafe fn enumerate_displays() -> GuiResult<Vec<native_gui_core::DisplayInfo>> {
     }
 }
 
-/// Metrics for the display a window currently sits on (CAP-005c), used by
+/// Metrics for the display a window currently sits on, used by
 /// the screen-parameter bridge to re-report the window's display. `None`
 /// while the window has no screen and when that screen is no longer in the
 /// enumerated list (the detection is stale by definition then).
@@ -3947,7 +3946,7 @@ unsafe fn display_info_for_window(window: id) -> Option<native_gui_core::Display
     }
 }
 
-/// Returns the process-wide screen-parameter observer class (CAP-005c),
+/// Returns the process-wide screen-parameter observer class,
 /// registering it on first use. One observer instance watches
 /// `NSApplicationDidChangeScreenParametersNotification` per window; the ivar
 /// carries that window so the callback can re-report its display.
@@ -3990,7 +3989,7 @@ unsafe extern "C-unwind" fn handle_screen_parameters_changed(
     }
 }
 
-/// Registers one screen-parameter observer for a window (CAP-005c); the
+/// Registers one screen-parameter observer for a window; the
 /// default notification center does not retain its observers, so the caller
 /// keeps the returned instance until [`uninstall_display_observer`].
 unsafe fn install_display_observer(window: id) -> id {
@@ -4012,7 +4011,7 @@ unsafe fn install_display_observer(window: id) -> id {
     }
 }
 
-/// Unregisters and releases a screen-parameter observer (CAP-005c).
+/// Unregisters and releases a screen-parameter observer.
 unsafe fn uninstall_display_observer(observer: id) {
     // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
     unsafe {
@@ -4023,18 +4022,18 @@ unsafe fn uninstall_display_observer(observer: id) {
 }
 
 // ---------------------------------------------------------------------------
-// TextInput completion (INPUT-001c): field-editor popup + session bridge
+// TextInput completion: field-editor popup + session bridge
 // ---------------------------------------------------------------------------
 
 thread_local! {
-    /// Completion items and popup-session state per `TextInput` widget id
-    /// (INPUT-001c); the AppKit completion delegate callbacks read and update
+    /// Completion items and popup-session state per `TextInput` widget id;
+    /// the AppKit completion delegate callbacks read and update
     /// it. Cleared by `remove()` and by an empty item list.
     static COMPLETIONS: RefCell<HashMap<u64, text_completion::CompletionWiring>> =
         RefCell::new(HashMap::new());
 }
 
-/// INPUT-001c: the Cocoa `TextInput` completion mapping.
+/// The Cocoa `TextInput` completion mapping.
 ///
 /// AppKit's completion surface is the field-editor popup: the user invokes
 /// `complete:` (F5 or Option-Escape) and AppKit asks the control's delegate
@@ -4224,7 +4223,7 @@ unsafe impl objc2::encode::Encode for SelectedItemOut {
     const ENCODING: objc2::encode::Encoding = <*mut i64>::ENCODING;
 }
 
-/// Returns the process-wide completion delegate class (INPUT-001c),
+/// Returns the process-wide completion delegate class,
 /// registering it on first use. One delegate instance per completion-enabled
 /// `TextInput`; the ivar carries its widget id.
 fn completion_delegate_class() -> &'static Class {
@@ -4288,8 +4287,8 @@ fn push_completion_outcome(widget_id: u64, outcome: text_completion::SessionOutc
     });
 }
 
-/// `control:textView:completions:forPartialWordRange:indexOfSelectedItem:`
-/// (INPUT-001c): answers AppKit's completion request with the filtered shared
+/// `control:textView:completions:forPartialWordRange:indexOfSelectedItem:`:
+/// answers AppKit's completion request with the filtered shared
 /// list.
 ///
 /// A pending session is resolved first (the popup's insertion is visible in
@@ -4374,7 +4373,7 @@ unsafe extern "C-unwind" fn handle_completions(
     }
 }
 
-/// `controlTextDidChange:` (INPUT-001c): resolves an open session against the
+/// `controlTextDidChange:`: resolves an open session against the
 /// new text; while marked text is present the composition owns the field and
 /// a popup that was open is dismissed.
 unsafe extern "C-unwind" fn handle_completion_text_changed(this: id, _cmd: Sel, notification: id) {
@@ -4424,7 +4423,7 @@ unsafe extern "C-unwind" fn handle_completion_text_changed(this: id, _cmd: Sel, 
     }
 }
 
-/// `controlTextDidEndEditing:` (INPUT-001c): a focus move ends the completion
+/// `controlTextDidEndEditing:`: a focus move ends the completion
 /// session without acceptance.
 unsafe extern "C-unwind" fn handle_completion_editing_ended(
     this: id,
@@ -4443,7 +4442,7 @@ unsafe extern "C-unwind" fn handle_completion_editing_ended(
     }
 }
 
-/// `control:textView:doCommandBySelector:` (INPUT-001c): Escape cancels the
+/// `control:textView:doCommandBySelector:`: Escape cancels the
 /// completion session (`cancelOperation:`), and the stroke stays unhandled
 /// (`NO`) so AppKit's own cancel behaviour is intact - the GTK lane's
 /// `Proceed` parity.
@@ -4708,7 +4707,7 @@ unsafe extern "C-unwind" fn handle_spin_box_command(
 }
 
 // ---------------------------------------------------------------------------
-// RichText (MD-003d): NSTextView delegate for text/selection changes
+// RichText: NSTextView delegate for text/selection changes
 // ---------------------------------------------------------------------------
 
 fn rich_text_delegate_class() -> &'static Class {
@@ -4776,7 +4775,7 @@ unsafe fn make_rich_text_delegate(widget_id: WidgetId) -> id {
     }
 }
 
-/// `textDidChange:` (MD-003d): reports live text edits from `NSTextView`.
+/// `textDidChange:`: reports live text edits from `NSTextView`.
 unsafe extern "C-unwind" fn handle_rich_text_did_change(this: id, _cmd: Sel, notification: id) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -4798,7 +4797,7 @@ unsafe extern "C-unwind" fn handle_rich_text_did_change(this: id, _cmd: Sel, not
     }
 }
 
-/// `textViewDidChangeSelection:` (MD-003d): reports selection changes from `NSTextView`.
+/// `textViewDidChangeSelection:`: reports selection changes from `NSTextView`.
 unsafe extern "C-unwind" fn handle_rich_text_selection_did_change(
     this: id,
     _cmd: Sel,
@@ -4921,7 +4920,7 @@ unsafe fn resolve_rich_text_base_font(spec: Option<RichTextBaseFont>) -> id {
     }
 }
 
-/// Applies styled `TextRun`s to an AppKit `NSTextView`'s `NSTextStorage` (MD-003d).
+/// Applies styled `TextRun`s to an AppKit `NSTextView`'s `NSTextStorage`.
 unsafe fn apply_rich_text_runs(text_view: id, base_font: id, runs: &[TextRun]) {
     // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
     unsafe {
@@ -5097,7 +5096,7 @@ unsafe fn apply_rich_text_runs(text_view: id, base_font: id, runs: &[TextRun]) {
 }
 
 // ---------------------------------------------------------------------------
-// Toolbar (NPC-008c): window-owned NSToolbar + shared-rule click bridge
+// Toolbar: window-owned NSToolbar + shared-rule click bridge
 // ---------------------------------------------------------------------------
 
 /// `NSToolbarSeparatorItemIdentifier`'s string value. AppKit does not mint
@@ -5107,12 +5106,12 @@ unsafe fn apply_rich_text_runs(text_view: id, base_font: id, runs: &[TextRun]) {
 const TOOLBAR_SEPARATOR_IDENTIFIER: &str = "NSToolbarSeparatorItemIdentifier";
 
 thread_local! {
-    /// Toolbar rows and the retained action target per `Toolbar` widget id
-    /// (NPC-008c); the AppKit toolbar delegate and the action target read it.
+    /// Toolbar rows and the retained action target per `Toolbar` widget id;
+    /// the AppKit toolbar delegate and the action target read it.
     static TOOLBARS: RefCell<HashMap<u64, ToolbarWiring>> = RefCell::new(HashMap::new());
 }
 
-/// The state behind one `Toolbar` widget (NPC-008c).
+/// The state behind one `Toolbar` widget.
 struct ToolbarWiring {
     /// The shared rows the native items mirror (also the validation source).
     rows: Vec<ToolbarItem>,
@@ -5121,7 +5120,7 @@ struct ToolbarWiring {
     target: id,
 }
 
-/// `NSToolbarItemIdentifier` for one tool (NPC-008c): both the widget and the
+/// `NSToolbarItemIdentifier` for one tool: both the widget and the
 /// application-owned [`ToolId`], so a click or a validation can map back to
 /// the shared row without a per-item object.
 fn toolbar_tool_identifier(widget_id: WidgetId, tool_id: ToolId) -> String {
@@ -5136,7 +5135,7 @@ fn parse_toolbar_tool_identifier(identifier: &str) -> Option<(WidgetId, ToolId)>
     Some((WidgetId(widget.parse().ok()?), ToolId(tool.parse().ok()?)))
 }
 
-/// Returns the process-wide toolbar delegate class (NPC-008c), registering it
+/// Returns the process-wide toolbar delegate class, registering it
 /// on first use. One instance per `Toolbar` widget; the ivar carries its
 /// widget id.
 fn toolbar_delegate_class() -> &'static Class {
@@ -5175,7 +5174,7 @@ unsafe fn make_toolbar_delegate(widget_id: WidgetId) -> id {
     }
 }
 
-/// `toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:` (NPC-008c):
+/// `toolbar:itemForItemIdentifier:willBeInsertedIntoToolbar:`:
 /// builds the AppKit item for one shared row. The separator identifier
 /// returns a native `NSToolbarSeparatorItem` (AppKit does not synthesize it
 /// when the delegate answers `nil`); any other identifier this lane did not
@@ -5218,7 +5217,7 @@ unsafe extern "C-unwind" fn handle_toolbar_item_for_identifier(
     }
 }
 
-/// `toolbarAllowedItemIdentifiers:` (NPC-008c): exactly the identifiers the
+/// `toolbarAllowedItemIdentifiers:`: exactly the identifiers the
 /// widget's current rows mint, so AppKit accepts them at insert time.
 unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(
     this: id,
@@ -5255,7 +5254,7 @@ unsafe extern "C-unwind" fn handle_toolbar_allowed_identifiers(
     }
 }
 
-/// Builds the AppKit item for one toolbar tool (NPC-008c). Dropdown tools map
+/// Builds the AppKit item for one toolbar tool. Dropdown tools map
 /// to `NSMenuToolbarItem` where AppKit provides it (macOS 10.15+) and fall
 /// back to a plain item otherwise; their menu stays empty because the shared
 /// contract composes dropdown content in the application after
@@ -5350,7 +5349,7 @@ unsafe fn make_toolbar_item(widget_id: WidgetId, tool: &ToolSpec) -> id {
     }
 }
 
-/// Rebuilds the native `NSToolbar` items from the shared rows (NPC-008c):
+/// Rebuilds the native `NSToolbar` items from the shared rows:
 /// every current item is removed, then one insertion per row - tool rows
 /// through the delegate, separator rows through AppKit's standard item.
 unsafe fn rebuild_toolbar_items(widget_id: WidgetId, toolbar: id, rows: &[ToolbarItem]) {
@@ -5390,8 +5389,8 @@ unsafe fn rebuild_toolbar_items(widget_id: WidgetId, toolbar: id, rows: &[Toolba
     }
 }
 
-/// Applies a toolbar click through the shared rules and queues the event(s)
-/// (NPC-008c): radio exclusivity and the disabled/dropdown precedence come
+/// Applies a toolbar click through the shared rules and queues the event(s):
+/// radio exclusivity and the disabled/dropdown precedence come
 /// from [`toolbar::click_tool`], so Cocoa matches Mock, GTK, and Win32.
 fn handle_toolbar_tool_click(widget_id: WidgetId, tool_id: ToolId) {
     let events: Vec<UiEvent> = TOOLBARS.with(|map| {
@@ -5424,7 +5423,7 @@ fn handle_toolbar_tool_click(widget_id: WidgetId, tool_id: ToolId) {
     }
 }
 
-/// `validateToolbarItem:` (NPC-008c): answers the shared row's enabled state,
+/// `validateToolbarItem:`: answers the shared row's enabled state,
 /// so an explicitly disabled tool is not re-enabled by AppKit's automatic
 /// validation (the shared model decides; AppKit only renders).
 unsafe extern "C-unwind" fn validate_toolbar_item(_this: id, _cmd: Sel, item: id) -> BOOL {
@@ -5464,7 +5463,7 @@ enum CollectionRows {
     /// `ListView`/`DataList` rows. While `columns` is empty the widget keeps
     /// the shipped single-column contract, where rows come from `items`
     /// (`data_list_items`, or the spec text lines); a non-empty `columns`
-    /// (WINWIDGET-012) switches it to the columned contract, where row `r`,
+    /// switches it to the columned contract, where row `r`,
     /// cell `c` renders `rows[r][c]` under column `c`.
     List {
         /// Single-column contract rows (`data_list_items`, or text lines).
@@ -5921,12 +5920,12 @@ unsafe fn drag_target_accepts(widget_id: u64, info: id) -> bool {
 
 /// Refreshes the native columns of a collection table: one `NSTableColumn`
 /// per grid column (the count can change with the model) and one per
-/// `ColumnSpec` for the columned list contract (WINWIDGET-012), with the
+/// `ColumnSpec` for the columned list contract, with the
 /// spec's title on the header cell and its preferred width applied (a `None`
 /// width keeps the lane default so user resizing survives refreshes). The
 /// header view shows exactly while the columned contract is active, so an
 /// empty column list keeps the shipped single-column, header-less look. Row
-/// data is never reloaded here (DX-009 splices patch or reload rows
+/// data is never reloaded here (splices patch or reload rows
 /// themselves). Cell-based tables read their values through
 /// `tableView:objectValueForTableColumn:row:`, so each column needs a data
 /// cell to render.
@@ -6065,7 +6064,7 @@ unsafe fn reload_grid(widget_id: WidgetId, table: id) {
 }
 
 /// The contiguous middle range that differs between two flat row models
-/// (DX-009 keyed applies arrive through the population setters): the common
+/// (keyed applies arrive through the population setters): the common
 /// prefix and suffix are kept. `removed == inserted` is an in-place update.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct RowSplice {
@@ -6077,8 +6076,8 @@ struct RowSplice {
     inserted: usize,
 }
 
-/// How a population setter applies a flat row model to the native table
-/// (DX-009): splice the changed middle range, replace wholesale, or leave
+/// How a population setter applies a flat row model to the native table:
+/// splice the changed middle range, replace wholesale, or leave
 /// the table alone when nothing changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FlatRowsUpdate {
@@ -6124,7 +6123,7 @@ fn single_cell_rows(items: &[String]) -> Vec<Vec<String>> {
     items.iter().map(|item| vec![item.clone()]).collect()
 }
 
-/// Applies a flat row update to the native table (DX-009). A same-size
+/// Applies a flat row update to the native table. A same-size
 /// middle reloads in place (`reloadDataForRowIndexes:columnIndexes:`) while a
 /// size change removes then inserts the middle range inside
 /// `beginUpdates`/`endUpdates`, so selection and scroll outside the changed
@@ -7467,8 +7466,8 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             }
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::FileChooserDialog => {
-                // The click runs an `NSOpenPanel` using the widget's current mode
-                // (PG-103); the result is pushed as `SelectionChanged`.
+                // The click runs an `NSOpenPanel` using the widget's current mode;
+                // the result is pushed as `SelectionChanged`.
                 FILE_CHOOSER_MODES.with(|modes| {
                     modes.borrow_mut().insert(spec.id.0, spec.file_chooser_mode);
                 });
@@ -7516,7 +7515,7 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => {
                 // Pointer: single and double clicks arrive through AppKit click
-                // gesture recognizers (PG-101). Both recognizers share the
+                // gesture recognizers. Both recognizers share the
                 // retained target; the double-click selector reports `Activated`.
                 let target = make_action_target(ACTION_KIND_CLICKED, spec.id.0, 0);
                 let single: id = msg_send![class!(NSClickGestureRecognizer), alloc];
@@ -7631,7 +7630,7 @@ unsafe fn populate_combo_items(combo: id, items: &[String]) {
     }
 }
 
-/// `NSImageScaling` value for a portable `ImageFit` (PG-102).
+/// `NSImageScaling` value for a portable `ImageFit`.
 ///
 /// The values used here are `NSImageScaleAxesIndependently` (1),
 /// `NSImageScaleNone` (2), and `NSImageScaleProportionallyUpOrDown` (3).
@@ -8015,7 +8014,7 @@ impl NativeWidget {
     }
 }
 
-/// Active timer registration on the Cocoa backend (CAP-010).
+/// Active timer registration on the Cocoa backend.
 #[derive(Debug, Clone, Copy)]
 struct NativeTimer {
     spec: TimerSpec,
@@ -8042,25 +8041,25 @@ pub struct MacosBackend {
     /// first item (see `attach_menu_to_window`); their item indices are
     /// offset by one for `insert_menu_item`.
     app_menu_bars: HashSet<MenuId>,
-    /// Resolved theme applied by `set_theme` (CAP-004b).
+    /// Resolved theme applied by `set_theme`.
     theme: Option<Theme>,
     /// Per-widget overrides re-applied after theme application so switching
     /// themes never clobbers them.
     theme_overrides: HashMap<WidgetId, Vec<ThemeOverride>>,
     /// Retained `NativeGuiAppearanceObserver` watching
-    /// `AppleInterfaceThemeChangedNotification` (CAP-004c); the distributed
+    /// `AppleInterfaceThemeChangedNotification`; the distributed
     /// notification center does not retain its observers.
     appearance_observer: Option<id>,
-    /// Retained `NativeGuiDisplayObserver` per shown window (CAP-005c); the
+    /// Retained `NativeGuiDisplayObserver` per shown window; the
     /// default notification center does not retain its observers either.
     screen_observers: HashMap<WidgetId, id>,
     /// Retained `NativeGuiCompletionDelegate` per `TextInput` (live edits and
-    /// INPUT-001c); AppKit's control delegate reference is not retaining.
+    /// completion); AppKit's control delegate reference is not retaining.
     completion_delegates: HashMap<WidgetId, id>,
-    /// Native `Toolbar` state per widget (NPC-008c); the toolbar itself is
+    /// Native `Toolbar` state per widget; the toolbar itself is
     /// window-owned, so the entry also remembers where it is attached.
     toolbars: HashMap<WidgetId, ToolbarEntry>,
-    /// Menu attached as the right-click context menu per widget (COCOA-005).
+    /// Menu attached as the right-click context menu per widget.
     context_menus: HashMap<WidgetId, MenuId>,
     /// Monospace font configuration per widget.
     monospace_widgets: HashMap<WidgetId, bool>,
@@ -8068,11 +8067,11 @@ pub struct MacosBackend {
     widget_fonts: HashMap<WidgetId, FontDescriptor>,
     /// Unscaled base font remembered per `RichText` widget across styled runs.
     rich_text_base_fonts: HashMap<WidgetId, RichTextBaseFont>,
-    /// Window options applied per top-level window (CAP-008).
+    /// Window options applied per top-level window.
     window_options: HashMap<WidgetId, WindowOptions>,
-    /// Transient window ownership mappings: child window -> parent window (CAP-008).
+    /// Transient window ownership mappings: child window -> parent window.
     transient_parents: HashMap<WidgetId, WidgetId>,
-    /// Active timers scheduled on the backend (CAP-010).
+    /// Active timers scheduled on the backend.
     timers: HashMap<TimerId, NativeTimer>,
     /// Attachment order of each parent's children: the automatic flow
     /// layout stacks children in this order.
@@ -8105,13 +8104,13 @@ pub struct MacosBackend {
     /// Thread-safe flag signaled by `wake_handle` when background task commands
     /// are posted.
     wake_flag: Arc<AtomicBool>,
-    /// Live `NSStatusItem` per tray icon id (CAP-006). The mirror of
+    /// Live `NSStatusItem` per tray icon id. The mirror of
     /// the GTK backend's `tray_icons` table: the shared state the inspection
     /// hooks report and the native objects teardown must release.
     tray_icons: HashMap<TrayIconId, NativeTrayIcon>,
-    /// Native CAP-009 drag sources per widget.
+    /// Native drag sources per widget.
     native_drag_sources: HashMap<WidgetId, DragSourceOptions>,
-    /// Native CAP-009 drop targets per widget.
+    /// Native drag-and-drop drop targets per widget.
     native_drop_targets: HashMap<WidgetId, DragTargetOptions>,
     /// Active in-process native drag session id.
     active_drag_session: Option<DragSessionId>,
@@ -8123,7 +8122,7 @@ pub struct MacosBackend {
     compacted_toolbar_hosts: HashSet<WidgetId>,
 }
 
-/// Native state of one `Toolbar` widget (NPC-008c).
+/// Native state of one `Toolbar` widget.
 struct ToolbarEntry {
     /// The `NSToolbar` this widget composes.
     toolbar: id,
@@ -8135,7 +8134,7 @@ struct ToolbarEntry {
     attached_to: Option<id>,
 }
 
-/// Shared state of one live `NSStatusItem` tray icon (CAP-006).
+/// Shared state of one live `NSStatusItem` tray icon.
 ///
 /// The same shape the GTK backend mirrors for its StatusNotifierItem, so the
 /// two native backends expose identical inspection hooks.
@@ -8186,7 +8185,7 @@ pub struct NativeGridCellContract {
     pub point_size: f64,
 }
 
-/// What a live `NSStatusItem` reports back, for the CAP-006 runtime evidence
+/// What a live `NSStatusItem` reports back, for the tray runtime evidence
 /// lane: the native objects' own answers, not the mirrored spec.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NativeTrayReadback {
@@ -8205,7 +8204,7 @@ pub struct NativeTrayReadback {
     pub top_left_pixel_rgba: Option<[u8; 4]>,
 }
 
-/// One `NSStatusItem` installed in the shared status bar (CAP-006).
+/// One `NSStatusItem` installed in the shared status bar.
 struct NativeTrayIcon {
     /// The status item itself, retained by this backend (the status bar hands
     /// it back autoreleased) so teardown removes exactly this instance.
@@ -8888,7 +8887,7 @@ impl MacosBackend {
             }
             let run_loop_mode = make_nsstring("kCFRunLoopDefaultMode");
             // Observe the system appearance so `UiEvent::ThemeChanged` fires
-            // when the user flips light/dark (CAP-004c).
+            // when the user flips light/dark.
             let center: id = msg_send![class!(NSDistributedNotificationCenter), defaultCenter];
             let observer: id = msg_send![appearance_observer_class(), new];
             let notification_name = make_nsstring("AppleInterfaceThemeChangedNotification");
@@ -9280,7 +9279,7 @@ impl MacosBackend {
     }
 
     /// Applies the active theme's defaults to one widget: window background,
-    /// text color, and typography (CAP-004b). Recorded overrides are
+    /// text color, and typography. Recorded overrides are
     /// re-applied on top so a theme switch never clobbers them.
     fn apply_widget_theme(&self, widget_id: WidgetId, kind: WidgetKind, view: id) {
         let Some(theme) = &self.theme else {
@@ -10438,7 +10437,7 @@ impl MacosBackend {
 
         if self.kind_of(child)? == WidgetKind::Toolbar {
             // `NSToolbar` is window-owned: attach it through the host window
-            // and keep the placeholder view out of the view tree (NPC-008c).
+            // and keep the placeholder view out of the view tree.
             // A toolbar whose window does not exist yet is attached on
             // `show`. A toolbar inside a plain container relies on the
             // container already sitting in a window; otherwise `show`
@@ -10521,7 +10520,7 @@ impl MacosBackend {
         Ok(())
     }
 
-    /// Attaches a `Toolbar` widget's native toolbar to a window (NPC-008c);
+    /// Attaches a `Toolbar` widget's native toolbar to a window;
     /// repeated calls are no-ops.
     fn attach_toolbar_to_window(&mut self, widget_id: WidgetId, window: id) {
         let already_attached = self
@@ -10597,7 +10596,7 @@ impl MacosBackend {
         }
     }
 
-    /// Attaches every `Toolbar` widget descending from the window (NPC-008c);
+    /// Attaches every `Toolbar` widget descending from the window;
     /// covers toolbars whose container parent only entered the window later.
     fn attach_window_toolbars(&mut self, window_id: WidgetId, window: id) {
         let pending: Vec<WidgetId> = self
@@ -10624,7 +10623,7 @@ impl MacosBackend {
     }
 
     /// Creates the `NSToolbar`, its delegate, and the retained action target
-    /// for a `Toolbar` widget (NPC-008c).
+    /// for a `Toolbar` widget.
     fn create_toolbar(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
@@ -10667,7 +10666,7 @@ impl MacosBackend {
     }
 
     /// Shared application path for the declarative rows and
-    /// `set_toolbar_items` (NPC-008c).
+    /// `set_toolbar_items`.
     fn apply_toolbar_items(
         &mut self,
         widget_id: WidgetId,
@@ -10751,7 +10750,7 @@ impl Drop for MacosBackend {
         LAST_COCOA_DRAG_TARGET.with(|t| *t.borrow_mut() = None);
         // Tray icons are application-level services, not widgets, so the
         // widget teardown below does not reach them: remove every status item
-        // from the shared status bar first (CAP-006 teardown invariant), then
+        // from the shared status bar first (tray teardown invariant), then
         // release the objects this backend retained.
         let tray_ids: Vec<TrayIconId> = self.tray_icons.keys().copied().collect();
         for id in tray_ids {
@@ -10767,7 +10766,7 @@ impl Drop for MacosBackend {
             // Uninstall the screen observers before releasing any widget
             // view (the same order as `remove()`): an observer points at its
             // window, so the notification center must never outlive the
-            // window objects (CAP-005c).
+            // window objects.
             for (_, observer) in self.screen_observers.drain() {
                 uninstall_display_observer(observer);
             }
@@ -10921,7 +10920,7 @@ unsafe fn link_title_is_styled(link: id) -> bool {
     }
 }
 
-/// SF Symbols names for the role set (macOS 11+, CAP-004d).
+/// SF Symbols names for the role set (macOS 11+).
 ///
 /// SF Symbols cover every portable role, so the native tier is complete on
 /// current systems. `imageWithSystemSymbolName:accessibilityDescription:`
@@ -10972,7 +10971,7 @@ fn cocoa_symbol_name(role: IconRole) -> Option<&'static str> {
     }
 }
 
-/// Native `NSImageName*` stock assets (CAP-004d): the subset of AppKit
+/// Native `NSImageName*` stock assets: the subset of AppKit
 /// system icons with rich full-color platform art. Checked before SF Symbols
 /// so desktop-tier roles (folder, trash, app, caution, preferences) resolve
 /// genuine OS stock icons rather than monochrome line-art glyphs.
@@ -11012,7 +11011,7 @@ fn is_appkit_main_thread() -> bool {
     }
 }
 
-/// Availability probe for the shared status bar (CAP-006), the Cocoa
+/// Availability probe for the shared status bar, the Cocoa
 /// counterpart of the GTK backend's SNI-host probe.
 ///
 /// `NATIVE_GUI_DISABLE_SYSTEM_TRAY` forces the unavailable answer so the typed
@@ -11053,7 +11052,7 @@ fn tray_bytes_look_encoded(bytes: &[u8]) -> bool {
 }
 
 /// Edge length of a raw straight-alpha RGBA raster (the shared `StockIcon`
-/// memory layout, which the CAP-006 contract names for tray icons), or `None`
+/// memory layout, which the tray contract names for tray icons), or `None`
 /// when the buffer is not exactly one square raster.
 fn tray_rgba_side(bytes: &[u8]) -> Option<u32> {
     if bytes.is_empty() || !bytes.len().is_multiple_of(4) {
@@ -11064,7 +11063,7 @@ fn tray_rgba_side(bytes: &[u8]) -> Option<u32> {
     (side > 0 && side <= TRAY_ICON_MAX_SIDE && side * side == pixels).then_some(side)
 }
 
-/// Builds the `NSImage` for one tray icon (CAP-006) and returns it
+/// Builds the `NSImage` for one tray icon and returns it
 /// with a `+1` retain count for the caller to own.
 ///
 /// The shared spec carries bytes without dimensions, so the two documented
@@ -11231,7 +11230,7 @@ unsafe fn tray_image_pixel_readback(image: id) -> (Option<(i64, i64)>, Option<[u
     }
 }
 
-/// Resolves the AppKit image for a role (CAP-004d).
+/// Resolves the AppKit image for a role.
 ///
 /// Resolves stock images for Cocoa: rich native `NSImageName*` assets are
 /// preferred so system roles (folder, trash, app, caution, preferences) show
@@ -11276,7 +11275,7 @@ unsafe fn cocoa_stock_image(role: IconRole) -> Option<id> {
 }
 
 /// Materializes a named `NSImage` into the shared straight-alpha RGBA
-/// contract at the requested edge size (CAP-004d).
+/// contract at the requested edge size.
 ///
 /// `TIFFRepresentation` + `NSBitmapImageRep` avoid a bitmap-context drawing
 /// pass: the default TIFF decode is 8 bits per sample, non-planar, RGBA with
@@ -11870,8 +11869,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 // `NSToolbar` is window-owned (there is no standalone toolbar
                 // view), so the widget keeps a placeholder view for the shared
                 // layout record while the native toolbar lives in
-                // `MacosBackend::toolbars` and attaches through the window
-                // (NPC-008c).
+                // `MacosBackend::toolbars` and attaches through the window.
                 {
                     let uninit: id = msg_send![class!(NSView), alloc];
                     msg_send![uninit, initWithFrame: rect]
@@ -11901,7 +11899,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             let _: () = msg_send![view, setToolTip: tip];
             release_object(tip);
         }
-        // Shared accessibility metadata (CAP-001): label/help for every widget,
+        // Shared accessibility metadata: label/help for every widget,
         // role only where AppKit derives no meaningful role.
         apply_accessible_metadata(view, spec);
 
@@ -12409,7 +12407,7 @@ impl MacosBackend {
             .unwrap_or(false)
     }
 
-    /// Reports the extended window features supported by Cocoa (CAP-008).
+    /// Reports the extended window features supported by Cocoa.
     pub fn window_capabilities(&self) -> WindowCapabilities {
         WindowCapabilities {
             anchored_popups: false,
@@ -12425,7 +12423,7 @@ impl MacosBackend {
         }
     }
 
-    /// Applies extended window options to an existing window (CAP-008).
+    /// Applies extended window options to an existing window.
     pub fn set_window_options(
         &mut self,
         widget_id: WidgetId,
@@ -12493,14 +12491,14 @@ impl MacosBackend {
         Ok(())
     }
 
-    /// Returns the options last applied to a window, if recorded (CAP-008).
+    /// Returns the options last applied to a window, if recorded.
     pub fn window_options(&self, widget_id: WidgetId) -> Option<WindowOptions> {
         self.window_options.get(&widget_id).copied()
     }
 
-    // --- Timers (CAP-010) ---
+    // --- Timers ---
 
-    /// Returns the timer operations supported on macOS (CAP-010).
+    /// Returns the timer operations supported on macOS.
     pub fn timer_capabilities(&self) -> TimerCapabilities {
         TimerCapabilities {
             timers: true,
@@ -12508,12 +12506,12 @@ impl MacosBackend {
         }
     }
 
-    /// Starts a one-shot or repeating timer with a `Ui`-allocated id (CAP-010).
+    /// Starts a one-shot or repeating timer with a `Ui`-allocated id.
     pub fn start_timer(&mut self, timer: TimerId, spec: TimerSpec) -> GuiResult<()> {
         self.start_timer_impl(timer, spec)
     }
 
-    /// Starts a timer whose lifecycle is tied to one widget (CAP-010).
+    /// Starts a timer whose lifecycle is tied to one widget.
     pub fn start_widget_timer(
         &mut self,
         timer: TimerId,
@@ -12524,7 +12522,7 @@ impl MacosBackend {
         self.start_widget_timer_impl(timer, widget_id, spec, stop_policy)
     }
 
-    /// Cancels a live timer id (CAP-010).
+    /// Cancels a live timer id.
     pub fn cancel_timer(&mut self, timer: TimerId) -> GuiResult<()> {
         self.cancel_timer_impl(timer)
     }
@@ -12594,7 +12592,7 @@ impl MacosBackend {
         }
     }
 
-    /// Advances and services any due timers, queueing `UiEvent::TimerFired` events (CAP-010).
+    /// Advances and services any due timers, queueing `UiEvent::TimerFired` events.
     pub fn service_due_timers(&mut self) -> GuiResult<()> {
         let now = Instant::now();
         let mut due: Vec<(TimerId, NativeTimer)> = self
@@ -12661,46 +12659,41 @@ impl MacosBackend {
         Ok(())
     }
 
-    // --- System tray / status items (CAP-006) ---
+    // --- System tray / status items ---
     //
     // The inspection hooks below mirror the GTK backend's tray accessors
     // one-for-one, so a portable contract test reads the same facts from
     // either native backend.
 
-    /// Returns the number of active tray icons registered with this backend
-    /// (CAP-006).
+    /// Returns the number of active tray icons registered with this backend.
     pub fn tray_icon_count(&self) -> usize {
         self.tray_icons.len()
     }
 
-    /// Returns whether the given tray icon exists in this backend
-    /// (CAP-006).
+    /// Returns whether the given tray icon exists in this backend.
     pub fn has_tray_icon(&self, id: TrayIconId) -> bool {
         self.tray_icons.contains_key(&id)
     }
 
-    /// Returns the tooltip text of the given tray icon, if present
-    /// (CAP-006).
+    /// Returns the tooltip text of the given tray icon, if present.
     pub fn tray_icon_tooltip(&self, id: TrayIconId) -> Option<String> {
         self.tray_icons
             .get(&id)
             .map(|icon| icon.state.tooltip.clone())
     }
 
-    /// Returns the menu bound to the given tray icon, if present
-    /// (CAP-006).
+    /// Returns the menu bound to the given tray icon, if present.
     pub fn tray_icon_menu(&self, id: TrayIconId) -> Option<Option<MenuId>> {
         self.tray_icons.get(&id).map(|icon| icon.state.menu)
     }
 
-    /// Returns whether the given tray icon is visible, if present
-    /// (CAP-006).
+    /// Returns whether the given tray icon is visible, if present.
     pub fn tray_icon_visible(&self, id: TrayIconId) -> Option<bool> {
         self.tray_icons.get(&id).map(|icon| icon.state.visible)
     }
 
     /// Returns whether the given tray icon has a live `NSStatusItem` in the
-    /// shared status bar (CAP-006).
+    /// shared status bar.
     ///
     /// Unlike the GTK backend's D-Bus registration - which can fail while the
     /// icon object still exists - an entry only ever reaches this table once
@@ -12711,7 +12704,7 @@ impl MacosBackend {
         self.tray_icons.contains_key(&id)
     }
 
-    /// Reads what the live `NSStatusItem` reports (CAP-006 evidence
+    /// Reads what the live `NSStatusItem` reports (tray evidence
     /// hook), rather than the mirrored spec: the button's tooltip string,
     /// whether the item carries a menu, `NSStatusItem.isVisible`, and the point
     /// size of the image the button currently shows (a decoded raster reports
@@ -12757,7 +12750,7 @@ impl MacosBackend {
 
     /// Fires the status item button's action the way a menu-bar click does, so
     /// the click bridge can be observed without a human at the menu bar
-    /// (CAP-006 verification hook).
+    /// (tray verification hook).
     ///
     /// The action runs synchronously and pushes the translated `UiEvent` into
     /// the backend's queue, where the caller drains it with
@@ -12998,7 +12991,7 @@ impl MacosBackend {
         Ok(())
     }
 
-    /// Replaces the status item button's image (CAP-006): the shared
+    /// Replaces the status item button's image: the shared
     /// encoding is resolved by the same `tray_icon_image` the create path
     /// uses, `None` returns the item to the platform default image, and a
     /// payload that fits no documented shape is refused with the typed decode
@@ -13204,13 +13197,13 @@ impl Backend for MacosBackend {
             )?;
         }
         self.apply_frame(spec.id);
-        // INPUT-001c: a declarative completion list binds exactly as
+        // A declarative completion list binds exactly as
         // `set_text_completion_items` would (GTK/Win32 parity).
         #[cfg(feature = "widgets-text")]
         if spec.kind == WidgetKind::TextInput && !spec.completion_items.is_empty() {
             let _ = self.set_text_completion_items(spec.id, &spec.completion_items);
         }
-        // NPC-008c: a declarative `Toolbar` composes its window-owned
+        // A declarative `Toolbar` composes its window-owned
         // `NSToolbar` with the shared rows; a vertical request is the typed
         // `toolbar_vertical` capability (AppKit has no vertical toolbar).
         if spec.kind == WidgetKind::Toolbar {
@@ -13276,7 +13269,7 @@ impl Backend for MacosBackend {
             }
             let _: () = msg_send![submenu, setAutoenablesItems: false];
             // macOS menus have no mnemonic underlines; strip the shared
-            // `&` access-key marker so the title stays clean (FS-312).
+            // `&` access-key marker so the title stays clean.
             let plain = native_gui_core::menus::translate_access_keys(
                 text,
                 native_gui_core::menus::AccessKeyStyle::Plain,
@@ -13473,7 +13466,7 @@ impl Backend for MacosBackend {
         unsafe {
             // AppKit hit-tests the right-click to the view under the pointer
             // and shows that view's `menu`, so the widget's native object is
-            // the hop from a right-click back to its `WidgetId` (COCOA-005).
+            // the hop from a right-click back to its `WidgetId`.
             // Selecting an entry runs the same `ACTION_KIND_MENU_ITEM` target
             // as the menu bar and queues `MenuItemSelected`.
             let target = if kind == WidgetKind::Window {
@@ -13661,7 +13654,7 @@ impl Backend for MacosBackend {
                     if editor == nil {
                         // Not editing yet: install the field editor through
                         // the window so the selection has somewhere to live
-                        // (the FS-312 rename prompt preselects the basename
+                        // (the rename prompt preselects the basename
                         // while it takes focus).
                         let window: id = msg_send![view, window];
                         if window == nil {
@@ -14467,10 +14460,10 @@ impl Backend for MacosBackend {
         ensure_property(kind, WidgetProperty::DataListItems)?;
         let table = collection_view(widget_id).ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         let update = with_collection(widget_id, |entry| {
-            // The columned contract (WINWIDGET-012) owns its own rows; these
+            // The columned contract owns its own rows; these
             // items stay ready for when an empty column list returns the
             // widget to the shipped single-column contract, where they are
-            // the display rows a keyed apply splices (DX-009).
+            // the display rows a keyed apply splices.
             if let CollectionRows::List {
                 items: slot,
                 columns,
@@ -14898,7 +14891,7 @@ impl Backend for MacosBackend {
         ensure_property(kind, WidgetProperty::DataGridFrozenPanes)?;
         if cols > 0 {
             // A plain `NSTableView` scrolls all columns together; there is no
-            // native frozen-column support to map this to honestly.
+            // native frozen-column support to map this to faithfully.
             return Err(GuiError::UnsupportedCapability(
                 "set_data_grid_frozen_panes with frozen columns on macOS (NSTableView cannot freeze columns)"
                     .to_owned(),
@@ -15587,7 +15580,7 @@ impl Backend for MacosBackend {
         let kind = self.kind_of(widget_id)?;
         ensure_property(kind, WidgetProperty::ToolbarOrientation)?;
         if orientation == ToolbarOrientation::Vertical {
-            // AppKit has no vertical toolbar (NPC-008c); horizontal is the
+            // AppKit has no vertical toolbar; horizontal is the
             // only orientation and needs no native call.
             return Err(GuiError::UnsupportedCapability(
                 "toolbar_vertical".to_owned(),
@@ -15792,13 +15785,13 @@ impl Backend for MacosBackend {
             if kind == WidgetKind::Window {
                 self.compact_toolbar_hosts(widget_id);
                 // Attach any `Toolbar` widgets that descend from this window
-                // (NPC-008c) before ordering the window on screen so chrome
+                // before ordering the window on screen so chrome
                 // geometry settles at the requested `contentSize` first.
                 self.attach_window_toolbars(widget_id, view);
                 let _: () = msg_send![view, makeKeyAndOrderFront: nil];
                 let _: () = msg_send![self.app, activateIgnoringOtherApps: true];
                 // Watch screen-parameter changes so a display transition
-                // re-reports this window's display (CAP-005c); one observer
+                // re-reports this window's display; one observer
                 // per window, installed on first show.
                 self.screen_observers
                     .entry(widget_id)
@@ -15924,13 +15917,13 @@ impl Backend for MacosBackend {
                 release_object(wiring.target);
             }
             // Detach the completion delegate before releasing it (the AppKit
-            // delegate reference is not zeroing), INPUT-001c.
+            // delegate reference is not zeroing).
             if let Some(delegate) = self.completion_delegates.remove(&widget_id) {
                 let _: () = msg_send![entry.view, setDelegate: nil];
                 release_object(delegate);
             }
             if let Some(toolbar) = self.toolbars.remove(&widget_id) {
-                // Window-owned: detach before releasing (NPC-008c).
+                // Window-owned: detach before releasing.
                 if let Some(window) = toolbar.attached_to {
                     let _: () = msg_send![window, setToolbar: nil];
                 }
@@ -15938,7 +15931,7 @@ impl Backend for MacosBackend {
                 release_object(toolbar.toolbar);
             }
             if entry.kind == WidgetKind::Window {
-                // Detach transient child windows and parent window ownership (CAP-008)
+                // Detach transient child windows and parent window ownership
                 if let Some(parent) = self.transient_parents.remove(&widget_id) {
                     if let Ok(parent_entry) = self.native(parent) {
                         if parent_entry.view != nil && entry.view != nil {
@@ -15960,13 +15953,13 @@ impl Backend for MacosBackend {
                         }
                     }
                 }
-                // Stop watching screen parameters before the window goes away
-                // (CAP-005c), so the observer cannot see a released window.
+                // Stop watching screen parameters before the window goes away,
+                // so the observer cannot see a released window.
                 if let Some(observer) = self.screen_observers.remove(&widget_id) {
                     uninstall_display_observer(observer);
                 }
                 // Detach window-owned toolbars so no entry keeps a pointer to
-                // the window being released (NPC-008c).
+                // the window being released.
                 if entry.view != nil {
                     let _: () = msg_send![entry.view, setToolbar: nil];
                 }
@@ -16170,7 +16163,7 @@ impl Backend for MacosBackend {
         #[cfg(feature = "widgets-media")]
         if kind == WidgetKind::Image {
             // `NativeGuiImageView` has no button-style click action; queue the
-            // event a real pointer click produces (PG-101).
+            // event a real pointer click produces.
             push_bridged_event(UiEvent::Clicked { widget_id });
             return Ok(());
         }
@@ -16236,7 +16229,7 @@ impl Backend for MacosBackend {
 
     fn display_capabilities(&self) -> native_gui_core::DisplayCapabilities {
         // `NSScreen.screens` enumerates and the screen-parameter observer
-        // bridge reports transitions (CAP-005c).
+        // bridge reports transitions.
         native_gui_core::DisplayCapabilities::all()
     }
 
@@ -16628,14 +16621,14 @@ impl Backend for MacosBackend {
         self.cancel_timer(timer)
     }
 
-    /// Creates one `NSStatusItem` for the spec (CAP-006): icon,
+    /// Creates one `NSStatusItem` for the spec: icon,
     /// tooltip, visibility and an optional reused `MenuId` menu.
     fn create_tray_icon(&mut self, spec: &TrayIconSpec) -> GuiResult<TrayIconId> {
         self.create_tray_icon_impl(spec)
     }
 
     /// Removes the status item from the shared status bar and releases the
-    /// objects this backend retained for it (CAP-006).
+    /// objects this backend retained for it.
     fn destroy_tray_icon(&mut self, id: TrayIconId) -> GuiResult<()> {
         self.destroy_tray_icon_impl(id)
     }
@@ -16652,7 +16645,7 @@ impl Backend for MacosBackend {
         self.set_tray_icon_visible_impl(id, visible)
     }
 
-    /// Swaps the status item image for the shared payload (CAP-006).
+    /// Swaps the status item image for the shared payload.
     fn set_tray_icon_icon(&mut self, id: TrayIconId, icon_bytes: Option<Vec<u8>>) -> GuiResult<()> {
         self.set_tray_icon_icon_impl(id, icon_bytes)
     }
@@ -17001,8 +16994,8 @@ mod tests {
         );
     }
 
-    /// Role overrides are scoped to the kinds where AppKit derives no honest
-    /// role; standard controls keep their class-derived role (CAP-001
+    /// Role overrides are scoped to the kinds where AppKit derives no meaningful
+    /// role; standard controls keep their class-derived role (a
     /// non-goal: no portable role overrides where the platform derives one).
     #[test]
     fn role_overrides_are_scoped_to_underived_roles() {
@@ -17121,7 +17114,7 @@ mod tests {
         assert_eq!(model_grid.cell(0, 0), "m");
     }
 
-    /// The columned list contract switches the row source (WINWIDGET-012): a
+    /// The columned list contract switches the row source: a
     /// non-empty column list renders the submitted row cells (missing
     /// trailing cells empty, extra cells ignored) and an empty column list
     /// returns the widget to the shipped single-column items.
@@ -17163,8 +17156,8 @@ mod tests {
         assert!(list.list_columns().is_empty());
     }
 
-    /// Keyed applies reach the flat tables through the population setters
-    /// (DX-009), so the splice must find the changed middle range: identical
+    /// Keyed applies reach the flat tables through the population setters,
+    /// so the splice must find the changed middle range: identical
     /// models are a free no-op, keeps/tails stay untouched, and a size
     /// change removes then inserts (an equal-size change reloads in place).
     #[test]
@@ -17896,7 +17889,7 @@ mod tests {
         );
     }
 
-    /// The image click-gesture bridge reports `Activated` (PG-101 parity).
+    /// The image click-gesture bridge reports `Activated` (parity).
     #[test]
     fn image_activation_bridge_reports_activated() {
         let _guard = class_registration_guard();
@@ -17915,7 +17908,7 @@ mod tests {
         }
     }
 
-    /// CAP-004d runtime evidence: the native tier resolves AppKit art
+    /// Runtime evidence: the native tier resolves AppKit art
     /// for the role set — SF Symbols where the running system has the
     /// selector, the `NSImageName*` assets otherwise — and every served
     /// raster decodes to a non-empty square at the requested edge.
@@ -17945,7 +17938,7 @@ mod tests {
             }
 
             // SF Symbols (macOS 11+) cover the remaining roles; a system
-            // without the symbol honest-refuses upstream, so only a resolved
+            // without the symbol refuses upstream, so only a resolved
             // image is asserted here.
             for role in [
                 IconRole::Delete,
@@ -17988,7 +17981,7 @@ mod tests {
         }
     }
 
-    /// CAP-005c: AppKit screen rectangles convert into the shared
+    /// AppKit screen rectangles convert into the shared
     /// physical-pixel vocabulary - the size scales by the screen's own
     /// backing factor, the origin by the anchor screen's, negative
     /// (left-of-anchor) coordinates survive, and a non-finite or non-positive
@@ -18016,7 +18009,7 @@ mod tests {
         assert_eq!(display_scale(1.5), 1.5);
     }
 
-    /// CAP-005c: the screen-parameter bridge registers its callback and stays
+    /// The screen-parameter bridge registers its callback and stays
     /// silent when its window reference is absent - the defensive path must
     /// not panic and must not fabricate a display change.
     #[test]
@@ -18038,7 +18031,7 @@ mod tests {
         }
     }
 
-    /// INPUT-001c: the lane filter matches the GTK predicate, the
+    /// The lane filter matches the GTK predicate, the
     /// partial-word split maps the field editor's UTF-16 ranges onto the text
     /// (with an out-of-range fallback), and the popup session resolves to
     /// exactly one of the two suggestion events, mirroring the shared
@@ -18147,7 +18140,7 @@ mod tests {
         );
     }
 
-    /// INPUT-001c: the completion delegate registers and answers requests
+    /// The completion delegate registers and answers requests
     /// with no candidates while it has no text view (a defensive path that
     /// must not panic and must not report a session event).
     #[test]
@@ -18223,7 +18216,7 @@ mod tests {
             .expect("text input should be removed");
     }
 
-    /// NPC-008c: identifiers mint per `(widget, tool)` and only lane-minted
+    /// Identifiers mint per `(widget, tool)` and only lane-minted
     /// values resolve back, so a standard separator never maps to a row.
     #[test]
     fn toolbar_identifiers_round_trip_and_reject_foreign_values() {
@@ -18243,7 +18236,7 @@ mod tests {
         assert_eq!(parse_toolbar_tool_identifier("native_gui.tool.x.17"), None);
     }
 
-    /// NPC-008c: a toolbar click runs the shared `toolbar::click_tool` rules -
+    /// A toolbar click runs the shared `toolbar::click_tool` rules -
     /// activation, radio toggles with one event per changed tool, dropdown
     /// requests, and disabled/unknown tools consuming the click silently.
     #[test]
@@ -18313,7 +18306,7 @@ mod tests {
         TOOLBARS.with(|map| map.borrow_mut().remove(&9));
     }
 
-    /// NPC-008c: the delegate answers exactly the current rows' minted
+    /// The delegate answers exactly the current rows' minted
     /// identifiers, so separators (and other standard items) stay AppKit's.
     #[test]
     fn toolbar_delegate_lists_the_minted_identifiers() {
@@ -18355,7 +18348,7 @@ mod tests {
         TOOLBARS.with(|map| map.borrow_mut().remove(&21));
     }
 
-    /// COCOA-005: the context-menu path (and the row drag/drop payloads) lean
+    /// The context-menu path (and the row drag/drop payloads) lean
     /// on the collection lookup for table-backed widgets; the registry answers
     /// by widget id and nothing else, with no AppKit object involved in the
     /// lookup itself.
@@ -18383,7 +18376,7 @@ mod tests {
         });
     }
 
-    /// FS-312: the shared contract counts characters while AppKit ranges are
+    /// The shared contract counts characters while AppKit ranges are
     /// UTF-16 units, and the range is clamped so a stale or oversized request
     /// cannot trip AppKit's range exception.
     #[test]
@@ -18854,8 +18847,8 @@ mod tests {
         ));
     }
 
-    /// The tray byte classifier is pure, so it is exercised on every host
-    /// (CAP-006): encoded containers are never read as raw rasters and
+    /// The tray byte classifier is pure, so it is exercised on every host:
+    /// encoded containers are never read as raw rasters and
     /// only exact square RGBA buffers take the bitmap route.
     #[test]
     fn tray_icon_bytes_are_classified_before_decode() {
@@ -18892,7 +18885,7 @@ mod tests {
 
     /// The availability probe is the capability report the typed refusal
     /// hangs off; the env override keeps that refusal path reachable on a real
-    /// menu bar (CAP-006). The previous value is restored so the test
+    /// menu bar. The previous value is restored so the test
     /// leaves the process as it found it.
     #[test]
     fn tray_probe_honors_the_disable_override() {
@@ -18926,7 +18919,7 @@ mod tests {
         }
     }
 
-    /// CAP-006: the shared tray raster reaches the native bitmap
+    /// The shared tray raster reaches the native bitmap
     /// pixels, not just the image object.
     ///
     /// The shared encoding is straight-alpha RGBA while an AppKit bitmap rep
@@ -19007,8 +19000,8 @@ mod tests {
         }
     }
 
-    /// The portable tray lifecycle driven through the shared `Ui` surface
-    /// (CAP-006): the same sequence `functional_flow` runs against the
+    /// The portable tray lifecycle driven through the shared `Ui` surface:
+    /// the same sequence `functional_flow` runs against the
     /// Mock backend, plus the native facts only this backend can report.
     ///
     /// Installing an `NSStatusItem` is main-thread only (`statusItemWithLength:`
@@ -19298,7 +19291,7 @@ mod tests {
     }
 
     /// Raw icon data takes the bitmap route, and bytes that fit no documented
-    /// shape are refused transactionally (CAP-006). The shared `Ui`
+    /// shape are refused transactionally. The shared `Ui`
     /// surface carries only a tooltip today, so this drives the spec directly.
     ///
     /// `NSImage`/`NSBitmapImageRep` are not window objects, so the decode half
@@ -19927,7 +19920,7 @@ mod tests {
         assert_eq!((bx, bw), (0, 600));
         assert!(
             by > 200 && bh > 0 && by + bh == 400,
-            "layout bottom pane keeps top-down offset below the NSSplitView divider (B-1688 / B-1691): ({bx}, {by}, {bw}, {bh})"
+            "layout bottom pane keeps top-down offset below the NSSplitView divider: ({bx}, {by}, {bw}, {bh})"
         );
 
         backend

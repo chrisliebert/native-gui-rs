@@ -1,4 +1,4 @@
-//! Typed event routing for application message handling (DX-004).
+//! Typed event routing for application message handling.
 //!
 //! [`Routes<M>`] maps backend [`UiEvent`]s on registered widget and menu ids
 //! to application-defined messages, so app code answers typed messages

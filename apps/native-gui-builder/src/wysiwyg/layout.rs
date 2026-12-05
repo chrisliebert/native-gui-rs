@@ -752,7 +752,7 @@ mod tests {
 
         assert!(
             ui.is_visible(widgets.toolbar),
-            "chrome toolbar must stay visible so macOS does not hide NSToolbar (B-1692)"
+            "chrome toolbar must stay visible so macOS does not hide NSToolbar"
         );
         let tabs = ui.widget(widgets.tabs).unwrap();
         assert_eq!(

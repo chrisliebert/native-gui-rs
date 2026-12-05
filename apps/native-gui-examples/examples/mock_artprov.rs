@@ -1,7 +1,7 @@
 //! Headless walkthrough for the stock-art/icon-provider model (default
 //! features, CI-runnable).
 //!
-//! Drives `examples/common/artprov_core.rs` through the CAP-004d contract:
+//! Drives `examples/common/artprov_core.rs` through the art-provider contract:
 //! every role resolves both DPI variants for both themes, the renderer is
 //! deterministic, theme changes move the ink without moving the geometry,
 //! the BMP bridge produces the files the `Image` widgets consume, idle

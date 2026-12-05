@@ -1,6 +1,6 @@
 # Cross-Platform Drag-and-Drop Recipe
 
-> Normative specification: CAP-009 Drag-and-Drop Completion Contract, [Widget Reference](../reference/widget-reference.md)  
+> Normative specification: Drag-and-Drop Completion Contract, [Widget Reference](../reference/widget-reference.md)  
 > API Reference: [`Ui::set_file_drop_target`](../../crates/native-gui-core/src/ui.rs), [`Ui::set_row_drag`](../../crates/native-gui-core/src/ui.rs), [`UiEvent::FilesDropped`](../../crates/native-gui-core/src/events.rs) (file drop target event, often referred to as `FileDropped`), [`UiEvent::DragStarted`](../../crates/native-gui-core/src/events.rs), [`UiEvent::Dropped`](../../crates/native-gui-core/src/events.rs)  
 
 Desktop graphical environments rely heavily on intuitive direct-manipulation gestures. Drag-and-drop (DnD) allows users to transfer data between separate applications—such as dragging images from an OS file manager into a workspace—or manipulate hierarchies and orders within a single window, such as reordering task lists or organizing files into folder categories.
@@ -172,7 +172,7 @@ let list_spec = WidgetSpec::new(WidgetId(1), WidgetKind::ListView)
 
 ### The Drag Activation Threshold & Double-Click Preservation
 
-A common flaw in desktop GUI libraries is confusing a mouse click with a drag gesture. In `native-gui`, backends enforce system-level drag hysteresis (FS-311):
+A common flaw in desktop GUI libraries is confusing a mouse click with a drag gesture. In `native-gui`, backends enforce system-level drag hysteresis:
 
 - A mouse button press records the anchor coordinate.
 - The drag session (`UiEvent::DragStarted`) is **only** armed once the cursor moves beyond the OS drag threshold:
@@ -799,7 +799,7 @@ The following matrix identifies common drag-and-drop edge cases, unexpected user
 | **Self-Drop on Same Slot** | Dropping row `2` onto slot `2` | No-op: collection indices remain unchanged; UI does not flash | Reorder algorithms detect identical source and target positions |
 | **Multi-File Mixed Drop** | Dropping files, folders, and symlinks together | All valid paths are included in `paths: Vec<String>` | Operating system path list is fully extracted before dispatch |
 | **Past-the-End Drop** | Dropping onto empty space below last row | Target index equals `items.len()`; items are appended to end | Hit testing clamps out-of-range coordinates to collection boundary |
-| **Rapid Double Click** | User double-clicks an item to open it | Emits `UiEvent::Activated`; drag is NOT triggered | Pointer movement threshold prevents false drag triggers (FS-311) |
+| **Rapid Double Click** | User double-clicks an item to open it | Emits `UiEvent::Activated`; drag is NOT triggered | Pointer movement threshold prevents false drag triggers |
 | **Drag Aborted via Escape** | User presses `Esc` key mid-drag | Drag session cancels silently; no `Dropped` event is dispatched | Native OS drag loop handles cancellation and cleans up resources |
 | **Invalid / Non-Existent Path** | Dropped file was deleted while drag was in-flight | Path string is passed to `FilesDropped`; app handles `Path::exists()` check | Graceful I/O degradation prevents crashes on stale shell references |
 | **Cross-Process Drop Security** | Malformed URI or malicious path injected | Sanitized into standard filesystem path string | Backend decodes percent-encoded characters and strips `file://` schemes |

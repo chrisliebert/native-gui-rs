@@ -386,7 +386,7 @@ No composite winner, extrapolated scale or framework-wide headline.
 The explicit base matrix and every grid axis cell are in
 [contract-v1.json](contract-v1.json). All required adapter cells initially
 `not-implemented`: this freeze has not admitted any equivalent-task adapters.
-This is an honest feasibility-review queue, not invented unsupported capability.
+This is a feasibility-review queue, not invented unsupported capability.
 Required reviewers: common-core/oracle, native/UI path, licenses/versions,
 resource ownership and independent adapter-equivalence reviewer (not author).
 For every matrix cell, admission must attach those identities, source evidence,
@@ -626,7 +626,7 @@ itself, so the digest is reproducible. This freeze pins
 Changing any frozen field requires a new manifest identity/freeze date and a fresh
 paired campaign; a changed hash is not a version bump by itself.
 
-### 8.4 Honest calibration status
+### 8.4 Calibration status
 
 **No A/A null pairs were measured for this freeze on the authoring host.** The
 contract therefore records `host_calibrations: []` and

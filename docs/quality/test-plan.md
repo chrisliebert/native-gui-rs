@@ -28,9 +28,9 @@ conformance section below makes them release gates:
 The L0–L4 taxonomy is defined once in the [testing matrix](testing-matrix.md#test-levels);
 this plan owns the scope, suites, and conventions that apply each level.
 
-Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_text_editor`, `mock_calculator`, `mock_wysiwyg_editor`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`. The interactive DataGrid pair also has a focused Mock walkthrough (`mock_widget_data_grid`); the earlier blanket claim that mock binaries were removed applies only to older per-widget coverage. Every `gui_widget_*` example now has a headless `mock_widget_*` twin (EXPARITY-001) — `mock_widget_background_colors`, `mock_widget_container_directions`, `mock_widget_container_scroll`, `mock_widget_file_chooser_dialog`, and `mock_widget_theme` completed the family — so `scripts/check_example_coverage.py` reports an unpaired widget example as an error again.
+Per-widget headless coverage lives in L1–L2 tests. App-style examples additionally ship headless `mock_*` walkthrough binaries (`mock_todo_board`, `mock_file_manager`, `mock_text_editor`, `mock_calculator`, `mock_wysiwyg_editor`) that run with default features in CI via `scripts/run_mock_widget_examples.sh`. The interactive DataGrid pair also has a focused Mock walkthrough (`mock_widget_data_grid`); the earlier blanket claim that mock binaries were removed applies only to older per-widget coverage. Every `gui_widget_*` example now has a headless `mock_widget_*` twin — `mock_widget_background_colors`, `mock_widget_container_directions`, `mock_widget_container_scroll`, `mock_widget_file_chooser_dialog`, and `mock_widget_theme` completed the family — so `scripts/check_example_coverage.py` reports an unpaired widget example as an error again.
 
-### Example styling contract (DX-010)
+### Example styling contract
 
 Widget harnesses (`gui_widget_*` / `mock_widget_*`) stay deliberately minimal: they exist to show one control's native look, so they keep the default theme and default spacing. App-style example pairs (a shared `apps/native-gui-examples/examples/common/` core with `gui_*` and `mock_*` entries) adopt the built-in theme at startup through `Ui::set_theme_mode` and derive their flow insets from the active theme's spacing scale (`Ui::theme().spacing`) through container padding/gaps in the shared core, so one composition reads natively on every backend and stays reproducible for captures. Per-widget `ThemeOverride::Padding` is not part of the contract — Win32 and Cocoa reject it with the typed capability error — and heading/body typography uses `ThemeOverride::FontSize` with the theme scale.
 
@@ -365,7 +365,7 @@ The expanded drawing API is portable only when:
 
 Current backend status since that initial baseline: GTK4 draws `Rect`/`Line`/`Text` via Cairo and `CanvasSurface` (injecting editor grid dots when no `CanvasSurface` is attached) and rejects `Image` primitives with `GuiError::UnsupportedWidget("canvas_image")`; Win32 replays `Rect`/`Line`/`Text` via GDI `WM_PAINT`, composites `CanvasSurface` via DIB blits, runs CI pixel evidence (`canvas_paint_evidence_captures_show_replace_invalidate_resize`), and likewise rejects `CanvasPrimitive::Image` with `UnsupportedWidget("canvas_image")`; Cocoa replays scenes and `CanvasSurface` via `NativeGuiCanvasView`; and Mock validates scene state and revisions headlessly without OS pixels.
 
-## Safety evidence (RBE-001)
+## Safety evidence
 
 The unsafe surface lives in the native backend lanes, not the shared model, so the
 formal tool lanes target it directly: Miri interprets the core + Mock unit tests

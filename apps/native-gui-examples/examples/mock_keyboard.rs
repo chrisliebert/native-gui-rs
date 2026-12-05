@@ -1,6 +1,6 @@
 //! Headless walkthrough for the keyboard/IME model (default features, CI-runnable).
 //!
-//! Drives `examples/common/keyboard_core.rs` through the CAP-002c contract:
+//! Drives `examples/common/keyboard_core.rs` through the keyboard input contract:
 //! `KeyDown` → `Char` → `KeyUp` ordering, modifier strokes, IME preedit
 //! lifecycle, commit handling, the contract guards, log capping, clearing,
 //! and rendering — the scenarios `gui_keyboard` exposes interactively. The

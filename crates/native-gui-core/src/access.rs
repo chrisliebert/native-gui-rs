@@ -1,4 +1,4 @@
-//! Desktop accessibility semantics (CAP-001).
+//! Desktop accessibility semantics.
 //!
 //! Portable, backend-agnostic metadata describing how a widget should be
 //! announced by assistive technology: an accessible name, an optional
@@ -13,7 +13,7 @@
 //! [`crate::GuiError::UnsupportedCapability`] from the `Backend` setter
 //! instead of silently ignoring the request. See
 //! `docs/widget-expansion-roadmap.md` ("Desktop accessibility semantics
-//! (CAP-001)") for the design and the per-backend evidence requirements.
+//!") for the design and the per-backend evidence requirements.
 
 use crate::widgets::{WidgetKind, WidgetSpec};
 

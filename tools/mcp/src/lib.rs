@@ -20,7 +20,7 @@
 //! - `verification_plan` / `run_lane` / `gallery_verify` / `example_run` —
 //!   lane routing and allowlisted execution; see `verify`.
 //! - `widget_props` / `ui_snippet` / `new_example_pair` — authoring and
-//!   scaffolding generators (MCP-004); see `authoring`.
+//!   scaffolding generators; see `authoring`.
 //! - `e2e_run` / `e2e_screenshot` / `e2e_tree` / `e2e_artifacts` /
 //!   `e2e_scenarios` — run the opt-in E2E suites, inspect failure artifact
 //!   bundles, and discover registered scenario names; see `verify`.
@@ -32,11 +32,11 @@
 //! `--repo-root` for other layouts. stdout is reserved for protocol
 //! messages — diagnostics go to stderr.
 //!
-//! # Design decision: hand-rolled JSON-RPC (MCP-001)
+//! # Design decision: hand-rolled JSON-RPC
 //!
 //! The official `rmcp` SDK (3.3.0 at the time of writing) requires Rust 1.88
 //! while this repository's MSRV was 1.81 at decision time (it moved to 1.88
-//! in September 2026, TOOL-003), and its default feature set pulls in
+//! in September 2026), and its default feature set pulls in
 //! an async/tokio stack a synchronous read-only dev tool does not need. The
 //! hand-rolled core keeps the workspace dependency-free beyond the
 //! already-pinned `serde_json`, so builds stay reproducible. Revisit the SDK
@@ -369,7 +369,7 @@ impl Server {
             },
             {
                 "name": "ui_snippet",
-                "description": "Generates compiling Rust for a widget tree: `ui!` (static, DX-006), `Node` (dynamic declarative trees), and `Bindings` (change-only writers, DX-005) code. Pure; attributes are validated against the WidgetProperty table. Read-only.",
+                "description": "Generates compiling Rust for a widget tree: `ui!` (static), `Node` (dynamic declarative trees), and `Bindings` (change-only writers) code. Pure; attributes are validated against the WidgetProperty table. Read-only.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {

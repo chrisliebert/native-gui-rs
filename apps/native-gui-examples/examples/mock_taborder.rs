@@ -1,6 +1,6 @@
 //! Headless walkthrough for the tab-order model (default features, CI-runnable).
 //!
-//! Drives `examples/common/taborder_core.rs` through the CAP-002 traversal
+//! Drives `examples/common/taborder_core.rs` through the keyboard traversal
 //! contract: creation-order candidates, disabled-widget and disabled-subtree
 //! skipping, focusable overrides, wrap-around, focus events, rendering, and
 //! focus removal — the scenarios `gui_taborder` exposes interactively.

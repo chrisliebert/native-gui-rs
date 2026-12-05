@@ -412,7 +412,7 @@ fn main() {
         "finish is rejected after teardown",
     );
 
-    // 14. Worker-posted collection updates (ASYNC-007): background
+    // 14. Worker-posted collection updates: background
     // work refreshes a list widget through the same bounded queue as text.
     let mut fixture = Fixture::new();
     let history_list = fixture

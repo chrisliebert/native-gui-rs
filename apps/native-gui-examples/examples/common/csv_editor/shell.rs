@@ -155,8 +155,7 @@ pub struct WidgetIds {
     pub status: WidgetId,
 }
 
-/// Stock-art role for every art-capable workbench command, in on-screen order
-/// (ARTPROV-UI-005).
+/// Stock-art role for every art-capable workbench command, in on-screen order.
 ///
 /// Single source of truth shared by the shell's `set_icon` pass and the
 /// headless walkthrough, which asserts the applied roles match this table.
@@ -1337,7 +1336,7 @@ impl<B: Backend> App<B> for CsvEditorApp {
         ui.set_file_chooser_mode(ids.open, FileChooserMode::OpenFile)?;
         ui.set_file_chooser_mode(ids.export_button, FileChooserMode::SaveFile)?;
         self.build_menu(ui, ids)?;
-        // ARTPROV-UI-005: every art-capable command renders the art provider's
+        // Every art-capable command renders the art provider's
         // stock art beside its label, resolved natively per lane. A lane with
         // no system art reports one typed capability note instead of failing
         // the build (mirrors the column-width fallback below).

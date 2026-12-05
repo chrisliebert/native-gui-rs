@@ -334,7 +334,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     ui.set_size(save_button, 120, 32).expect("size save button");
     ui.set_tooltip(save_button, "Write preferences.json")
         .expect("tooltip save");
-    // ARTPROV-UI-005: the save action carries the stock save art.
+    // The save action carries the stock save art.
     ui.set_icon(save_button, Some(IconRole::Save))
         .expect("save icon");
 
@@ -409,7 +409,7 @@ fn build_widgets<B: Backend>(ui: &mut Ui<B>, prefs: &Preferences, path: &Path) -
     })
 }
 
-/// Maps a settings `Theme` to the concrete `ThemeMode` for the current platform (CAP-004).
+/// Maps a settings `Theme` to the concrete `ThemeMode` for the current platform.
 fn resolve_theme_mode<B: Backend>(ui: &Ui<B>, theme: Theme) -> ThemeMode {
     match theme {
         Theme::Light => ThemeMode::Light,
@@ -418,7 +418,7 @@ fn resolve_theme_mode<B: Backend>(ui: &Ui<B>, theme: Theme) -> ThemeMode {
     }
 }
 
-/// Applies the selected theme to `ui` (CAP-004).
+/// Applies the selected theme to `ui`.
 ///
 /// If the backend rejects theme application (e.g. unsupported capability),
 /// updates `prefs.message` with "Theme applies on supported platforms"

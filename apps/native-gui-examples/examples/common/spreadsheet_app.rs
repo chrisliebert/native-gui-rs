@@ -146,7 +146,7 @@ impl<B: Backend> App<B> for SpreadsheetApp {
         ] {
             match ui.set_data_grid_col_width(grid, col, width) {
                 Ok(()) => {}
-                // Uniform metrics are an honest degrade, not a failure: keep
+                // Uniform metrics are a graceful degrade, not a failure: keep
                 // the grid usable and say so in the status line.
                 Err(GuiError::UnsupportedCapability(_)) => {
                     self.metrics_note =

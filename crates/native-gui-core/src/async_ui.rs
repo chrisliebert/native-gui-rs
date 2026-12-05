@@ -1,4 +1,4 @@
-//! Sendable UI-thread command proxy for background work (ASYNC-001).
+//! Sendable UI-thread command proxy for background work.
 //!
 //! Background threads never borrow or mutate [`crate::Ui`]. Instead they hold
 //! a cloneable, `Send` [`UiProxy`] and post [`TaskCommand`] values into a
@@ -50,9 +50,9 @@
 //! - commands that target removed widgets are rejected (counted in
 //!   [`TaskDrainReport::rejected`]) and never panic; every rejected command
 //!   also surfaces as [`TaskEvent::Aborted`], so a teardown race cannot
-//!   swallow a worker's commit silently (ASYNC-009).
+//!   swallow a worker's commit silently.
 //!
-//! # Lossy vs. lossless backpressure (ASYNC-008)
+//! # Lossy vs. lossless backpressure
 //!
 //! A bounded queue must distinguish what it may drop from what it must not:
 //!
@@ -143,7 +143,7 @@ pub enum TaskCommand {
     Failed { task: TaskId, message: String },
 }
 
-/// Channel class of a [`TaskCommand`] under queue pressure (ASYNC-008).
+/// Channel class of a [`TaskCommand`] under queue pressure.
 ///
 /// The bounded queue (see [`DEFAULT_TASK_QUEUE_CAPACITY`]) rejects posts when
 /// it is full. What the *sender* should do about that depends on the command:
@@ -168,7 +168,7 @@ pub enum TaskClass {
     Lossless,
 }
 
-/// The widget-targeting [`TaskCommand`] family (ASYNC-009).
+/// The widget-targeting [`TaskCommand`] family.
 ///
 /// Carried by [`TaskEvent::Aborted`] as a lightweight name for the command
 /// that did not apply, so applications can tell an aborted intermediate
@@ -237,8 +237,7 @@ impl TaskCommand {
     }
 }
 
-/// Why a queued widget command never reached the shared model
-/// (ASYNC-009).
+/// Why a queued widget command never reached the shared model.
 ///
 /// [`TaskEvent::Aborted`] carries this so a worker that committed through
 /// [`UiProxy::send_lossless`] can distinguish "the widget is gone" from
@@ -265,8 +264,8 @@ pub enum TaskEvent {
     Finished { task: TaskId },
     /// The task failed; `message` is app-defined (e.g. an I/O error).
     Failed { task: TaskId, message: String },
-    /// A queued widget command was aborted before it could apply
-    /// (ASYNC-009): its target was tombstoned by a teardown, or a
+    /// A queued widget command was aborted before it could apply:
+    /// its target was tombstoned by a teardown, or a
     /// live target refused the mutation.
     ///
     /// One event is emitted per aborted command, in drain order, and the

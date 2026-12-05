@@ -1,20 +1,20 @@
 # Design: splitting the `Backend` trait
 
-Status: proposal, not implemented (from a dogfooding report; snapshot counts
-below are from the authoring branch — on current `HEAD`, `Backend` has 160
-methods, 1 associated type, and 1 `TextMeasure` supertrait method).
+Status: proposal, not implemented (from a dogfooding report). The counts
+below were checked against `Backend` in December 2026: 160 methods,
+1 associated type, and 1 `TextMeasure` supertrait method.
 Scope: `native-gui-core::ui::Backend` and the six in-tree backends
 (GTK, Win32, Cocoa, Mock, TUI, Web).
 
 ## Problem
 
-`Backend` is one trait with 154 methods, one associated type and the
+`Backend` is one trait with 160 methods, one associated type and the
 `TextMeasure` supertrait (see the inventory table on the trait). While
 dogfooding we found three practical costs:
 
-1. **Writing a backend is all-or-nothing.** About 37 methods have no
+1. **Writing a backend is all-or-nothing.** 48 methods have no
    default and must be written before a new lane compiles, and the other
-   117 defaults are spread over seventeen unrelated subsystems. Nothing in
+   112 defaults are spread over seventeen unrelated subsystems. Nothing in
    the type system says which subset makes a usable backend.
 2. **Capability discovery happens at runtime.** Unsupported features show
    up as `GuiError::UnsupportedCapability` the first time the app calls
@@ -22,7 +22,7 @@ dogfooding we found three practical costs:
    and window handles. An app can't express "needs a tray-capable backend"
    in a bound.
 3. **Review and docs are hard to navigate.** rustdoc renders a single page
-   of 150+ methods. Every new feature, including the three added on this
+   of 160 methods. Every new feature, including the three added on this
    branch, lengthens the same trait.
 
 ## Why this PR does not split it
@@ -31,7 +31,7 @@ Moving any existing method out of `Backend` breaks every out-of-tree
 implementation, because their `impl Backend for X` blocks stop compiling.
 It also breaks every generic caller that names the method through
 `B: Backend`. The crate is 1.0, so a real split needs a 2.0 release or a
-long deprecation window. There is also a lot of mechanical churn: about 150
+long deprecation window. There is also a lot of mechanical churn: about 160
 methods times 6 backends. That kind of churn should not be mixed into a PR
 whose other changes need careful review. The branch therefore adds new
 functionality only as **defaulted** methods

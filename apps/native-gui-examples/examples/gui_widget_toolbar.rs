@@ -1,4 +1,4 @@
-//! Native toolbar demo (NPC-008d).
+//! Native toolbar demo.
 //!
 //! Composes the shared `WidgetKind::Toolbar` model with ordinary widgets: a
 //! tool strip with separators, an exclusive radio group, a checkable tool, a

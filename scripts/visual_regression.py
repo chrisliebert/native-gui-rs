@@ -95,7 +95,7 @@ LANE_THRESHOLDS = {
 # Per-platform exceptions. Rationale, reviewer, and re-instatement steps live
 # in docs/quality/visual-regression.md; `--self-test` asserts each lane is named there.
 EXEMPT_LANES = {
-    "blog": "marketing composites, no automated capture pipeline (B-344)",
+    "blog": "marketing composites, no automated capture pipeline",
     "brand": "brand art, not application captures",
     "logs": "capture logs, not images",
 }

@@ -1,11 +1,11 @@
-//! Theme tokens and light/dark modes (CAP-004).
+//! Theme tokens and light/dark modes.
 //!
 //! A resolved, backend-agnostic token set (colors, spacing, typography) plus
 //! the per-widget override vocabulary. Native application lands
 //! (GTK CSS, Win32 brushes/colors, Cocoa appearance); the `Backend` defaults
 //! return the typed capability error until then, so a request is never
 //! silently ignored. See `docs/widget-expansion-roadmap.md` ("Theming and art
-//! provider (CAP-004)") for the design and evidence rules.
+//! provider") for the design and evidence rules.
 
 use crate::widgets::Color;
 
@@ -26,7 +26,7 @@ impl ThemeMode {
     }
 }
 
-/// Backend capability flags for system light/dark detection (CAP-004c).
+/// Backend capability flags for system light/dark detection.
 ///
 /// A backend that cannot observe the OS preference reports
 /// [`ThemeCapabilities::none`] and returns `None` from
@@ -160,7 +160,7 @@ impl Theme {
         }
     }
 
-    /// Built-in high-contrast theme for a preset (CAP-004b).
+    /// Built-in high-contrast theme for a preset.
     ///
     /// Every preset keeps `text`, `text_muted`, `accent`, `border`, `warning`,
     /// and `error` at WCAG 2.1 AAA contrast (>= 7:1) against `background`.
@@ -217,7 +217,7 @@ impl Theme {
     }
 }
 
-/// System high-contrast color schemes (CAP-004b), modeled on the Windows
+/// System high-contrast color schemes, modeled on the Windows
 /// contrast themes and GTK `HighContrast`/`HighContrastInverse`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HighContrastPreset {
@@ -290,7 +290,7 @@ impl ThemeTypography {
     }
 }
 
-/// A per-widget theme override (CAP-004a). Only tokens that map to real
+/// A per-widget theme override. Only tokens that map to real
 /// native knobs are portable today.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ThemeOverride {

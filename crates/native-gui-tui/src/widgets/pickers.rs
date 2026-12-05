@@ -1,7 +1,7 @@
 //! Picker-family renderers.
 //!
 //! `DatePicker`, `ColorDialog`, and `FontDialog` provide real cell-grid controls
-//! and standard platform affordances (RFC CAP-029).
+//! and standard platform affordances (picker RFC).
 //! The OS dialog `FileChooserDialog` remains a capability placeholder on headless TUI.
 
 use native_gui_core::{Color, FileChooserMode, LabelAlignment, WidgetSpec};
@@ -123,7 +123,7 @@ const ANSI_16_PALETTE: [(u8, &str, Color); 16] = [
     (15, "BWhi", Color::rgb(0xff, 0xff, 0xff)),
 ];
 
-/// Draws the `ColorDialog` standard terminal affordance (16-color ANSI grid, RFC CAP-029 §3.1).
+/// Draws the `ColorDialog` standard terminal affordance (16-color ANSI grid).
 pub(crate) fn draw_color_dialog(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;
@@ -222,7 +222,7 @@ pub(crate) fn draw_color_dialog(painter: &mut Painter<'_, '_>, spec: &WidgetSpec
     }
 }
 
-/// Draws the `FontDialog` standard terminal affordance (typographic attribute toggles, RFC CAP-029 §3.2).
+/// Draws the `FontDialog` standard terminal affordance (typographic attribute toggles).
 pub(crate) fn draw_font_dialog(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
     if rect.is_empty() {
         return;

@@ -1,4 +1,4 @@
-//! Piece table piecewise text and line buffer (ST-002).
+//! Piece table piecewise text and line buffer.
 //!
 //! Normative contract: the `st-002-styledtext-document-core.md` decision record.
 //!

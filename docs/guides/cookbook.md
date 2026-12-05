@@ -297,7 +297,7 @@ assert_eq!(bindings.writes(), before);
 `bindings.clear()` forgets every cached value when you change widgets outside
 the binding set. `rows` owns the whole list (it reloads only when the content
 changed); stable-key row updates are a separate, design-first follow-up
-(DX-009), so keep list identities in your model for now.
+, so keep list identities in your model for now.
 
 ## Dialogs
 

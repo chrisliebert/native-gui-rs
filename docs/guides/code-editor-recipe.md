@@ -1,6 +1,6 @@
 # Code Editor and Syntax Highlighting Recipe
 
-> Normative Specifications: ST-002 Decision: StyledText Document Core · ST-003 Decision: StyledText Presentation and Lexing · ST-004 Decision: StyledText Diagnostics and Structure  
+> Normative Specifications: StyledText Document Core · StyledText Presentation and Lexing · StyledText Diagnostics and Structure  
 > Reference Implementation: [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) · [`apps/native-gui-examples/examples/common/code_editor/mod.rs`](../../apps/native-gui-examples/examples/common/code_editor/mod.rs)  
 
 Modern code editors—from lightweight script runners and config inspectors to full-fledged IDE text panes—demand architectural capabilities far beyond standard multi-line text boxes. An editor needs to deliver fast keystroke response on large files, preserve multi-step undo transactions, guarantee strict UTF-8 Unicode character boundary safety, render an interactive line numbering gutter, and colorize code syntax without stalling the UI thread.
@@ -80,7 +80,7 @@ The Piece Table architecture chosen for `native-gui`'s code editor core provides
 
 ## 2. The Piece Table Buffer Core (`PieceTableBuffer`)
 
-The foundational document model is implemented in [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) per the ST-002 Document Core Contract.
+The foundational document model is implemented in [`apps/native-gui-examples/examples/common/code_editor/buffer.rs`](../../apps/native-gui-examples/examples/common/code_editor/buffer.rs) per the document core contract.
 
 ### The Invariant Model: Original and Add Buffers
 
@@ -1355,7 +1355,7 @@ Once the foundational triad (Piece Table buffer, incremental lexer, and visual g
 
 ### 1. Language Server Protocol (LSP) Diagnostics
 
-Language servers emit line and column diagnostic spans with severities (`Error`, `Warning`, `Information`, `Hint`). Per the ST-004 Diagnostics Specification:
+Language servers emit line and column diagnostic spans with severities (`Error`, `Warning`, `Information`, `Hint`). Per the diagnostics specification:
 - **Gutter Indicators:** Render warning triangles or red error glyphs at `(gutter_margin_x, line_y)`.
 - **Inline Squiggles:** Render wavy sinusoidal or zigzag underline primitives beneath diagnostic token ranges.
 
