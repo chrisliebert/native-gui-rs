@@ -122,7 +122,7 @@ class SurfaceTests(unittest.TestCase):
         cookbook = "\n".join(check_dx_metrics.COOKBOOK_SECTIONS)
         issues = check_dx_metrics.scan_surfaces(cookbook, "# Not the examples index\n")
         self.assertEqual(len(issues), 1, issues)
-        self.assertIn("before and after", issues[0])
+        self.assertIn("before and after", issues[0].casefold())
 
 
 class RenderTests(unittest.TestCase):
