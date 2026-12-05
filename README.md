@@ -5,6 +5,7 @@
 [![CI](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/chrisliebert/native-gui-rs/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Source: GitHub](https://img.shields.io/badge/source-GitHub-blue.svg)](https://github.com/chrisliebert/native-gui-rs)
+[![Sponsor](https://img.shields.io/badge/Sponsor-chrisliebert-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/chrisliebert)
 
 **Write once. Ship native. Test anywhere.** A cross-platform Rust desktop GUI toolkit built on genuine OS controls (`Win32`, `macOS Cocoa / AppKit`, and `Linux GTK4`) — plus `Web`, `TUI`, and a headless `Mock` backend for deterministic CI testing.
 
@@ -868,7 +869,7 @@ We follow the **doc-first** workflow: specify the widget against the shared API,
 
 This project is **MIT licensed**. You do not need a service subscription or donation to use it commercially.
 
-**Support the open-source work.** Voluntary tips and sponsorships help sustain maintenance, tests, documentation, and backend work. [Contact Chris via GitHub Issues](https://github.com/chrisliebert/native-gui-rs/issues). Donations do not buy support commitments or priority fixes.
+**Support the open-source work.** Voluntary tips and sponsorships help sustain maintenance, tests, documentation, and backend work. [Sponsor Chris on GitHub](https://github.com/sponsors/chrisliebert), or [contact him via GitHub Issues](https://github.com/chrisliebert/native-gui-rs/issues). Donations do not buy support commitments or priority fixes.
 
 ### Native GUI Assurance: Commercial Engineering Help
 
