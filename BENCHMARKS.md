@@ -1,6 +1,6 @@
 # Benchmarks
 
-> Windows, macOS, and Linux x64 figures on this page were measured on **2026-11-30**. Linux ARM64 was measured on **2026-12-02**. A later Windows ARM64 rerun from **2026-12-05** is in the [public claim bundles](docs/benchmarks/public/benchmarks.md); it is not in the tables below.
+> Measured in December 2026. Raw data is in the [public claim bundles](docs/benchmarks/public/benchmarks.md).
 
 How `native-gui` compares with Tauri, Electron, egui, Slint, GPUI, and iced on startup, memory, binary size, and a populated data grid. Figures from different operating systems are not comparable. [Back to the README](README.md).
 
