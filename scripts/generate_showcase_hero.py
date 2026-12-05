@@ -118,10 +118,13 @@ def benchmark_fine_print(path: Path = COMPARISON_JSON, arm_path: Path = ARM64_JS
         if host.get("ram_type") and host.get("ram_mts"):
             ram += f" {host['ram_type']}-{host['ram_mts']}"
         os_name = host["os"].removeprefix("Microsoft ")
-        lines.append(
+        line = (
             f"{label}: {_short_cpu(host)} ({host['cores']}C/{host['threads']}T)  ·  {ram}  ·  "
-            f"{os_name} {host['os_display_version']} build {host['os_build']}  ·  measured {host['run_date']}"
+            f"{os_name} {host['os_display_version']} build {host['os_build']}"
         )
+        if host.get("run_date"):
+            line += f"  ·  measured {host['run_date']}"
+        lines.append(line)
     if not lines:
         return None
     runs = _native_row(path)["ttw"]
@@ -353,6 +356,17 @@ if __name__ == "__main__":
         mac_path="docs/screenshots/macos/apps/gui_todo_board.png",
         lin_path="docs/screenshots/linux/apps/gui_todo_board.png",
         output_path="docs/screenshots/comparisons/showcase_hero.png",
+    )
+
+    # 1b. Todo-board card (same captures as the hero, older title used by some docs)
+    build_hero_showcase(
+        app_name="gui_todo_board",
+        title="NATIVE GUI: ONE CODEBASE, THREE NATIVE DESKTOPS",
+        subtitle="The exact same Rust application running with genuine Win32, AppKit (macOS), and GTK4 (Linux) controls.",
+        win_path="docs/screenshots/windows/apps/gui_todo_board.png",
+        mac_path="docs/screenshots/macos/apps/gui_todo_board.png",
+        lin_path="docs/screenshots/linux/apps/gui_todo_board.png",
+        output_path="docs/screenshots/comparisons/showcase_todo_board.png",
     )
 
     # 2. Controls Lab showcase: Deep widget catalog
