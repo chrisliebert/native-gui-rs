@@ -1,0 +1,6 @@
+== bash scripts/measure_binary_size.sh
+measure_binary_size: host backend feature 'windows-backend'
+artifact                                          bytes       MiB
+target/release/libnative_gui.rlib                 86042      0.08
+target/release/examples/gui_widget_window       1220608      1.16
+budget (< 2 MB example binary): PASS (1.16 MiB)

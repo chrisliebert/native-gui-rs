@@ -1,0 +1,27 @@
+== python tools/size-probe/measure.py --profile all
+(tools/size-probe/measure.sh calls python3, which on this host is the Microsoft Store stub, so the same script was run with the installed Python 3.13 ARM64)
+builds: cargo build --manifest-path tools/size-probe/Cargo.toml --no-default-features --profile {release-small,release-fast,release} --features windows-backend
+
+==============================================================================
+ Native GUI SIZE-PROBE & BUDGET GUARDRAIL REPORT (LEAN-P5)
+==============================================================================
+ Host OS : Windows
+ Backend : windows
+ Tolerance: +5% maximum allowable budget overrun
+
+Profile         Size         Budget       Max (+5%)    % Budget   Status  
+------------------------------------------------------------------------------
+release-small   467.0 KB     870.4 KB     913.9 KB     53.7%     PASS    
+  └── smoke output: size-probe: backend=win32 smoke=ok
+release-fast    536.5 KB     1.20 MB      1.26 MB      43.7%     PASS    
+  └── smoke output: size-probe: backend=win32 smoke=ok
+release         694.0 KB     1.20 MB      1.26 MB      56.5%     PASS    
+  └── smoke output: size-probe: backend=win32 smoke=ok
+------------------------------------------------------------------------------
+
+RESULT: ALL SIZE PROBE BUDGET CHECKS PASSED.
+
+== exact bytes of the probe executables
+target/release-small/size-probe.exe 478208
+target/release-fast/size-probe.exe 549376
+target/release/size-probe.exe 710656

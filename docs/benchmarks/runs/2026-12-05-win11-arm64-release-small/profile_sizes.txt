@@ -1,0 +1,5 @@
+== commit: 6686a7cb  rustc: rustc 1.94.1 (e408947bf 2026-03-25)
+== cargo build --profile release-small --example gui_widget_window --features windows-backend
+target/release-small/examples/gui_widget_window.exe 769024 bytes
+== cargo build --profile release-fast --example gui_widget_window --features windows-backend
+target/release-fast/examples/gui_widget_window.exe 928256 bytes

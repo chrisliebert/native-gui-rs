@@ -160,8 +160,10 @@ minimal window is 2,872 bytes per widget for `flat_100`, 4,226 for `flat_1k` and
 
 Measured three seconds after the window is shown, 2026-12-05. Working set comes
 from `scripts/measure_memory.sh`; that run's output was taken before the script
-printed private bytes (it now prints `private_bytes=` on Windows), so the
-private figure is the same 3 s sample taken by
+printed private bytes. It now prints `private_bytes=` on Windows, and a run on
+2026-12-05 printed `private_bytes=2748416`
+([raw output](runs/2026-12-05-win11-arm64-release-small/measure_memory.txt)).
+The private figure below is the same 3 s sample taken by
 `scripts/benchmarks/run_comparison.ps1` in the
 [2026-12-05 comparison bundle](public/bundles/biz-003-bare-window-2026-12-05/comparison.json).
 
@@ -186,6 +188,19 @@ in the marketing docs instead of the previous unqualified `< 5 MB` claim.
 | `gui_widget_window` example (single window) | 1,221,120 | 1.16 |
 
 The single-window application binary is 1.16 MiB, inside the `< 2 MB` budget.
+
+Stripped profiles, measured 2026-12-05 at commit `6686a7cb` on the same machine
+([raw output](runs/2026-12-05-win11-arm64-release-small/profile_sizes.txt)):
+
+| Build of `gui_widget_window` | Bytes | MiB |
+|---|---|---|
+| `--profile release-small` (`opt-level = "s"`, fat LTO, `panic = "abort"`, `strip = true`) | 769,024 | 0.73 |
+| `--profile release-fast` (`opt-level = 3`, fat LTO, `panic = "abort"`, `strip = true`) | 928,256 | 0.89 |
+
+`tools/size-probe` measured its stripped hello-button program on Win32 in the
+same run: 478,208 B with `release-small`, 549,376 B with `release-fast` and
+710,656 B with `release`
+([raw output](runs/2026-12-05-win11-arm64-release-small/size_probe.txt)).
 The `native-gui` rlib is a small facade over the `native-gui-core` and backend
 crates. Run `bash scripts/measure_binary_size.sh` on Linux/macOS for the
 GTK/Cocoa lanes.

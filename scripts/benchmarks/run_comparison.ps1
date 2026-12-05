@@ -420,13 +420,23 @@ function Stop-ProcessTree {
     # stdout, so leaving one behind both leaks an Electron tree and keeps a
     # redirected pipe open for a caller that waits on it.
     param([int]$RootPid)
-    $descendants = @()
+    # This script runs with ErrorActionPreference Stop, and taskkill writes to
+    # stderr when the root has already gone, so relax it for the cleanup.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
     try {
-        $descendants = @(Get-DescendantProcessIds -RootPid $RootPid -AllProcesses (Get-CimInstance Win32_Process))
-    } catch { }
-    & taskkill.exe /PID $RootPid /T /F 2>&1 | Out-Null
-    foreach ($descendantPid in $descendants) {
-        Stop-Process -Id $descendantPid -Force -ErrorAction SilentlyContinue
+        $descendants = @()
+        try {
+            $descendants = @(Get-DescendantProcessIds -RootPid $RootPid -AllProcesses (Get-CimInstance Win32_Process))
+        } catch { }
+        if (Get-Process -Id $RootPid -ErrorAction SilentlyContinue) {
+            & taskkill.exe /PID $RootPid /T /F 2>&1 | Out-Null
+        }
+        foreach ($descendantPid in $descendants) {
+            Stop-Process -Id $descendantPid -Force -ErrorAction SilentlyContinue
+        }
+    } finally {
+        $ErrorActionPreference = $previousPreference
     }
 }
 

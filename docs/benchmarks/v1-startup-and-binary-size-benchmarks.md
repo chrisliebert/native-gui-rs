@@ -29,6 +29,7 @@ The measured numbers come from the scripts listed in section 7.2 and the raw dat
 
 1. **Binary size**:
    - **Win32 (`windows-backend`)**: the single-window release executable is **1.16 MiB** (1,221,120 bytes), inside the PRD's `< 2.0 MB` ceiling with **42% headroom**.
+   - **Win32 stripped (`release-small` profile, `strip = true`)**: **0.73 MiB** (769,024 bytes), **63% headroom**. The `release-fast` profile gives **0.89 MiB** (928,256 bytes). Measured 2026-12-05 at commit `6686a7cb` ([raw output](runs/2026-12-05-win11-arm64-release-small/README.md)).
    - Linux and macOS sizes are not part of this run. For those, `tools/size-probe` checks committed size budgets for a stripped hello-button program (see its README).
 
 2. **Startup Latency**:
@@ -44,6 +45,7 @@ The measured numbers come from the scripts listed in section 7.2 and the raw dat
 | Evaluation Vector | Target / PRD Budget | Measured Result | Headroom / Advantage | Verdict |
 |---|---|---|---|:---:|
 | **Release Exe (Win32)** | `< 2.0 MB` (PRD §8.3) | **1.16 MiB** (1,221,120 bytes) | **1.7× under budget** (42% headroom) | **PASS** |
+| **Stripped Exe (Win32, `release-small`)** | `< 2.0 MB` (PRD §8.3) | **0.73 MiB** (769,024 bytes) | **2.7× under budget** (63% headroom) | **PASS** |
 | **Static Library (`.rlib`)** | Lean archive | **0.08 MiB** (86,080 bytes) | Facade over `native-gui-core` and the backend crates | **PASS** |
 | **Time to Window** | Responsive launch | **24.3 ms** (P10–P90 11.8–26.6 ms, n=31) | Under the 100 ms instantaneous band | **PASS** |
 | **Startup vs. GPU Renderers** | Faster than custom canvas | **24.3 ms** vs 127–298 ms | **5× – 12×** the median of egui, GPUI, iced and Slint | **PASS** |
@@ -193,7 +195,9 @@ Cognitive human-computer interaction research (Nielsen Norman Group, Card et al.
 
 | Platform Backend | Implementation Architecture | Unstripped Binary | Stripped Binary (`strip = true`) | Static Library (`.rlib`) | PRD §8.3 Budget | Budget Margin |
 |---|---|:---:|:---:|:---:|:---:|:---:|
-| **Windows Win32** (`windows-backend`) | Win32 / Common Controls v6 (`user32`, `comctl32`) | 1,221,120 B (1.16 MiB) | — | 86,080 B (0.08 MiB) | `< 2.0 MB` | **42% Headroom** |
+| **Windows Win32** (`windows-backend`) | Win32 / Common Controls v6 (`user32`, `comctl32`) | 1,221,120 B (1.16 MiB) | 769,024 B (0.73 MiB) with `release-small`; 928,256 B (0.89 MiB) with `release-fast` | 86,080 B (0.08 MiB) | `< 2.0 MB` | **42% Headroom** unstripped, **63%** stripped |
+
+The stripped figures are `gui_widget_window` built with `cargo build --profile release-small --example gui_widget_window --features windows-backend` (and `--profile release-fast`) on 2026-12-05 at commit `6686a7cb`, Rust 1.94.1, on the same Windows 11 ARM64 machine ([raw output](runs/2026-12-05-win11-arm64-release-small/profile_sizes.txt)). The same run of `tools/size-probe` measured its stripped hello-button program on Win32 at **478,208 B** (467.0 KB) with `release-small`, **549,376 B** with `release-fast` and **710,656 B** with `release`, all inside the committed budgets ([raw output](runs/2026-12-05-win11-arm64-release-small/size_probe.txt)).
 
 GTK4, Cocoa and Mock builds are not part of this Windows run. `tools/size-probe` keeps committed size budgets for a stripped hello-button program on those backends; its script fails if a build grows more than 5% past them.
 
@@ -224,6 +228,8 @@ codegen-units = 1      # Maximize cross-module inlining and dead-code stripping
 panic = "abort"        # Omit stack-unwinding code
 strip = true           # Strip all debug symbols and symbol tables
 ```
+
+Compiling `gui_widget_window` under this profile (the workspace's `release-fast` profile) gives **928,256 bytes (0.89 MiB)**; the workspace's `release-small` profile gives **769,024 bytes (0.73 MiB)**. Measured 2026-12-05 on Windows 11 ARM64 at commit `6686a7cb` ([raw output](runs/2026-12-05-win11-arm64-release-small/profile_sizes.txt)).
 
 
 ---
@@ -337,7 +343,7 @@ What else has to be installed on the user's machine before the app runs:
 Some numbers here repeat exactly on every run; others wobble from run to run:
 
 1. **Deterministic Invariants**:
-   - **Binary Sizes**: Standalone executable bytes (`1,221,120 B` unstripped on Windows) are deterministic for a given compiler toolchain, commit hash, and profile configuration.
+   - **Binary Sizes**: Standalone executable bytes (`1,221,120 B` unstripped, `769,024 B` with `release-small` on Windows) are deterministic for a given compiler toolchain, commit hash, and profile configuration.
    - **Static Library Archives**: `libnative_gui.rlib` size (`86,080 B`) is deterministic across builds.
    - **Memory Allocation Baselines**: The counting allocator graph measurements documented in `benchmark-results.md` are invariant.
 
@@ -370,7 +376,7 @@ bash scripts/measure_memory.sh
 ## 8. Final Audit Sign-Off & Recommendations
 
 ### 8.1 Architectural Findings
-1. **Sizing**: The Win32 release example is **1.16 MiB**, inside the `< 2.0 MB` budget.
+1. **Sizing**: The Win32 release example is **1.16 MiB** (**0.73 MiB** stripped with `release-small`), inside the `< 2.0 MB` budget.
 2. **Startup**: Time to window on this Windows 11 ARM64 host was a median of **24.3 ms** (P10–P90 11.8–26.6 ms, n=31), against 127.0–297.8 ms for egui, GPUI, iced and Slint in the same run.
 3. **Memory**: The `native-gui` window used **18.95 MiB**, about 93% less than the Electron process tree (289.98 MiB) in the same run.
 
