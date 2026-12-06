@@ -21,13 +21,14 @@ violations=$(printf '%s\n' "$matches" | python3 -c '
 import re, sys
 
 pattern = re.compile(
-    r"(?<!https://github\.com/chrisliebert/)(?<!github\.com/chrisliebert/)native-gui-rs"
+    r"(?<!https://github\.com/chrisliebert/)(?<!github\.com/chrisliebert/)(?<!raw\.githubusercontent\.com/chrisliebert/)native-gui-rs"
     r"|native_gui_rs|nativegui_rs|native_gui-rs"
 )
 doc_exceptions = {
     "scripts/check_dx_metrics.py",
     "scripts/check_dx_metrics_test.py",
     "scripts/go_live_status.py",
+    "scripts/sync_crate_docs.py",
     "starter-template/Cargo.toml",
     "starter-template/README.md",
     "tools/mcp/README.md",
