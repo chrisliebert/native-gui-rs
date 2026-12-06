@@ -51,3 +51,7 @@ widgets-media = ["native-gui-core/widgets-media"]
 widgets-canvas = ["native-gui-core/widgets-canvas"]
 widgets-containers = ["native-gui-core/widgets-containers"]
 widgets-pickers = ["native-gui-core/widgets-pickers"]
+
+[package.metadata.docs.rs]
+default-target = "x86_64-pc-windows-msvc"
+targets = ["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"]

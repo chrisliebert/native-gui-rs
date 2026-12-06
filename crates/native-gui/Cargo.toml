@@ -335,3 +335,6 @@ required-features = ["windows-backend", "declarative", "widgets-text", "widgets-
 [[test]]
 name = "tui_contracts"
 required-features = ["tui-backend", "e2e", "widgets-choice", "widgets-containers", "widgets-media", "widgets-text"]
+
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
