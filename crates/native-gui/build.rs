@@ -85,6 +85,13 @@ fn main() {
     // Re-run only when this script changes.
     println!("cargo:rerun-if-changed=build.rs");
 
+    // The repository's root README only exists in a checkout, not in the
+    // published package; its snippets are doctested when it is present.
+    println!("cargo:rustc-check-cfg=cfg(native_gui_repo_checkout)");
+    if std::path::Path::new("../../README.md").is_file() {
+        println!("cargo:rustc-cfg=native_gui_repo_checkout");
+    }
+
     // `/MANIFEST*` are MSVC link.exe options.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")
         || std::env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc")

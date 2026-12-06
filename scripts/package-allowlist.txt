@@ -27,6 +27,10 @@ native-gui:benches/layout_computation.rs
 native-gui:benches/memory_footprint.rs
 native-gui:benches/widget_creation.rs
 native-gui:build.rs
+native-gui:docs/cookbook.md
+native-gui:docs/e2e-guide.md
+native-gui:docs/tutorial.md
+native-gui:docs/widget-reference.md
 native-gui:src/app.rs
 native-gui:src/lib.rs
 native-gui:src/prelude.rs

@@ -99,6 +99,8 @@ CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
         "Win32 SAFETY comments",
     ),
     ("example_coverage", "check_example_coverage.py", (), "Example twin coverage"),
+    ("crate_docs", "sync_crate_docs.py", ("--check",), "Packaged guides match docs/"),
+    ("crate_docs_self_test", "sync_crate_docs.py", ("--self-test",), "Packaged guide link rewriting fixtures"),
     (
         "visual_glitches_self_test",
         "audit_visual_glitches.py",

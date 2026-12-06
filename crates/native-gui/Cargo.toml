@@ -15,6 +15,7 @@ include = [
   "tests/cocoa_contracts.rs",
   "tests/tui_contracts.rs",
   "README.md",
+  "docs/*.md",
   "LICENSE",
   "CHANGELOG.md",
 ]
@@ -337,4 +338,8 @@ name = "tui_contracts"
 required-features = ["tui-backend", "e2e", "widgets-choice", "widgets-containers", "widgets-media", "widgets-text"]
 
 [package.metadata.docs.rs]
+# `developer` adds the E2E driver and the opt-in PropertyGrid and StyledText
+# widgets so the guides that cover them render in full. It needs no system
+# libraries, unlike the native GTK and WebView features.
+features = ["developer"]
 targets = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-apple-darwin"]

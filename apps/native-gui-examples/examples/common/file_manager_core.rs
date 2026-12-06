@@ -865,6 +865,10 @@ impl Fs for MockFs {
                 entries.push(mock_entry(path, node));
             }
         }
+        // The node map has no stable iteration order, so return the listing
+        // sorted by name. A capped listing then always keeps the same
+        // entries: the first `cap` names.
+        entries.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(entries)
     }
 

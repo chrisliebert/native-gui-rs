@@ -268,7 +268,7 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 ### 7.3 Technical Metrics
 
 - CI green across the full platform matrix (`MATRIX-001`–`MATRIX-007`, levels L0–L4).
-- 27/27 hygiene checkers passing cleanly via `python scripts/check_all.py`.
+- 29/29 hygiene checkers passing cleanly via `python scripts/check_all.py`.
 - Window root layout caching, and the sub-100 µs mutation / sub-1 ms `poll_event` budgets enforced by `scripts/benchmarks/check_bench_budgets.sh`.
 - In-process E2E automation and visual glitch heuristics linters prevent layout collapse and contrast inversions.
 - Strict adherence to the Agent Verification Contract (`docs/guides/agent-verification-contract.md`).
@@ -277,8 +277,8 @@ When her team packages the app, Linux users get a crisp GTK4 Wayland app with na
 
 - Every P0 story in section 10 is closed with its acceptance criteria verified in CI.
 - The public API freezes at `1.0.0`: breaking changes require a `2.0.0` major release, and deprecated APIs carry deprecation notices before removal.
-- All public items have clean `rustdoc` coverage (`RUSTDOCFLAGS="-D warnings"`) and guide snippets compile under `guide_doctests`.
-- `scripts/check_all.py` (27/27) and `scripts/check_claims.py` pass without discrepancies between public claims and `docs/quality/testing-matrix.md`.
+- All public items have clean `rustdoc` coverage (`RUSTDOCFLAGS="-D warnings"`) and guide snippets compile as doctests of the `guide` module.
+- `scripts/check_all.py` (29/29) and `scripts/check_claims.py` pass without discrepancies between public claims and `docs/quality/testing-matrix.md`.
 - `ADOPTERS.md` and `docs/quality/release-checklist.md` / the internal `go-live-plan` doc release gates are satisfied before crates.io publication.
 
 ## 8. Technical Considerations

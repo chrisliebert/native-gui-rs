@@ -333,7 +333,7 @@ jobs:
         run: cargo test --doc
 
       # Dogfood report item 2: the tutorial, cookbook and e2e-guide snippets are
-      # compiled as doctests (`guide_doctests` in crates/native-gui/src/lib.rs);
+      # compiled as doctests (the `guide` module in crates/native-gui/src/lib.rs);
       # the e2e guide needs the `e2e` feature, and the PropertyGrid, StyledText
       # and WebView examples in the widget reference need their own features.
       # The drift lint catches stale MSRV claims and path dependencies on the

@@ -8,8 +8,9 @@
 //! - **One API**: an [`App`] built against [`ui::Ui`] runs unchanged on every
 //!   backend, including the headless Mock used in unit and e2e tests.
 //!
-//! Start with the tutorial (`docs/guides/tutorial.md`) and the cookbook
-//! (`docs/guides/cookbook.md`) in the repository.
+//! Start with the [tutorial](guide::tutorial) and the [cookbook](guide::cookbook);
+//! the [widget reference](guide::widget_reference) shows every widget with
+//! screenshots. All of the guides are pages of these docs under [`guide`].
 //!
 //! # Consumer features
 //!
@@ -115,25 +116,52 @@ pub type NativeBackend = native_gui_mock::MockBackend;
 #[cfg(feature = "e2e")]
 pub use native_gui_mock::e2e;
 
-/// Compiles (and runs) the Rust snippets in the user-facing guides as
-/// doctests, so the documentation cannot drift from the API (dogfood report
-/// item 2). Only active under `cargo test --doc`; the guides live outside the
-/// package, so this never affects normal or published builds.
-#[cfg(all(doctest, feature = "full"))]
-mod guide_doctests {
+/// The user guides, rendered as pages of these docs.
+///
+/// - [`overview`](guide::overview): what `native-gui` is, how to install it, and a first app
+/// - [`tutorial`](guide::tutorial): a complete app in under 30 lines, then each layer of the API
+/// - [`cookbook`](guide::cookbook): copy-paste recipes for dialogs, persistence, menus and more
+/// - [`widget_reference`](guide::widget_reference): every widget, its options, events and screenshots
+/// - `e2e_guide`: driving a UI from tests (built with the `e2e` feature, which docs.rs enables)
+///
+/// The Rust snippets in these pages are compiled and run as doctests by
+/// `cargo test --doc` (the E2E guide needs the `e2e` feature), so they stay in
+/// step with the API. The pages are packaged copies of the files under
+/// `docs/` in the repository; `scripts/sync_crate_docs.py` keeps them current.
+#[cfg(any(doc, doctest))]
+pub mod guide {
+    #[cfg_attr(any(doc, all(doctest, feature = "full")), doc = include_str!("../README.md"))]
+    pub mod overview {}
+
+    #[cfg_attr(any(doc, all(doctest, feature = "full")), doc = include_str!("../docs/tutorial.md"))]
+    pub mod tutorial {}
+
+    #[cfg_attr(any(doc, all(doctest, feature = "full")), doc = include_str!("../docs/cookbook.md"))]
+    pub mod cookbook {}
+
+    #[cfg_attr(
+        any(doc, all(doctest, feature = "full")),
+        doc = include_str!("../docs/widget-reference.md")
+    )]
+    pub mod widget_reference {}
+
+    // Needs the `e2e` feature: the guide links to the types of `native_gui::e2e`.
+    #[cfg(feature = "e2e")]
+    #[doc = include_str!("../docs/e2e-guide.md")]
+    pub mod e2e_guide {}
+
+    // In scope here so the E2E guide's `[`Driver`]`-style links resolve.
+    #[cfg(feature = "e2e")]
+    #[allow(unused_imports)]
+    use crate::e2e::{Driver, HarnessReport, Locator, RemoteDriverServer, ScenarioRegistry};
+}
+
+/// Compiles (and runs) the Rust snippets in the repository's root `README.md`
+/// as doctests. The file sits outside the package, so this only exists in a
+/// repository checkout (`build.rs` sets `native_gui_repo_checkout`), never in a
+/// published build.
+#[cfg(all(doctest, feature = "full", native_gui_repo_checkout))]
+mod repo_readme_doctest {
     #[doc = include_str!("../../../README.md")]
     struct Readme;
-
-    #[doc = include_str!("../../../docs/guides/tutorial.md")]
-    struct Tutorial;
-
-    #[doc = include_str!("../../../docs/guides/cookbook.md")]
-    struct Cookbook;
-
-    #[doc = include_str!("../../../docs/reference/widget-reference.md")]
-    struct WidgetReference;
-
-    #[cfg(feature = "e2e")]
-    #[doc = include_str!("../../../docs/guides/e2e-guide.md")]
-    struct E2eGuide;
 }

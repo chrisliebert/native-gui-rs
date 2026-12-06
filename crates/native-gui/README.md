@@ -4,6 +4,10 @@
 
 Write one Rust application against `native_gui::prelude::*` and compile directly to **Win32** (Windows), **GTK4** (Linux), **Cocoa/AppKit** (macOS), **Web/DOM** (`wasm32-unknown-unknown`), **TUI** (headless cell grid), or the deterministic **Mock** backend for unit and end-to-end testing—with no JavaScript runtime or custom software rasterizer bundled into desktop builds. An opt-in `webview` feature (off by default) hosts the system engine (WebView2, WKWebView, or WebKitGTK).
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/chrisliebert/native-gui-rs/1.0.0/docs/screenshots/comparisons/showcase_hero.png" alt="Native GUI: one Rust codebase across Windows 11 Win32, macOS Cocoa, and Linux GTK4" width="100%">
+</p>
+
 ## Installation
 
 ```toml
@@ -66,8 +70,19 @@ fn main() -> GuiResult<()> {
 
 ## Documentation
 
-Full guides, widget parity matrix, screenshots, and examples live in the [Native GUI repository](https://github.com/chrisliebert/native-gui-rs).
+The guides are part of these docs on docs.rs:
+
+- [Tutorial](https://docs.rs/native-gui/latest/native_gui/guide/tutorial/index.html): a complete app in under 30 lines, then each layer of the API
+- [Cookbook](https://docs.rs/native-gui/latest/native_gui/guide/cookbook/index.html): recipes for dialogs, persistence, background work, menus, and theming
+- [Widget Reference](https://docs.rs/native-gui/latest/native_gui/guide/widget_reference/index.html): every widget with its options, events, and screenshots on each platform
+- [E2E Guide](https://docs.rs/native-gui/latest/native_gui/guide/e2e_guide/index.html): driving a UI from tests
+
+<p align="center">
+  <a href="https://docs.rs/native-gui/latest/native_gui/guide/widget_reference/index.html"><img src="https://raw.githubusercontent.com/chrisliebert/native-gui-rs/1.0.0/docs/screenshots/comparisons/showcase_controls_lab.png" alt="Native Controls Lab on Windows Win32, macOS Cocoa, and Linux GTK4" width="100%"></a>
+</p>
+
+The widget parity matrix, screenshot gallery, and runnable examples live in the [Native GUI repository](https://github.com/chrisliebert/native-gui-rs).
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+Licensed under the [MIT License](https://github.com/chrisliebert/native-gui-rs/blob/main/LICENSE).

@@ -10,7 +10,7 @@ book chapters:
   repository root (a virtual workspace) instead of `crates/native-gui`.
 
 Rust snippets themselves are compiled by `cargo test --doc` through
-`crates/native-gui/src/lib.rs` (`guide_doctests`).
+`crates/native-gui/src/lib.rs` (the `guide` module).
 """
 from __future__ import annotations
 
