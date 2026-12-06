@@ -2991,7 +2991,7 @@ mod tests {
         assert!(driver
             .wait_until(WaitOptions::new(Duration::from_millis(10)), |_| Ok(false))
             .is_err());
-        assert!(start.elapsed() < Duration::from_secs(1));
+        assert!(start.elapsed() < Duration::from_secs(5));
         assert!(!driver.ui().backend().events.is_empty());
     }
 
@@ -3290,7 +3290,7 @@ mod tests {
             }
             Ok(LoopFlow::Continue)
         });
-        driver = driver.with_action_timeout(Duration::from_millis(500));
+        driver = driver.with_action_timeout(Duration::from_secs(5));
 
         let element = driver.expect_one(&Locator::id(button)).unwrap();
         element

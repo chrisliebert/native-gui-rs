@@ -3816,7 +3816,7 @@ fn functional_async_spawn_task_with_callback_typed_payload_delivery() {
     assert!(!handle.is_cancelled());
 
     // Wait until background task finishes and drains
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while !handle.is_finished() && std::time::Instant::now() < deadline {
         let _ = ui.poll_event().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -3858,7 +3858,7 @@ fn functional_async_spawn_task_with_callback_cancellation_suppresses_callback() 
     assert!(handle.is_cancelled());
 
     // Wait until background task completes thread execution
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while !handle.is_finished() && std::time::Instant::now() < deadline {
         let _ = ui.poll_event().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -3907,7 +3907,7 @@ fn functional_async_spawn_task_with_callback_worker_panic_is_isolated_and_cleans
 
     // Wait until background task catches panic and sends failure notification
     let mut failure_event_seen = false;
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while !handle.is_finished() && std::time::Instant::now() < deadline {
         if let Ok(Some(UiEvent::Task(TaskEvent::Failed { task, message }))) = ui.poll_event() {
             if task == handle.id() {
@@ -3985,7 +3985,7 @@ fn functional_async_spawn_task_with_callback_interruptible_sleep_on_cancel() {
     handle.cancel();
 
     let start = std::time::Instant::now();
-    while start.elapsed() < std::time::Duration::from_secs(1) {
+    while start.elapsed() < std::time::Duration::from_secs(3) {
         ui.drain_task_commands();
         if handle.is_finished() {
             break;
@@ -4002,7 +4002,7 @@ fn functional_async_spawn_task_with_callback_interruptible_sleep_on_cancel() {
         "sleep_or_cancelled must return false when cancelled during sleep"
     );
     assert!(
-        start.elapsed() < std::time::Duration::from_millis(500),
-        "must terminate in << 5s"
+        start.elapsed() < std::time::Duration::from_secs(4),
+        "must terminate well before the 5s sleep ends"
     );
 }

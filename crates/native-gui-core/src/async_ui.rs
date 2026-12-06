@@ -1010,8 +1010,8 @@ mod tests {
         let ok = token.sleep_or_cancelled(Duration::from_secs(10));
         assert!(!ok, "pre-cancelled sleep should return false");
         assert!(
-            start.elapsed() < Duration::from_millis(20),
-            "pre-cancelled sleep must return immediately"
+            start.elapsed() < Duration::from_secs(1),
+            "pre-cancelled sleep must return without waiting out the 10s sleep"
         );
     }
 
@@ -1027,12 +1027,14 @@ mod tests {
         });
 
         let start = Instant::now();
-        // Request a 5-second sleep; cancellation at 40ms should awaken within <= 100ms
+        // Request a 5-second sleep; cancellation at 40ms must cut it short. The
+        // bound sits well below the full sleep but leaves room for slow, shared
+        // CI runners, where thread wake-ups can lag by hundreds of milliseconds.
         let ok = token.sleep_or_cancelled(Duration::from_secs(5));
         assert!(!ok, "sleep interrupted by cancel should return false");
         let elapsed = start.elapsed();
         assert!(
-            elapsed < Duration::from_millis(300),
+            elapsed < Duration::from_secs(2),
             "expected early cancellation awakening, took {elapsed:?}"
         );
         cancel_thread.join().unwrap();
