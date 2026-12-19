@@ -6300,10 +6300,16 @@ fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> 
                 symbolic.as_str(),
                 role.xdg_name(),
             ],
+            // Adwaita and similar themes often lack `preferences-system-symbolic` or
+            // resolve it to a dim placeholder; prefer `emblem-system-symbolic` (gear)
+            // and fall back to the built-in artprov gear if no real theme asset exists.
+            IconRole::Preferences => &["emblem-system-symbolic", role.xdg_name()],
             _ => &[symbolic.as_str(), role.xdg_name()],
         };
         for name in candidates {
-            if theme.has_icon(name) {
+            if theme.has_icon(name)
+                && theme_icon_path(&theme, name, IconSize::Small.pixels()).is_some()
+            {
                 let image = gtk::Image::from_icon_name(name);
                 image.set_pixel_size(IconSize::Small.pixels() as i32);
                 return Ok(image);
@@ -12044,6 +12050,10 @@ impl Backend for GtkBackend {
                     .or_else(|| theme_icon_path(&theme, "weather-clear-night", size.pixels()))
                     .or_else(|| theme_icon_path(&theme, role.xdg_name(), size.pixels()))
                     .or_else(|| theme_icon_path(&theme, &symbolic, size.pixels()))
+            }
+            IconRole::Preferences => {
+                theme_icon_path(&theme, "emblem-system-symbolic", size.pixels())
+                    .or_else(|| theme_icon_path(&theme, role.xdg_name(), size.pixels()))
             }
             _ => theme_icon_path(&theme, role.xdg_name(), size.pixels())
                 .or_else(|| theme_icon_path(&theme, &symbolic, size.pixels())),
