@@ -27668,11 +27668,13 @@ mod tests {
             "window client stayed at the 640×480 creation size: {client_w}x{client_h}"
         );
 
-        let mut msg = MSG::default();
-        msg.hwnd = window_hwnd;
-        msg.message = WM_BRIDGED_RESIZE;
-        msg.wParam = WPARAM(624);
-        msg.lParam = LPARAM(441);
+        let msg = MSG {
+            hwnd: window_hwnd,
+            message: WM_BRIDGED_RESIZE,
+            wParam: WPARAM(624),
+            lParam: LPARAM(441),
+            ..Default::default()
+        };
         // SAFETY: `msg` is a local message for a live window; the handler only reads it.
         let event = unsafe { ui.backend_mut().map_message_to_event(&msg) };
         let Some(event) = event else {
