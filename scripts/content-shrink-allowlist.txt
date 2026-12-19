@@ -79,3 +79,4 @@ d24e8c4ce docs/backlog.md 2026-11-29 legitimate: scripts/archive_backlog_done.py
 bbedab5ae  CHANGELOG.md  2026-12-03 PR #84 reviewed and deliberate: reset CHANGELOG.md for 1.0 release and archived pre-1.0 development log out of this repository
 bbedab5ae  docs/README.md  2026-12-03 PR #84 reviewed and deliberate: removed moved backlog, roadmap, spike, and audit entries from docs/README.md
 4f3a664a8  docs/design/e2e-testing-framework.md  2026-12-04 reviewed and deliberate: rewritten as a public design doc checked against the test code (816 to 263 lines); owners, deadlines and work-order notes removed
+0d613e0cf  crates/native-gui-core/src/ui.rs  2026-12-19 incident 20: crates/native-gui-core/src/ui.rs truncated at 500 KiB diff-preview boundary (12441 lines, trailing diff-preview truncation marker, -2724/+178); restored verbatim from 96d905cd with issue #94 regression test re-added in b9f364f2
