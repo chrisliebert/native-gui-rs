@@ -880,7 +880,8 @@ foreach ($ex in $TargetExamples) {
         }
     }
 
-    $exePath = "target\debug\examples\$ex.exe"
+    $cargoTarget = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $RootDir "target" }
+    $exePath = Join-Path $cargoTarget "debug\examples\$ex.exe"
     if (-not (Test-Path $exePath)) {
         Write-Host "  [FAIL] Binary not found at $exePath" -ForegroundColor Red
         $FailCount++

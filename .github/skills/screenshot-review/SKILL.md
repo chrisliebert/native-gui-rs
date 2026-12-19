@@ -13,6 +13,24 @@ All status, visual-evidence, and closing claims follow [`docs/guides/agent-verif
 > [!IMPORTANT]
 > **Do not ask the user questions during matrix detection or visual sweeps.** Auto-detect the host platform and installed tooling, run all runnable verification cells and capture checks locally, flag non-host cells as `ci-only` / `compile-only` / `not run (<reason>)`, and file concrete findings in `$NATIVE_GUI_PLANNING_DIR/backlog.md`.
 
+## Setup
+
+The backlog is not in this repository. `scripts/planning_dir.py` resolves it in this order:
+
+1. `NATIVE_GUI_PLANNING_DIR` when that variable is set
+2. otherwise `<parent-of-this-repo>/native-gui-docs`
+
+`python scripts/check_backlog.py` skips when that folder is missing. Before filing rows, point the variable at the planning checkout or place `native-gui-docs` at the sibling path above. Confirm with `python scripts/check_backlog.py` (a skip line means the folder was not found).
+
+To check whether a code change breaks example screenshots without rewriting the blessed gallery:
+
+```bash
+python scripts/inspect_screenshots.py --scratch --lane windows
+python scripts/inspect_screenshots.py --scratch --lane windows --example gui_widget_button
+```
+
+`--scratch` captures into `target/screenshot-review/<lane>/` and compares those frames to `docs/screenshots/<lane>/` at git `HEAD`. It does not check the gallery back out. `python scripts/inspect_screenshots.py --recollect --discard-unchanged` rewrites `docs/screenshots/` and is only for a requested recapture or `/dev-cycle` Phases 2 and 8.
+
 ---
 
 ## Sources of Truth & Tooling
@@ -156,9 +174,14 @@ powershell -ExecutionPolicy Bypass -File scripts/capture_windows_screenshots.ps1
 powershell -ExecutionPolicy Bypass -File scripts/capture_windows_screenshots.ps1 -Showcase -SkipBuild
 ```
 
-Or recollect, normalize, discard unchanged frames, and audit in one pass:
+Or recollect into the blessed gallery, normalize, discard unchanged frames, and audit in one pass. This rewrites `docs/screenshots/`. Use it only for a requested recapture:
 ```bash
 python scripts/inspect_screenshots.py --recollect --discard-unchanged
+```
+
+To compare a working tree against the gallery without touching it:
+```bash
+python scripts/inspect_screenshots.py --scratch --lane windows
 ```
 
 ### B2. Discard Unchanged Frames & Scan Automated Defect Classes

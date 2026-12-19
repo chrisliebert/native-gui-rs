@@ -1326,7 +1326,7 @@ dependencies = [
 
 [[package]]
 name = "native-gui-win32"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "native-gui-core",
  "webview2-com",

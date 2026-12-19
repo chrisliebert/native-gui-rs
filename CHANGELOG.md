@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - Unreleased
+
+Patch release of `native-gui-win32`. The other crates stay on 1.0.0.
+
+### Fixed
+- Win32 top-level windows are created hidden and appear on `show`, so dialogs built at startup no longer flash.
+- Win32 honors `WidgetSpec::size` as the client size, including at 96 DPI, and a stale creation `WM_SIZE` no longer reflows the window into that smaller frame.
+- `set_text` on a label whose HWND is already destroyed stores the new text and returns success instead of failing the update with a GDI measurement error.
+- Win32 keeps sibling widgets in disjoint rectangles after a shrink: a container stays large enough for the controls it still paints, and a horizontal row whose children already overlap is laid out again.
+
 ## [1.0.0] - 2026-12-05
 
 First stable release. The 1.0 API is the shared widget model in `native-gui-core`, re-exported by the `native-gui` facade crate.

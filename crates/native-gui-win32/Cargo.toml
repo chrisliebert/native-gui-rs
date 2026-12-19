@@ -1,6 +1,6 @@
 [package]
 name = "native-gui-win32"
-version.workspace = true
+version = "1.0.1"
 edition.workspace = true
 rust-version.workspace = true
 description = "Native Win32 backend for Native GUI"

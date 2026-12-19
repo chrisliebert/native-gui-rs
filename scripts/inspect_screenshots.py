@@ -24,6 +24,7 @@ Usage::
     python scripts/inspect_screenshots.py --lane all
     python scripts/inspect_screenshots.py --lane windows --discard-unchanged
     python scripts/inspect_screenshots.py --lane macos --recollect --discard-unchanged
+    python scripts/inspect_screenshots.py --scratch --lane windows --example gui_widget_button
     python scripts/inspect_screenshots.py --self-test
     python scripts/inspect_screenshots.py --json
 """
@@ -323,10 +324,18 @@ def detect_frozen_showcase_steps(
 
 
 def audit_lane(
-    lane: str, discard_unchanged: bool = False
+    lane: str,
+    discard_unchanged: bool = False,
+    capture_root: Optional[Path] = None,
 ) -> Tuple[List[str], List[str], List[VisualRegressionFinding]]:
-    """Scan screenshot lane, discard unchanged, and identify defects."""
-    lane_dir = ROOT / "docs" / "screenshots" / lane
+    """Scan screenshot lane, discard unchanged, and identify defects.
+
+    `capture_root` is a scratch tree with the same layout as
+    `docs/screenshots/<lane>`. Fresh frames are read from there and compared
+    to the committed gallery. Scratch mode never checks files out of git.
+    """
+    canonical_dir = ROOT / "docs" / "screenshots" / lane
+    lane_dir = capture_root if capture_root is not None else canonical_dir
     if not lane_dir.is_dir():
         print(f"Directory not found: {lane_dir}", file=sys.stderr)
         return [], [], []
@@ -341,9 +350,11 @@ def audit_lane(
     changed_showcase_by_app: Dict[str, Set[Path]] = {}
 
     for p in png_files:
-        rel = p.relative_to(ROOT).as_posix()
-        is_showcase = "showcase" in p.relative_to(lane_dir).parts
-        head_im = get_head_image(p)
+        rel_under_lane = p.relative_to(lane_dir)
+        canonical = canonical_dir / rel_under_lane
+        rel = canonical.relative_to(ROOT).as_posix()
+        is_showcase = "showcase" in rel_under_lane.parts
+        head_im = get_head_image(canonical)
 
         if head_im is None:
             # Untracked file
@@ -367,7 +378,7 @@ def audit_lane(
 
         if identical:
             identical_reverted.append(rel)
-            if discard_unchanged:
+            if discard_unchanged and capture_root is None:
                 subprocess.run(["git", "checkout", "--", rel], cwd=str(ROOT), check=False)
         else:
             changed_kept.append(rel)
@@ -561,6 +572,14 @@ def main() -> int:
         help="Include showcase tour captures when recollecting",
     )
     parser.add_argument("--discard-unchanged", action="store_true", help="Revert frames whose client content is identical to HEAD")
+    parser.add_argument(
+        "--scratch",
+        action="store_true",
+        help=(
+            "Recollect into target/screenshot-review/<lane> and compare those frames "
+            "to the committed gallery. Does not modify docs/screenshots."
+        ),
+    )
     parser.add_argument("--json", action="store_true", help="Output findings as JSON")
     parser.add_argument("--self-test", action="store_true", help="Run fixture tests")
 
@@ -571,10 +590,18 @@ def main() -> int:
 
     lanes = ["windows", "linux", "macos", "web", "tui"] if args.lane == "all" else [args.lane]
 
+    scratch_roots: Dict[str, Path] = {}
+    if args.scratch:
+        args.recollect = True
     if args.recollect:
         for lane in lanes:
+            scratch_root = ROOT / "target" / "screenshot-review" / lane if args.scratch else None
+            if scratch_root is not None:
+                scratch_roots[lane] = scratch_root
             if lane == "windows":
                 cmd = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/capture_windows_screenshots.ps1", "-SkipBuild"]
+                if args.scratch:
+                    cmd.extend(["-OutputDir", str(scratch_root)])
                 if args.example:
                     cmd.extend(["-Example", ",".join(args.example)])
                 else:
@@ -582,14 +609,20 @@ def main() -> int:
                 subprocess.run(cmd, cwd=str(ROOT), check=True)
                 if args.showcase:
                     cmd_sc = ["powershell", "-ExecutionPolicy", "Bypass", "-File", "scripts/capture_windows_screenshots.ps1", "-Showcase", "-SkipBuild"]
+                    if args.scratch:
+                        cmd_sc.extend(["-OutputDir", str(scratch_root)])
                     subprocess.run(cmd_sc, cwd=str(ROOT), check=True)
             elif lane == "linux":
                 cmd = ["bash", "scripts/capture_linux_screenshots.sh"]
+                if args.scratch:
+                    cmd.extend(["--output-dir", str(scratch_root)])
                 if args.example:
                     cmd.extend(["--example", *args.example])
                 subprocess.run(cmd, cwd=str(ROOT), check=True)
             elif lane == "macos":
                 cmd = ["bash", "scripts/capture_macos_screenshots.sh", "--skip-build", "--allow-inactive"]
+                if args.scratch:
+                    cmd.extend(["--output-dir", str(scratch_root)])
                 if args.example:
                     cmd.extend(["--example", *args.example])
                 else:
@@ -597,7 +630,15 @@ def main() -> int:
                 subprocess.run(cmd, cwd=str(ROOT), check=True)
                 if args.showcase:
                     cmd_sc = ["bash", "scripts/capture_macos_screenshots.sh", "--showcase", "--skip-build", "--allow-inactive"]
+                    if args.scratch:
+                        cmd_sc.extend(["--output-dir", str(scratch_root)])
                     subprocess.run(cmd_sc, cwd=str(ROOT), check=True)
+            elif lane in ("tui", "web") and args.scratch:
+                print(
+                    f"--scratch does not recollect the {lane} lane; those capture scripts have no scratch output directory.",
+                    file=sys.stderr,
+                )
+                scratch_roots.pop(lane, None)
             elif lane == "tui":
                 cmd = ["bash", "scripts/capture_tui_screenshots.sh"]
                 subprocess.run(cmd, cwd=str(ROOT), check=True)
@@ -611,7 +652,11 @@ def main() -> int:
     lane_reports: Dict[str, Dict[str, Any]] = {}
 
     for lane in lanes:
-        identical, changed, findings = audit_lane(lane, discard_unchanged=args.discard_unchanged)
+        identical, changed, findings = audit_lane(
+            lane,
+            discard_unchanged=args.discard_unchanged,
+            capture_root=scratch_roots.get(lane),
+        )
         lane_reports[lane] = {
             "identical_count": len(identical),
             "changed_count": len(changed),

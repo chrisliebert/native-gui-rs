@@ -1328,10 +1328,13 @@ fn apply_button_alignment_style(hwnd: HWND, alignment: LabelAlignment) -> GuiRes
 
 fn render_label_text(hwnd: HWND, text: &str, width: i32, wrap: LabelWrap) -> GuiResult<String> {
     native_gui_core::backend_support::label_wrap::wrap_label_text(text, width, wrap, |candidate| {
-        // SAFETY: `hwnd` is the live label control being laid out; GDI selects its current font only for the duration of measurement.
-        unsafe { measure_text(hwnd, candidate) }
+        // A destroyed or unrealized control has no DC. Wrapping then keeps
+        // the text on one line instead of failing the whole update: the
+        // caller is often tearing the window down.
+        // SAFETY: `hwnd` is the label control being laid out; GDI selects its current font only for the duration of measurement.
+        Ok(unsafe { measure_text(hwnd, candidate) }
             .map(|(measured, _)| measured)
-            .ok_or_else(|| GuiError::Backend("failed to measure label text with GDI".to_owned()))
+            .unwrap_or(0))
     })
 }
 
@@ -2960,6 +2963,19 @@ impl Win32Backend {
         }
     }
 
+    /// Client size to report for a resize message.
+    ///
+    /// Prefers the live client rectangle. A posted `WM_SIZE` can describe an
+    /// older size (the 640×480 frame from `CreateWindowExW`) after the window
+    /// has already been given its real size. A minimized window reports an
+    /// empty client area, so the posted size is kept in that case.
+    fn live_resize_client(&self, hwnd: HWND, posted_w: i32, posted_h: i32) -> (i32, i32) {
+        match self.client_size(hwnd) {
+            Ok((width, height)) if width > 1 && height > 1 => (width, height),
+            _ => (posted_w, posted_h),
+        }
+    }
+
     #[allow(dead_code)]
     fn client_size(&self, hwnd: HWND) -> GuiResult<(i32, i32)> {
         // SAFETY: The HWND is live for this UI-thread query; output geometry/scroll structures are initialized locals writable through the synchronous call.
@@ -3053,6 +3069,100 @@ impl Win32Backend {
                 }
             }
         }
+    }
+
+    /// Main-axis size this widget still paints when the parent is too small.
+    ///
+    /// Leaves that cannot shrink report their text size. A container reports
+    /// the same measure of its children, so a button row is not given a
+    /// shorter slot than the buttons inside it.
+    fn unshrinkable_main(&self, widget_id: WidgetId, horizontal: bool) -> i32 {
+        let explicit = self.min_sizes.get(&widget_id).copied().unwrap_or((0, 0));
+        let explicit_main = if horizontal { explicit.0 } else { explicit.1 };
+        if explicit_main > 0 {
+            return explicit_main.max(1);
+        }
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return 1;
+        };
+        let kind = widget.kind;
+        let hwnd = widget.hwnd;
+        if !Self::is_layout_container(kind) {
+            if matches!(
+                kind,
+                WidgetKind::Button | WidgetKind::Label | WidgetKind::Toolbar
+            ) || (!horizontal && is_fixed_height_control(kind))
+            {
+                let (leaf_w, leaf_h) = self.leaf_size(widget);
+                return (if horizontal { leaf_w } else { leaf_h }).max(1);
+            }
+            return 1;
+        }
+        let children: Vec<WidgetId> = self
+            .child_order
+            .get(&widget_id)
+            .map(|ids| ids.clone())
+            .unwrap_or_default();
+        let along = self
+            .container_directions
+            .get(&widget_id)
+            .copied()
+            .unwrap_or(if self.is_split_pane(widget_id) {
+                ContainerDirection::Horizontal
+            } else {
+                ContainerDirection::Vertical
+            })
+            == ContainerDirection::Horizontal;
+        let scale = hwnd_layout_scale(hwnd);
+        let gap = logical_to_device(
+            self.container_gaps
+                .get(&widget_id)
+                .copied()
+                .unwrap_or(AUTO_LAYOUT_GAP)
+                .max(0),
+            scale,
+        );
+        let padding = logical_to_device(
+            self.container_paddings
+                .get(&widget_id)
+                .copied()
+                .unwrap_or(0)
+                .max(0),
+            scale,
+        );
+        let mut total = 0i32;
+        let mut count = 0i32;
+        for child in children {
+            if self.hidden_widgets.contains(&child) {
+                continue;
+            }
+            // Anchored children are positioned by the caller. They are not
+            // part of the flow the next sibling is placed against.
+            if self
+                .explicit_positions
+                .get(&child)
+                .is_some_and(|&(x, y)| x != 0 || y != 0)
+            {
+                continue;
+            }
+            let child_main = self.unshrinkable_main(child, horizontal);
+            if along == horizontal {
+                total = total.saturating_add(child_main);
+                count += 1;
+            } else {
+                total = total.max(child_main);
+                count = 1;
+            }
+        }
+        if count == 0 {
+            return 1;
+        }
+        let stacked = if along == horizontal {
+            total.saturating_add(gap.saturating_mul(count.saturating_sub(1)))
+        } else {
+            total
+        };
+        stacked.saturating_add(padding.saturating_mul(2)).max(1)
     }
 
     /// Natural size of a control: the kind's default size, grown to fit the
@@ -3693,12 +3803,22 @@ impl Win32Backend {
                 // carrying a `set_min_size` floor keeps at least that much.
                 // The main-axis fit below reconciles any overflow using the
                 // same floors.
-                let first_main = split_position(ratio, extent)
-                    .clamp(1, (extent - gap - 1).max(1))
-                    .max(floor_main(&planned[flow[0]]));
-                let second_main = (extent - gap - first_main)
-                    .max(1)
-                    .max(floor_main(&planned[flow[1]]));
+                let first_floor = floor_main(&planned[flow[0]]);
+                let second_floor = floor_main(&planned[flow[1]]);
+                // Both floors can be wider than the pane (a 200 px sidebar
+                // and a 300 px inspector in a restored frame). Keep each pane
+                // at its floor and let the extra hang past the parent, so the
+                // two rectangles stay disjoint instead of sharing pixels.
+                let (first_main, second_main) =
+                    if first_floor.saturating_add(gap).saturating_add(second_floor) > extent {
+                        (first_floor, second_floor)
+                    } else {
+                        let first_main = split_position(ratio, extent)
+                            .clamp(1, (extent - gap - 1).max(1))
+                            .max(first_floor);
+                        let second_main = (extent - gap - first_main).max(1).max(second_floor);
+                        (first_main, second_main)
+                    };
                 if horizontal {
                     planned[flow[0]].width = first_main;
                     planned[flow[1]].width = second_main;
@@ -3773,7 +3893,11 @@ impl Win32Backend {
                                 return (if horizontal { leaf_w } else { leaf_h }).max(1);
                             }
                         }
-                        1
+                        // A container used to shrink to 1 px while the controls
+                        // inside it kept their old size, so the next sibling
+                        // started underneath those controls. The floor is the
+                        // size of what it still paints.
+                        self.unshrinkable_main(child.id, horizontal)
                     };
                     let total: i32 = planned
                         .iter()
@@ -4300,6 +4424,72 @@ impl Win32Backend {
         Ok(true)
     }
 
+    /// True when two visible children of `parent_id` occupy the same pixels.
+    ///
+    /// A horizontal row of containers is otherwise left at the shared
+    /// layout's last placement. After a shrink those HWNDs can still be the
+    /// maximized size and paint on top of each other.
+    fn child_windows_overlap(&self, parent_id: WidgetId) -> bool {
+        let Some(parent) = self.widgets.get(&parent_id) else {
+            return false;
+        };
+        let parent_hwnd = parent.hwnd;
+        let children = self
+            .child_order
+            .get(&parent_id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let mut rects = Vec::new();
+        for child_id in children {
+            if self.hidden_widgets.contains(child_id) {
+                continue;
+            }
+            let Some(child) = self.widgets.get(child_id) else {
+                continue;
+            };
+            let mut rect = RECT::default();
+            // SAFETY: both HWNDs are widgets this backend created; the rect and point are local outputs of a synchronous UI-thread query.
+            let placed = unsafe {
+                if GetWindowRect(child.hwnd, &mut rect).is_err() {
+                    None
+                } else {
+                    let mut origin = POINT {
+                        x: rect.left,
+                        y: rect.top,
+                    };
+                    let _ = ScreenToClient(parent_hwnd, &mut origin);
+                    Some((
+                        origin.x,
+                        origin.y,
+                        rect.right - rect.left,
+                        rect.bottom - rect.top,
+                    ))
+                }
+            };
+            if let Some(placed) = placed {
+                rects.push(placed);
+            }
+        }
+        for i in 0..rects.len() {
+            for j in (i + 1)..rects.len() {
+                let (ax, ay, aw, ah) = rects[i];
+                let (bx, by, bw, bh) = rects[j];
+                if aw > 0
+                    && ah > 0
+                    && bw > 0
+                    && bh > 0
+                    && ax < bx + bw
+                    && bx < ax + aw
+                    && ay < by + bh
+                    && by < ay + ah
+                {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     /// Applies automatic layout to `parent_id` and all nested containers:
     /// plans the children inside the parent's current box, assigns their
     /// rects, then lays out nested containers inside the sizes they were just
@@ -4344,6 +4534,7 @@ impl Win32Backend {
                                 .get(child)
                                 .is_some_and(|widget| Self::is_layout_container(widget.kind)))
                 })
+                && !self.child_windows_overlap(parent_id)
             {
                 // The row itself is left alone, but a split pane in it still
                 // places its two panes by its divider ratio, which only the
@@ -9408,12 +9599,15 @@ impl Backend for Win32Backend {
             let (class_ptr, style, parent, x, y, width, height) = match spec.kind {
                 WidgetKind::Window => (
                     PCWSTR(self.class_name.as_ptr()),
-                    WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN,
+                    // Hidden until `show`. Secondary windows are built up
+                    // front and shown later; creating them visible flashes
+                    // every dialog on startup.
+                    WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                     HWND(null_mut()),
                     spec.position.map(|value| value.0).unwrap_or(CW_USEDEFAULT),
                     spec.position.map(|value| value.1).unwrap_or(CW_USEDEFAULT),
-                    640,
-                    480,
+                    spec.size.map(|(width, _)| width).unwrap_or(640),
+                    spec.size.map(|(_, height)| height).unwrap_or(480),
                 ),
                 WidgetKind::Container => (
                     PCWSTR(self.class_name.as_ptr()),
@@ -9940,23 +10134,35 @@ impl Backend for Win32Backend {
             }
 
             if spec.kind == WidgetKind::Window {
-                // The 640x480 default is in logical pixels like every
-                // other size the layout hands the backend, so grow it to the
-                // monitor's scale and remember the DPI the window starts at.
+                // The creation size above is the outer frame. Grow it so the
+                // client area is the requested logical size (or 640×480 when
+                // the spec leaves the size unset) at this monitor's scale.
+                // GTK applies `spec.size` as the content size; a fixed
+                // 640×480 outer frame dropped that request, including at 96 DPI.
                 let dpi = windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd).max(96);
                 self.window_dpis.insert(spec.id, dpi);
-                if dpi != 96 {
-                    let scale = f64::from(dpi) / 96.0;
-                    let _ = SetWindowPos(
-                        hwnd,
-                        Some(HWND(null_mut())),
-                        0,
-                        0,
-                        logical_to_device(640, scale),
-                        logical_to_device(480, scale),
-                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
-                    );
-                }
+                let scale = f64::from(dpi) / 96.0;
+                let (logical_w, logical_h) = spec.size.unwrap_or((640, 480));
+                let mut rect = RECT {
+                    left: 0,
+                    top: 0,
+                    right: logical_to_device(logical_w, scale),
+                    bottom: logical_to_device(logical_h, scale),
+                };
+                let style = WINDOW_STYLE(GetWindowLongPtrW(hwnd, GWL_STYLE) as u32);
+                let ex_style = WINDOW_EX_STYLE(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32);
+                let _ = windows::Win32::UI::HiDpi::AdjustWindowRectExForDpi(
+                    &mut rect, style, false, ex_style, dpi,
+                );
+                let _ = SetWindowPos(
+                    hwnd,
+                    Some(HWND(null_mut())),
+                    0,
+                    0,
+                    rect.right - rect.left,
+                    rect.bottom - rect.top,
+                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+                );
             }
 
             if spec.kind == WidgetKind::Label {
@@ -10933,6 +11139,18 @@ impl Backend for Win32Backend {
         };
         let hwnd = widget.hwnd;
         let kind = widget.kind;
+        // `WindowClosed` is delivered after `DestroyWindow`. Measuring the
+        // dead label with GDI fails, and that error used to abort the
+        // update on the way out.
+        // SAFETY: `hwnd` is the widget's stored handle; `IsWindow` only reads its validity.
+        if unsafe { !IsWindow(Some(hwnd)).as_bool() } {
+            if kind == WidgetKind::Label {
+                if let Some(state) = self.label_states.get_mut(&widget_id) {
+                    state.text = text.to_owned();
+                }
+            }
+            return Ok(());
+        }
         let text = match kind {
             #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea | WidgetKind::RichText => to_multiline_text(text),
@@ -14677,6 +14895,7 @@ impl Backend for Win32Backend {
             }
         }
         if kind == WidgetKind::Window {
+            // Created hidden. `ShowWindow(SW_SHOW)` is what displays it.
             // SAFETY: The target HWND is live on the UI thread; ShowWindow(SW_SHOW) displays it.
             unsafe {
                 let _ = ShowWindow(hwnd, SW_SHOW);
@@ -21512,8 +21731,13 @@ impl Win32Backend {
 
             if msg.message == WM_BRIDGED_RESIZE {
                 if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                    let width = msg.wParam.0 as i32;
-                    let height = msg.lParam.0 as i32;
+                    // The posted size can be older than the window: creation
+                    // posts the 640×480 `WM_SIZE`, then the requested size is
+                    // applied, and the pump can still be holding the first
+                    // message. Laying out at that stale size packs the UI
+                    // into the corner of the real client area.
+                    let (width, height) =
+                        self.live_resize_client(msg.hwnd, msg.wParam.0 as i32, msg.lParam.0 as i32);
                     // Automatic layout follows native resizes so auto-stacked
                     // children and content-sized containers stay correct.
                     let _ = self.reflow_from(widget_id);
@@ -21548,8 +21772,9 @@ impl Win32Backend {
 
             if msg.message == WM_SIZE {
                 if let Some((widget_id, _)) = self.find_widget_by_hwnd(msg.hwnd) {
-                    let width = (msg.lParam.0 as u32 & 0xFFFF) as i32;
-                    let height = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i32;
+                    let posted_w = (msg.lParam.0 as u32 & 0xFFFF) as i32;
+                    let posted_h = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i32;
+                    let (width, height) = self.live_resize_client(msg.hwnd, posted_w, posted_h);
                     // Automatic layout follows native resizes so auto-stacked
                     // children and content-sized containers stay correct.
                     let _ = self.reflow_from(widget_id);
@@ -27157,6 +27382,322 @@ mod tests {
         assert_eq!(after, new_width, "column follows the resized client width");
     }
 
+    /// A requested window size survives the creation-time resize message,
+    /// and a window stays hidden until `show`.
+    #[test]
+    fn requested_window_size_survives_the_creation_resize_message() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiStartupSize").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create_with(WidgetKind::Window, |spec| {
+                spec.size = Some((1440, 900));
+                spec.text = Some("Sized".to_string());
+            })
+            .expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.attach(window, column).expect("attach");
+        ui.set_layout_root(window).expect("layout root");
+        let dialog = ui
+            .create(WidgetKind::Window, Some("Dialog"))
+            .expect("dialog");
+        let dialog_hwnd = ui.backend().widgets.get(&dialog).expect("dialog").hwnd;
+        assert!(
+            // SAFETY: the dialog HWND is a window this backend just created.
+            unsafe { !IsWindowVisible(dialog_hwnd).as_bool() },
+            "a secondary window stays hidden until show"
+        );
+        ui.show(dialog).expect("show dialog");
+        assert!(
+            // SAFETY: the dialog HWND is a window this backend just created.
+            unsafe { IsWindowVisible(dialog_hwnd).as_bool() },
+            "show makes the window visible"
+        );
+
+        ui.show(window).expect("show");
+        for _ in 0..64 {
+            match ui.poll_event() {
+                Ok(None) => break,
+                Ok(Some(_)) => {}
+                Err(err) => panic!("poll failed: {err}"),
+            }
+        }
+
+        let window_hwnd = ui.backend().widgets.get(&window).expect("window").hwnd;
+        let (client_w, client_h) = ui.backend().client_size(window_hwnd).expect("client");
+        assert!(
+            client_w >= 1200 && client_h >= 700,
+            "window client stayed at the 640×480 creation size: {client_w}x{client_h}"
+        );
+
+        let mut msg = MSG::default();
+        msg.hwnd = window_hwnd;
+        msg.message = WM_BRIDGED_RESIZE;
+        msg.wParam = WPARAM(624);
+        msg.lParam = LPARAM(441);
+        // SAFETY: `msg` is a local message for a live window; the handler only reads it.
+        let event = unsafe { ui.backend_mut().map_message_to_event(&msg) };
+        let Some(event) = event else {
+            panic!("stale resize should still report the live client");
+        };
+        if let UiEvent::WindowResized { width, height, .. } = event {
+            assert!(
+                width >= 1200 && height >= 700,
+                "stale resize reported {width}x{height}"
+            );
+        } else {
+            panic!("expected WindowResized, got {event:?}");
+        }
+        ui.pre_dispatch(&event);
+        let mut column_rect = RECT::default();
+        let column_hwnd = ui.backend().widgets.get(&column).expect("column").hwnd;
+        // SAFETY: the column HWND is live; GetWindowRect writes a local RECT.
+        unsafe {
+            GetWindowRect(column_hwnd, &mut column_rect).expect("column rect");
+        }
+        let column_w = column_rect.right - column_rect.left;
+        assert!(
+            column_w + 80 >= client_w,
+            "column width {column_w} did not fill client {client_w}"
+        );
+
+        ui.remove(dialog).ok();
+        ui.remove(window).ok();
+    }
+
+    /// Closing the window destroys labels before the app can refresh them.
+    #[test]
+    fn set_text_on_a_destroyed_wrapped_label_does_not_error() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiDestroyedLabel").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("Gone")).expect("window");
+        let label = ui.create(WidgetKind::Label, Some("hello")).expect("label");
+        ui.set_label_wrap(label, LabelWrap::Word).expect("wrap");
+        ui.attach(window, label).expect("attach");
+        ui.show(window).expect("show");
+        let hwnd = ui.backend().widgets.get(&label).expect("label").hwnd;
+        // SAFETY: the label HWND is live until this call destroys it.
+        unsafe {
+            DestroyWindow(hwnd).expect("destroy label");
+        }
+        ui.set_text(label, "Slurm is not installed\non this computer")
+            .expect("destroyed label text update must not fail");
+        ui.remove(window).ok();
+    }
+
+    fn screen_rect(hwnd: HWND) -> RECT {
+        let mut rect = RECT::default();
+        // SAFETY: `hwnd` is a widget created by the calling test; GetWindowRect writes a local RECT.
+        unsafe {
+            GetWindowRect(hwnd, &mut rect).expect("GetWindowRect");
+        }
+        rect
+    }
+
+    fn rects_intersect(a: RECT, b: RECT) -> bool {
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+    }
+
+    fn hwnd_of(ui: &Ui<Win32Backend>, id: WidgetId) -> HWND {
+        ui.backend().widgets.get(&id).expect("widget").hwnd
+    }
+
+    /// Pump the resize bridge `SetWindowPos` posted so layout sees the new client.
+    fn pump_bridged_resize(ui: &mut Ui<Win32Backend>, window: WidgetId) {
+        let window_hwnd = hwnd_of(ui, window);
+        let mut msg = MSG::default();
+        // SAFETY: the window HWND is live; PeekMessageW removes one posted bridge message.
+        let bridged = unsafe {
+            PeekMessageW(
+                &mut msg,
+                Some(window_hwnd),
+                WM_BRIDGED_RESIZE,
+                WM_BRIDGED_RESIZE,
+                PM_REMOVE,
+            )
+        }
+        .as_bool();
+        if bridged {
+            // SAFETY: `msg` was just dequeued for this live window.
+            unsafe {
+                let _ = ui.backend_mut().map_message_to_event(&msg);
+            }
+        }
+    }
+
+    /// Shrinking a column of button rows must not stack those rows on top of each other.
+    #[test]
+    fn shrunk_button_rows_stay_disjoint() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiShrinkRows").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Shrink"))
+            .expect("window");
+        ui.set_size(window, 480, 360).expect("initial size");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("column direction");
+        ui.attach(window, column).expect("attach column");
+
+        let mut rows = Vec::new();
+        for name in ["Views", "Filters"] {
+            let row = ui.create(WidgetKind::Container, None).expect("row");
+            ui.set_container_direction(row, ContainerDirection::Horizontal)
+                .expect("row direction");
+            ui.attach(column, row).expect("attach row");
+            for label in [name, "Other"] {
+                let button = ui.create(WidgetKind::Button, Some(label)).expect("button");
+                ui.attach(row, button).expect("attach button");
+            }
+            rows.push(row);
+        }
+        let block = ui.create(WidgetKind::Container, None).expect("block");
+        ui.set_container_direction(block, ContainerDirection::Vertical)
+            .expect("block direction");
+        ui.attach(column, block).expect("attach block");
+        for label in ["One", "Two", "Three", "Four"] {
+            let button = ui.create(WidgetKind::Button, Some(label)).expect("button");
+            ui.attach(block, button).expect("attach block button");
+        }
+        ui.show(window).expect("show");
+
+        let window_hwnd = hwnd_of(&ui, window);
+        // SAFETY: the window HWND is live; SetWindowPos shrinks its outer frame.
+        unsafe {
+            SetWindowPos(
+                window_hwnd,
+                Some(HWND(null_mut())),
+                0,
+                0,
+                480,
+                160,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .expect("shrink window");
+        }
+        pump_bridged_resize(&mut ui, window);
+
+        let row_rects: Vec<RECT> = rows
+            .iter()
+            .copied()
+            .chain(std::iter::once(block))
+            .map(|id| screen_rect(hwnd_of(&ui, id)))
+            .collect();
+        for i in 0..row_rects.len() {
+            for j in (i + 1)..row_rects.len() {
+                assert!(
+                    !rects_intersect(row_rects[i], row_rects[j]),
+                    "button rows overlap after shrink: {:?} vs {:?}",
+                    row_rects[i],
+                    row_rects[j]
+                );
+            }
+        }
+        ui.remove(window).ok();
+    }
+
+    /// Labels that cannot shrink stay in separate rectangles when the row is too narrow.
+    #[test]
+    fn wide_label_row_stays_disjoint_when_shrunk() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiShrinkLabels").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Labels"))
+            .expect("window");
+        ui.set_size(window, 640, 200).expect("initial size");
+        let row = ui.create(WidgetKind::Container, None).expect("row");
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .expect("row direction");
+        ui.attach(window, row).expect("attach row");
+        let mut labels = Vec::new();
+        for text in ["Cluster status", "Running jobs", "Queue depth"] {
+            let label = ui.create(WidgetKind::Label, Some(text)).expect("label");
+            ui.attach(row, label).expect("attach label");
+            labels.push(label);
+        }
+        ui.show(window).expect("show");
+        let window_hwnd = hwnd_of(&ui, window);
+        // SAFETY: the window HWND is live; SetWindowPos narrows its outer frame.
+        unsafe {
+            SetWindowPos(
+                window_hwnd,
+                Some(HWND(null_mut())),
+                0,
+                0,
+                180,
+                200,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .expect("shrink window");
+        }
+        pump_bridged_resize(&mut ui, window);
+        let rects: Vec<RECT> = labels
+            .iter()
+            .copied()
+            .map(|id| screen_rect(hwnd_of(&ui, id)))
+            .collect();
+        for i in 0..rects.len() {
+            for j in (i + 1)..rects.len() {
+                assert!(
+                    !rects_intersect(rects[i], rects[j]),
+                    "labels overlap after shrink: {:?} vs {:?}",
+                    rects[i],
+                    rects[j]
+                );
+            }
+        }
+        ui.remove(window).ok();
+    }
+
+    /// Split panes keep their `set_min_size` floors in separate rectangles.
+    #[test]
+    fn split_pane_floors_stay_disjoint_when_they_exceed_the_pane() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiShrinkSplit").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Split"))
+            .expect("window");
+        ui.set_size(window, 800, 300).expect("initial size");
+        let split = ui.create(WidgetKind::SplitPane, None).expect("split");
+        ui.set_container_direction(split, ContainerDirection::Horizontal)
+            .expect("split direction");
+        ui.attach(window, split).expect("attach split");
+        let sidebar = ui.create(WidgetKind::Container, None).expect("sidebar");
+        let inspector = ui.create(WidgetKind::Container, None).expect("inspector");
+        ui.attach(split, sidebar).expect("attach sidebar");
+        ui.attach(split, inspector).expect("attach inspector");
+        ui.set_min_size(sidebar, 200, 40).expect("sidebar floor");
+        ui.set_min_size(inspector, 300, 40)
+            .expect("inspector floor");
+        ui.show(window).expect("show");
+        let window_hwnd = hwnd_of(&ui, window);
+        // SAFETY: the window HWND is live; SetWindowPos narrows it below both floors.
+        unsafe {
+            SetWindowPos(
+                window_hwnd,
+                Some(HWND(null_mut())),
+                0,
+                0,
+                280,
+                300,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .expect("shrink window");
+        }
+        pump_bridged_resize(&mut ui, window);
+        let sidebar_rect = screen_rect(hwnd_of(&ui, sidebar));
+        let inspector_rect = screen_rect(hwnd_of(&ui, inspector));
+        assert!(
+            !rects_intersect(sidebar_rect, inspector_rect),
+            "split panes overlap: {sidebar_rect:?} vs {inspector_rect:?}"
+        );
+        ui.remove(window).ok();
+    }
+
     /// Runtime evidence: a guarded window survives `WM_CLOSE` and
     /// reports `CloseRequested`; once the guard is lifted the same message
     /// destroys the window and reports `WindowClosed`.
@@ -28677,7 +29218,7 @@ mod tests {
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                SWP_NOMOVE | SWP_NOSIZE,
             );
         }
 
@@ -28764,6 +29305,22 @@ mod tests {
         // SAFETY: The native list/tree HWND and model remain live on the UI thread; item, row, and column indexes are checked against current model counts before use.
         unsafe {
             GetWindowRect(tree_hwnd, &mut tree_rect).expect("tree rect");
+        }
+        // The window is created hidden and only shown later, so an earlier
+        // topmost request can be covered again by the time the pointer is
+        // released. Raise it once more so `WindowFromPoint` hits this window.
+        // SAFETY: the window HWND is live; SetWindowPos only changes z-order.
+        unsafe {
+            use windows::Win32::UI::WindowsAndMessaging::HWND_TOPMOST;
+            let _ = SetWindowPos(
+                window_hwnd,
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE,
+            );
         }
         let mut point = POINT {
             x: tree_rect.left + 12,
