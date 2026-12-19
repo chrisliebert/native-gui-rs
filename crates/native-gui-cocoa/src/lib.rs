@@ -294,8 +294,8 @@ use native_gui_core::tray::{TrayIconId, TrayIconSpec};
 use native_gui_core::ui::{Backend, VulkanCanvasHandle};
 use native_gui_core::widgets::{
     AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, Color, ColumnSpec,
-    ContainerDirection, FileChooserMode, ImageFit, LabelAlignment, LabelWrap, TextRun, TreeItem,
-    WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ContainerDirection, ContainerWrap, FileChooserMode, ImageFit, LabelAlignment, LabelWrap,
+    TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 #[cfg(feature = "widgets-canvas")]
 use native_gui_core::widgets::{CanvasPrimitive, CanvasRect};
@@ -736,6 +736,15 @@ fn plan_flow(
     params: FlowParams,
     available: Option<(i32, i32)>,
 ) -> (Vec<(WidgetId, Frame)>, (i32, i32)) {
+    plan_flow_with_wrap(children, params, ContainerWrap::NoWrap, available)
+}
+
+fn plan_flow_with_wrap(
+    children: &[FlowChild],
+    params: FlowParams,
+    wrap: ContainerWrap,
+    available: Option<(i32, i32)>,
+) -> (Vec<(WidgetId, Frame)>, (i32, i32)) {
     let gap = params.gap.max(0);
     let padding = params.padding.max(0);
     let top = padding + params.top_inset.max(0);
@@ -779,7 +788,8 @@ fn plan_flow(
         let main_available = main(inner_width, inner_height);
         let gaps = gap * (flow.len() as i32 - 1).max(0);
         let total: i32 = flow.iter().map(|c| main(c.width, c.height)).sum::<i32>() + gaps;
-        if params.shrink && total > main_available && !flow.is_empty() {
+        let is_wrap = matches!(wrap, ContainerWrap::Wrap | ContainerWrap::WrapReverse);
+        if !is_wrap && params.shrink && total > main_available && !flow.is_empty() {
             let mut overflow = total - main_available;
             let base: i64 = flow
                 .iter()
@@ -841,28 +851,96 @@ fn plan_flow(
         }
     }
 
-    let mut cursor = if horizontal { padding } else { top };
+    let is_wrap = matches!(wrap, ContainerWrap::Wrap | ContainerWrap::WrapReverse);
     let mut content_width = 0;
     let mut content_height = 0;
     let mut placements = Vec::with_capacity(flow.len());
-    for child in &flow {
-        let (x, y) = if horizontal {
-            (cursor, top)
+    if is_wrap {
+        let mut cursor_x = padding;
+        let mut cursor_y = top;
+        let mut line_cross = 0;
+        let max_main = inner.map(|(w, h)| if horizontal { w } else { h }).unwrap_or(0);
+        let mut lines: Vec<(Vec<(WidgetId, i32, i32, i32, i32)>, i32)> = Vec::new();
+        let mut cur_line: Vec<(WidgetId, i32, i32, i32, i32)> = Vec::new();
+        for child in &flow {
+            if max_main > 0 {
+                if horizontal {
+                    if cursor_x + child.width > padding + max_main && cursor_x > padding {
+                        lines.push((std::mem::take(&mut cur_line), line_cross));
+                        cursor_x = padding;
+                        cursor_y += line_cross + gap;
+                        line_cross = 0;
+                    }
+                } else if cursor_y + child.height > top + max_main && cursor_y > top {
+                    lines.push((std::mem::take(&mut cur_line), line_cross));
+                    cursor_y = top;
+                    cursor_x += line_cross + gap;
+                    line_cross = 0;
+                }
+            }
+            cur_line.push((child.id, cursor_x, cursor_y, child.width, child.height));
+            if horizontal {
+                cursor_x += child.width + gap;
+                line_cross = line_cross.max(child.height);
+            } else {
+                cursor_y += child.height + gap;
+                line_cross = line_cross.max(child.width);
+            }
+        }
+        if !cur_line.is_empty() {
+            lines.push((cur_line, line_cross));
+        }
+        let total_cross: i32 = lines.iter().map(|(_, c)| *c).sum::<i32>()
+            + gap * (lines.len() as i32 - 1).max(0);
+        if wrap == ContainerWrap::WrapReverse {
+            let mut cross_cursor = if horizontal { top } else { padding };
+            let span = if horizontal {
+                inner.map(|(_, h)| h).unwrap_or(total_cross).max(total_cross)
+            } else {
+                inner.map(|(w, _)| w).unwrap_or(total_cross).max(total_cross)
+            };
+            for (items, lc) in lines {
+                let line_pos = (if horizontal { top } else { padding }) + span
+                    - (cross_cursor - if horizontal { top } else { padding })
+                    - lc;
+                for (id, x, y, w, h) in items {
+                    let (fx, fy) = if horizontal { (x, line_pos) } else { (line_pos, y) };
+                    content_width = content_width.max(fx + w);
+                    content_height = content_height.max(fy + h);
+                    placements.push((id, Frame { x: fx, y: fy, width: w, height: h }));
+                }
+                cross_cursor += lc + gap;
+            }
         } else {
-            (padding, cursor)
-        };
-        cursor += main(child.width, child.height) + gap;
-        content_width = content_width.max(x + child.width);
-        content_height = content_height.max(y + child.height);
-        placements.push((
-            child.id,
-            Frame {
-                x,
-                y,
-                width: child.width,
-                height: child.height,
-            },
-        ));
+            for (items, _) in lines {
+                for (id, x, y, w, h) in items {
+                    content_width = content_width.max(x + w);
+                    content_height = content_height.max(y + h);
+                    placements.push((id, Frame { x, y, width: w, height: h }));
+                }
+            }
+        }
+    } else {
+        let mut cursor = if horizontal { padding } else { top };
+        for child in &flow {
+            let (x, y) = if horizontal {
+                (cursor, top)
+            } else {
+                (padding, cursor)
+            };
+            cursor += main(child.width, child.height) + gap;
+            content_width = content_width.max(x + child.width);
+            content_height = content_height.max(y + child.height);
+            placements.push((
+                child.id,
+                Frame {
+                    x,
+                    y,
+                    width: child.width,
+                    height: child.height,
+                },
+            ));
+        }
     }
     for frame in children.iter().filter_map(|child| child.anchored) {
         content_width = content_width.max(frame.x + frame.width);
@@ -7707,7 +7785,17 @@ fn is_fixed_height_center_kind(kind: WidgetKind) -> bool {
             false
         }
     };
-    picker || matches!(kind, WidgetKind::Label) || text
+    let choice = {
+        #[cfg(feature = "widgets-choice")]
+        {
+            kind == WidgetKind::ComboBox
+        }
+        #[cfg(not(feature = "widgets-choice"))]
+        {
+            false
+        }
+    };
+    picker || choice || matches!(kind, WidgetKind::Label) || text
 }
 
 /// Computes the vertical-centering frame size and inset for a fixed-height
@@ -8089,8 +8177,9 @@ pub struct MacosBackend {
     min_sizes: HashMap<WidgetId, (i32, i32)>,
     /// Hidden non-window widgets; they leave the flow (Win32/GTK parity).
     hidden_widgets: HashSet<WidgetId>,
-    /// Flow direction/gap/padding of `Container`/`GroupBox` widgets.
+    /// Flow direction/wrap/gap/padding of `Container`/`GroupBox` widgets.
     container_directions: HashMap<WidgetId, ContainerDirection>,
+    container_wraps: HashMap<WidgetId, ContainerWrap>,
     container_gaps: HashMap<WidgetId, i32>,
     container_paddings: HashMap<WidgetId, i32>,
     /// First-pane share (0..=100) of `SplitPane` widgets.
@@ -8929,6 +9018,7 @@ impl MacosBackend {
                 min_sizes: HashMap::new(),
                 hidden_widgets: HashSet::new(),
                 container_directions: HashMap::new(),
+                container_wraps: HashMap::new(),
                 container_gaps: HashMap::new(),
                 container_paddings: HashMap::new(),
                 split_ratios: HashMap::new(),
@@ -9354,17 +9444,53 @@ impl MacosBackend {
         }
     }
 
+    fn has_scrolling_ancestor(&self, widget_id: WidgetId) -> bool {
+        let mut current = self.widgets.get(&widget_id).and_then(|e| e.parent);
+        let mut hops = 0;
+        while let Some(parent_id) = current {
+            if let Some(parent_entry) = self.widgets.get(&parent_id) {
+                if parent_entry.scroll_view.is_some()
+                    && (parent_entry.scroll_vertical || parent_entry.scroll_horizontal)
+                {
+                    return true;
+                }
+                current = parent_entry.parent;
+            } else {
+                break;
+            }
+            hops += 1;
+            if hops > 256 {
+                break;
+            }
+        }
+        false
+    }
+
     /// Box a flow parent offers its children: a window's content view, or
-    /// the parent's outer view (the viewport of a scrolling container).
+    /// the parent's outer view (the viewport content size of a scrolling container).
     fn flow_available(&self, parent: WidgetId) -> Option<(i32, i32)> {
         let entry = self.widgets.get(&parent)?;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
-            let target: id = if entry.kind == WidgetKind::Window {
-                msg_send![entry.view, contentView]
-            } else {
-                entry.outer_view()
-            };
+            if entry.kind == WidgetKind::Window {
+                let target: id = msg_send![entry.view, contentView];
+                if target == nil {
+                    return None;
+                }
+                let frame: NSRect = msg_send![target, frame];
+                return Some((
+                    (frame.size.width.round() as i32).max(1),
+                    (frame.size.height.round() as i32).max(1),
+                ));
+            }
+            if let Some(scroll_view) = entry.scroll_view {
+                let content_size: NSSize = msg_send![scroll_view, contentSize];
+                return Some((
+                    (content_size.width.round() as i32).max(1),
+                    (content_size.height.round() as i32).max(1),
+                ));
+            }
+            let target = entry.outer_view();
             if target == nil {
                 return None;
             }
@@ -9719,7 +9845,13 @@ impl MacosBackend {
             return;
         };
         let children = self.flow_children(parent);
-        let (placements, _) = plan_flow(&children, self.flow_params(parent), Some(available));
+        let wrap = self
+            .container_wraps
+            .get(&parent)
+            .copied()
+            .unwrap_or(ContainerWrap::NoWrap);
+        let (placements, _) =
+            plan_flow_with_wrap(&children, self.flow_params(parent), wrap, Some(available));
         for (child, frame) in placements {
             if let Some(entry) = self.widgets.get_mut(&child) {
                 entry.frame = frame;
@@ -13036,16 +13168,52 @@ impl MacosBackend {
 }
 
 impl native_gui_core::ui::TextMeasure for MacosBackend {
-    /// Measures text dimensions for Cocoa layout, returning `None` to delegate
-    /// to natural text measurement fallback (mirroring GTK and Win32).
+    /// Measures wrapped `Label` dimensions at the assigned width so `compute_layout`
+    /// sizes multi-line wrapped labels accurately instead of clipping to one line.
     fn measure_text(
         &self,
         widget_id: native_gui_core::widgets::WidgetId,
         known_dimensions: native_gui_core::layout::Size<Option<f32>>,
         available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
     ) -> Option<native_gui_core::layout::Size<f32>> {
-        let _ = (widget_id, known_dimensions, available_space);
-        None
+        let entry = self.widgets.get(&widget_id)?;
+        if entry.kind != WidgetKind::Label {
+            return None;
+        }
+        let width_logical = known_dimensions.width.or_else(|| match available_space.width {
+            native_gui_core::layout::AvailableSpace::Definite(w) if w > 0.0 => Some(w),
+            _ => None,
+        })?;
+        // SAFETY: AppKit stays on the main thread; entry.view is a live NSTextField and cell is its NSTextFieldCell.
+        unsafe {
+            let on_main: BOOL = msg_send![class!(NSThread), isMainThread];
+            if on_main != YES {
+                return None;
+            }
+            let cell: id = msg_send![entry.view, cell];
+            if cell == nil {
+                return None;
+            }
+            let wraps: BOOL = msg_send![cell, wraps];
+            if wraps != YES {
+                return None;
+            }
+            let bounds = NSRect::new(
+                NSPoint::new(0.0, 0.0),
+                NSSize::new(f64::from(width_logical.max(1.0)), 10000.0),
+            );
+            let fitted: NSSize = msg_send![cell, cellSizeForBounds: bounds];
+            let h = fitted
+                .height
+                .ceil()
+                .max(f64::from(default_size(WidgetKind::Label).1)) as f32;
+            let w = if known_dimensions.width.is_some() {
+                width_logical
+            } else {
+                0.0
+            };
+            Some(native_gui_core::layout::Size::new(w, h))
+        }
     }
 }
 
@@ -13165,6 +13333,9 @@ impl Backend for MacosBackend {
         if is_container_or_group {
             if let Some(direction) = spec.container_direction {
                 self.container_directions.insert(spec.id, direction);
+            }
+            if let Some(wrap) = spec.container_wrap {
+                self.container_wraps.insert(spec.id, wrap);
             }
             if let Some(gap) = spec.container_gap {
                 self.container_gaps.insert(spec.id, gap);
@@ -13599,6 +13770,9 @@ impl Backend for MacosBackend {
                 }
                 _ => return Err(GuiError::UnsupportedWidget("set_text")),
             }
+        }
+        if matches!(kind, WidgetKind::Label | WidgetKind::Button) {
+            self.reflow_from(widget_id);
         }
         Ok(())
     }
@@ -14326,6 +14500,9 @@ impl Backend for MacosBackend {
         if self.explicit_sizes.contains_key(&widget_id) {
             return Ok(());
         }
+        if self.has_scrolling_ancestor(widget_id) {
+            return Ok(());
+        }
         // Anchored widgets that were not asked to expand keep their natural
         // or minimum size. The shared layout pass otherwise stretches
         // TextInputs across the remaining row, flushing them to the window
@@ -14350,6 +14527,10 @@ impl Backend for MacosBackend {
         } else {
             height
         };
+        let is_scroll_container = self
+            .widgets
+            .get(&widget_id)
+            .is_some_and(|e| e.scroll_view.is_some() && (e.scroll_vertical || e.scroll_horizontal));
         let entry = self
             .widgets
             .get_mut(&widget_id)
@@ -14358,6 +14539,9 @@ impl Backend for MacosBackend {
         entry.frame.height = height;
         self.layout_managed.insert(widget_id);
         self.apply_frame(widget_id);
+        if is_scroll_container {
+            self.reflow_tree(widget_id);
+        }
         self.compact_toolbar_hosts(widget_id);
         if let Some(page_id) = self.enclosing_tab_page(widget_id) {
             self.fit_tab_page_subtree(page_id);
@@ -14978,19 +15162,18 @@ impl Backend for MacosBackend {
         if self.explicit_positions.contains(&widget_id) {
             return Ok(());
         }
+        if self.has_scrolling_ancestor(widget_id) {
+            return Ok(());
+        }
         if let Some(parent_id) = self.widgets.get(&widget_id).and_then(|e| e.parent) {
             if let Some(parent_entry) = self.widgets.get(&parent_id) {
-                if parent_entry.scroll_view.is_some()
-                    && (parent_entry.scroll_vertical || parent_entry.scroll_horizontal)
-                {
-                    return Ok(());
-                }
                 #[cfg(feature = "widgets-containers")]
                 if parent_entry.kind == WidgetKind::SplitPane
                     && self.explicit_sizes.contains_key(&widget_id)
                 {
                     return Ok(());
                 }
+                let _ = parent_entry;
             }
         }
         let entry = self
@@ -15459,6 +15642,14 @@ impl Backend for MacosBackend {
         Ok(())
     }
 
+    fn set_container_wrap(&mut self, widget_id: WidgetId, wrap: ContainerWrap) -> GuiResult<()> {
+        let entry = self.native(widget_id)?;
+        ensure_property(entry.kind, WidgetProperty::ContainerWrap)?;
+        self.container_wraps.insert(widget_id, wrap);
+        self.reflow_from(widget_id);
+        Ok(())
+    }
+
     fn set_container_scroll(
         &mut self,
         widget_id: WidgetId,
@@ -15857,6 +16048,7 @@ impl Backend for MacosBackend {
         self.min_sizes.remove(&widget_id);
         self.hidden_widgets.remove(&widget_id);
         self.container_directions.remove(&widget_id);
+        self.container_wraps.remove(&widget_id);
         self.container_gaps.remove(&widget_id);
         self.container_paddings.remove(&widget_id);
         self.split_ratios.remove(&widget_id);

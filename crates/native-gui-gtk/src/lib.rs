@@ -2338,8 +2338,16 @@ fn bounded_scroller_content_min_height(scroller: &gtk::ScrolledWindow, width_req
         return 0;
     };
     let min_width = child.measure(gtk::Orientation::Horizontal, -1).0;
-    let for_width = if width_request > 0 {
-        width_request.max(min_width)
+    let allocated_w = scroller.width();
+    let effective_width = if width_request > 0 {
+        width_request
+    } else if allocated_w > 0 {
+        allocated_w
+    } else {
+        -1
+    };
+    let for_width = if effective_width > 0 {
+        effective_width.max(min_width)
     } else {
         -1
     };

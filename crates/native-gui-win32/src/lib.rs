@@ -3124,6 +3124,72 @@ impl Win32Backend {
         false
     }
 
+    /// Whether any ancestor of `widget_id` is an active native-scrolling
+    /// container in `self.container_scrolls`.
+    fn has_native_scrolling_ancestor(&self, widget_id: WidgetId) -> bool {
+        let mut current = self.widget_parents.get(&widget_id).copied();
+        let mut hops = 0;
+        while let Some(parent) = current {
+            if self.container_scrolls.contains_key(&parent) {
+                return true;
+            }
+            hops += 1;
+            if hops > 256 {
+                break;
+            }
+            current = self.widget_parents.get(&parent).copied();
+        }
+        false
+    }
+
+    /// Whether `container_id` (or any nested container inside it) holds
+    /// controls whose native Win32 minimum height must not be crushed below
+    /// their measured container height (`TextInput`, `ComboBox`, or wrapped `Label`).
+    fn container_has_height_sensitive_content(&self, container_id: WidgetId) -> bool {
+        let mut stack = vec![container_id];
+        let mut visited = 0usize;
+        while let Some(id) = stack.pop() {
+            visited += 1;
+            if visited > 1024 {
+                break;
+            }
+            let Some(children) = self.child_order.get(&id) else {
+                continue;
+            };
+            for &child_id in children {
+                if self.hidden_widgets.contains(&child_id) {
+                    continue;
+                }
+                let Some(child) = self.widgets.get(&child_id) else {
+                    continue;
+                };
+                if Self::is_layout_container(child.kind) {
+                    if !self.container_scrolls.contains_key(&child_id) {
+                        stack.push(child_id);
+                    }
+                    continue;
+                }
+                #[cfg(feature = "widgets-text")]
+                if child.kind == WidgetKind::TextInput {
+                    return true;
+                }
+                #[cfg(feature = "widgets-choice")]
+                if child.kind == WidgetKind::ComboBox {
+                    return true;
+                }
+                if child.kind == WidgetKind::Label
+                    && self
+                        .label_states
+                        .get(&child_id)
+                        .is_some_and(|s| s.wrap != LabelWrap::None)
+                {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     /// Drops native scrolling from containers that ended up nested in a
     /// scrolling ancestor (the ancestor asked later, or the container was
     /// attached under it), restoring their plain frame.
@@ -3170,6 +3236,13 @@ impl Win32Backend {
         let explicit_main = if horizontal { explicit.0 } else { explicit.1 };
         if explicit_main > 0 {
             return explicit_main.max(1);
+        }
+        if self
+            .container_scrolls
+            .get(&widget_id)
+            .is_some_and(|&(v, h)| if horizontal { h } else { v })
+        {
+            return 1;
         }
         let Some(widget) = self.widgets.get(&widget_id) else {
             return 1;
@@ -3353,12 +3426,22 @@ impl Win32Backend {
             let font_metrics = unsafe { measure_text(widget.hwnd, "Ag") };
             let text_h = font_metrics.map(|(_, h)| h).unwrap_or(16);
             // SAFETY: The HWND is a live single-line EDIT on the UI thread.
-            let edit_min_h =
-                unsafe { single_line_edit_min_window_height(widget.hwnd) }.unwrap_or(0);
+            let edit_min_h = unsafe { single_line_edit_min_window_height(widget.hwnd) }.unwrap_or(0);
             let min_h = (text_h + (12.0 * dpi_scale).round() as i32)
                 .max((32.0 * dpi_scale).round() as i32)
                 .max(edit_min_h);
             height = height.max(min_h);
+            return (width, height);
+        }
+
+        #[cfg(feature = "widgets-choice")]
+        if widget.kind == WidgetKind::ComboBox {
+            // SAFETY: The HWND is a live COMBOBOX on the UI thread.
+            let combo_min_h = unsafe {
+                combo_box_min_window_height(widget.hwnd)
+            }
+            .unwrap_or(0);
+            height = height.max(combo_min_h);
             return (width, height);
         }
 
@@ -3617,25 +3700,53 @@ impl Win32Backend {
                     let is_image = false;
                     if Self::is_layout_container(widget.kind) || is_image {
                         width = core_width;
-                        #[cfg(feature = "widgets-containers")]
-                        if widget.kind == WidgetKind::GroupBox {
-                            // GroupBox reserves GROUPBOX_TITLE_INSET and child
-                            // flow gaps on Win32 that the shared flex box does
-                            // not include by default; never crush children out
-                            // of its frame.
+                        let child_wraps = Self::is_layout_container(widget.kind)
+                            && matches!(
+                                self.container_wraps.get(&child_id).copied(),
+                                Some(ContainerWrap::Wrap | ContainerWrap::WrapReverse)
+                            );
+                        if child_wraps {
+                            let wrap_box = child_box
+                                .map(|(_, avail_h)| (core_width.max(1), avail_h))
+                                .or(Some((core_width.max(1), i32::MAX / 4)));
+                            if let Ok((_, wrapped_h)) =
+                                self.preferred_size_constrained(child_id, wrap_box)
+                            {
+                                height = wrapped_h;
+                            }
                             height = height.max(core_height);
                         } else {
-                            height = core_height;
-                        }
-                        #[cfg(not(feature = "widgets-containers"))]
-                        {
-                            height = core_height;
+                            #[cfg(feature = "widgets-containers")]
+                            let is_group_box = widget.kind == WidgetKind::GroupBox;
+                            #[cfg(not(feature = "widgets-containers"))]
+                            let is_group_box = false;
+                            if is_group_box
+                                || (Self::is_layout_container(widget.kind)
+                                    && (self.has_native_scrolling_ancestor(child_id)
+                                        || self.container_has_height_sensitive_content(child_id)))
+                            {
+                                // GroupBox reserves title/gap insets, and containers
+                                // holding wrapped labels or native-height inputs
+                                // (`TextInput`, `ComboBox`) must not be crushed below
+                                // their measured Win32 content height.
+                                height = height.max(core_height);
+                            } else {
+                                height = core_height;
+                            }
                         }
                     } else if widget.kind == WidgetKind::Label
                         && !self.custom_fonts.contains_key(&child_id)
                         && !self.theme_font_points.contains_key(&child_id)
                     {
-                        height = core_height;
+                        let label_wraps = self
+                            .label_states
+                            .get(&child_id)
+                            .is_some_and(|state| state.wrap != LabelWrap::None);
+                        if label_wraps {
+                            height = height.max(core_height);
+                        } else {
+                            height = core_height;
+                        }
                     }
                 }
             }
@@ -3707,8 +3818,16 @@ impl Win32Backend {
             #[cfg(feature = "widgets-text")]
             let min_height = if widget.kind == WidgetKind::TextInput {
                 // SAFETY: `widget.hwnd` is a live single-line TextInput on the UI thread.
+                let edit_h = unsafe { single_line_edit_min_window_height(widget.hwnd) }.unwrap_or(0);
+                min_height.max(edit_h)
+            } else {
                 min_height
-                    .max(unsafe { single_line_edit_min_window_height(widget.hwnd) }.unwrap_or(0))
+            };
+            #[cfg(feature = "widgets-choice")]
+            let min_height = if widget.kind == WidgetKind::ComboBox {
+                // SAFETY: `widget.hwnd` is a live COMBOBOX on the UI thread.
+                let combo_h = unsafe { combo_box_min_window_height(widget.hwnd) }.unwrap_or(0);
+                min_height.max(combo_h)
             } else {
                 min_height
             };
@@ -3982,6 +4101,17 @@ impl Win32Backend {
                     // The shrink stage never takes a flow child below its
                     // `set_min_size` floor (at least 1 px).
                     let min_of = |child: &Planned| {
+                        let wraps_child = !horizontal
+                            && self.widgets.get(&child.id).is_some_and(|w| {
+                                Self::is_layout_container(w.kind)
+                                    && matches!(
+                                        self.container_wraps.get(&child.id).copied(),
+                                        Some(ContainerWrap::Wrap | ContainerWrap::WrapReverse)
+                                    )
+                            });
+                        if wraps_child {
+                            return child.height.max(child.min_height).max(1);
+                        }
                         let explicit_min = if horizontal {
                             child.min_width
                         } else {
@@ -4292,6 +4422,21 @@ impl Win32Backend {
             self.scrolling_flow_states.remove(&parent);
             self.last_visible_child_pos.remove(&parent);
         }
+        if self.has_native_scrolling_ancestor(widget_id) {
+            let mut cursor = self.widget_parents.get(&widget_id).copied();
+            let mut hops = 0;
+            while let Some(ancestor) = cursor {
+                if self.container_scrolls.contains_key(&ancestor) {
+                    break;
+                }
+                self.laid_out_containers.remove(&ancestor);
+                hops += 1;
+                if hops > 256 {
+                    break;
+                }
+                cursor = self.widget_parents.get(&ancestor).copied();
+            }
+        }
     }
 
     fn wrapped_label_min_height(&self, widget_id: WidgetId, hwnd: HWND, width: i32) -> Option<i32> {
@@ -4301,8 +4446,8 @@ impl Win32Backend {
         }
         let wrap_width = width.max(1);
         // SAFETY: `hwnd` is a live STATIC label on the UI thread.
-        let raw_h =
-            unsafe { measure_wrapped_label_size(hwnd, &state.text, wrap_width) }.map(|(_, h)| h);
+        let raw_h = unsafe { measure_wrapped_label_size(hwnd, &state.text, wrap_width) }
+            .map(|(_, h)| h);
         let rendered_h = render_label_text(hwnd, &state.text, wrap_width, state.wrap)
             .ok()
             .and_then(|rendered| {
@@ -9523,8 +9668,28 @@ impl native_gui_core::ui::TextMeasure for Win32Backend {
         known_dimensions: native_gui_core::layout::Size<Option<f32>>,
         available_space: native_gui_core::layout::Size<native_gui_core::layout::AvailableSpace>,
     ) -> Option<native_gui_core::layout::Size<f32>> {
-        let _ = (widget_id, known_dimensions, available_space);
-        None
+        let widget = self.widgets.get(&widget_id)?;
+        if widget.kind != WidgetKind::Label {
+            return None;
+        }
+        let state = self.label_states.get(&widget_id)?;
+        if state.wrap == LabelWrap::None {
+            return None;
+        }
+        let width_logical = known_dimensions.width.or_else(|| match available_space.width {
+            native_gui_core::layout::AvailableSpace::Definite(w) if w > 0.0 => Some(w),
+            _ => None,
+        })?;
+        let scale = hwnd_layout_scale(widget.hwnd);
+        let width_dev = logical_to_device(width_logical.round() as i32, scale).max(1);
+        let h_dev = self.wrapped_label_min_height(widget_id, widget.hwnd, width_dev)?;
+        let h_logical = device_to_logical_ceil(h_dev, scale).max(1) as f32;
+        let w_out = if known_dimensions.width.is_some() {
+            width_logical
+        } else {
+            0.0
+        };
+        Some(native_gui_core::layout::Size::new(w_out, h_logical))
     }
 }
 
@@ -11425,7 +11590,15 @@ impl Backend for Win32Backend {
                 .get_mut(&widget_id)
                 .expect("label state checked before native update")
                 .text = text.clone();
-            if self.custom_fonts.contains_key(&widget_id) || wrap != LabelWrap::None {
+            let in_wrapping_parent = self
+                .widget_parents
+                .get(&widget_id)
+                .and_then(|parent| self.container_wraps.get(parent).copied())
+                .is_some_and(|w| matches!(w, ContainerWrap::Wrap | ContainerWrap::WrapReverse));
+            if self.custom_fonts.contains_key(&widget_id)
+                || wrap != LabelWrap::None
+                || in_wrapping_parent
+            {
                 self.invalidate_flow_caches(widget_id);
                 let _ = self.reflow_from(widget_id);
             }
@@ -12699,6 +12872,13 @@ impl Backend for Win32Backend {
                 applied_height = applied_height.max(min_h);
             }
         }
+        #[cfg(feature = "widgets-choice")]
+        if widget.kind == WidgetKind::ComboBox {
+            // SAFETY: `widget.hwnd` is a live COMBOBOX on the UI thread.
+            if let Some(min_h) = unsafe { combo_box_min_window_height(widget.hwnd) } {
+                applied_height = applied_height.max(min_h);
+            }
+        }
         if widget.kind == WidgetKind::Label {
             if let Some(min_h) =
                 self.wrapped_label_min_height(widget_id, widget.hwnd, applied_width)
@@ -12789,19 +12969,16 @@ impl Backend for Win32Backend {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
+        let is_window_widget = widget.kind == WidgetKind::Window;
         if width <= 0 && height <= 0 {
             return Ok(());
         }
         if self.explicit_sizes.contains_key(&widget_id) {
             return Ok(());
         }
-        if self
-            .widget_parents
-            .get(&widget_id)
-            .is_some_and(|parent| self.container_scrolls.contains_key(parent))
-            || self.is_split_pane_child(widget_id)
-        {
-            // The native flow places children of a scrolling container or
+        if self.has_native_scrolling_ancestor(widget_id) || self.is_split_pane_child(widget_id) {
+            self.core_sizes.remove(&widget_id);
+            // The native flow places descendants of a scrolling container or
             // SplitPane (which owns its divider ratio and 8 px sash gap), but
             // it still needs to know which ones grow (a task list filling
             // its column); `layout_plan` reads these sizes.
@@ -12826,7 +13003,7 @@ impl Backend for Win32Backend {
             if changed {
                 self.invalidate_flow_caches(widget_id);
                 if let Some(&parent) = self.widget_parents.get(&widget_id) {
-                    self.reflow_children(parent)?;
+                    self.reflow_from(parent)?;
                 }
             }
             return Ok(());
@@ -12882,9 +13059,27 @@ impl Backend for Win32Backend {
             applied_width = applied_width.max(min_w);
             applied_height = applied_height.max(min_h);
         }
+        let wraps_container = Self::is_layout_container(widget.kind)
+            && matches!(
+                self.container_wraps.get(&widget_id).copied(),
+                Some(ContainerWrap::Wrap | ContainerWrap::WrapReverse)
+            );
         #[cfg(feature = "widgets-containers")]
-        if widget.kind == WidgetKind::GroupBox && !self.explicit_sizes.contains_key(&widget_id) {
-            if let Ok((_, (_, content_height))) = self.layout_plan(widget_id, None) {
+        let is_group_box = widget.kind == WidgetKind::GroupBox;
+        #[cfg(not(feature = "widgets-containers"))]
+        let is_group_box = false;
+        let height_sensitive_container = Self::is_layout_container(widget.kind)
+            && !self.container_scrolls.contains_key(&widget_id)
+            && (is_group_box
+                || wraps_container
+                || self.container_has_height_sensitive_content(widget_id));
+        if height_sensitive_container && !self.explicit_sizes.contains_key(&widget_id) {
+            let plan_box = if wraps_container {
+                Some((applied_width.max(1), i32::MAX / 4))
+            } else {
+                None
+            };
+            if let Ok((_, (_, content_height))) = self.layout_plan(widget_id, plan_box) {
                 applied_height = applied_height.max(content_height.max(1));
             }
         }
@@ -12892,6 +13087,13 @@ impl Backend for Win32Backend {
         if widget.kind == WidgetKind::TextInput {
             // SAFETY: `widget.hwnd` is a live single-line TextInput on the UI thread.
             if let Some(min_h) = unsafe { single_line_edit_min_window_height(widget.hwnd) } {
+                applied_height = applied_height.max(min_h);
+            }
+        }
+        #[cfg(feature = "widgets-choice")]
+        if widget.kind == WidgetKind::ComboBox {
+            // SAFETY: `widget.hwnd` is a live COMBOBOX on the UI thread.
+            if let Some(min_h) = unsafe { combo_box_min_window_height(widget.hwnd) } {
                 applied_height = applied_height.max(min_h);
             }
         }
@@ -12995,6 +13197,9 @@ impl Backend for Win32Backend {
             || resized_container
         {
             self.reflow_children(widget_id)?;
+        }
+        if applied_height > height && !is_window_widget {
+            self.reflow_from(widget_id)?;
         }
 
         if let Some(hwnd) = edit_hwnd {
@@ -14046,16 +14251,11 @@ impl Backend for Win32Backend {
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
-        // Children of a scrolling container or SplitPane are placed by the
+        // Descendants of a scrolling container or SplitPane are placed by the
         // native flow (at the current scroll offset or split ratio plus 8 px
         // sash gap); the shared layout has no scroll offset or native sash and
         // would overwrite them.
-        if self
-            .widget_parents
-            .get(&widget_id)
-            .is_some_and(|parent| self.container_scrolls.contains_key(parent))
-            || self.is_split_pane_child(widget_id)
-        {
+        if self.has_native_scrolling_ancestor(widget_id) || self.is_split_pane_child(widget_id) {
             return Ok(());
         }
         if self.explicit_positions.contains_key(&widget_id) {
@@ -23554,6 +23754,39 @@ unsafe fn single_line_edit_required_client_height(hwnd: HWND) -> Option<i32> {
 unsafe fn single_line_edit_min_window_height(hwnd: HWND) -> Option<i32> {
     // SAFETY: delegates to `single_line_edit_required_client_height` on the same live HWND.
     unsafe { single_line_edit_required_client_height(hwnd).map(|line| line + 2) }
+}
+
+/// Minimum outer closed window height for a `COMBOBOX` control (`CBS_DROPDOWNLIST`),
+/// preserving its native selection-box height across HiDPI scales so it never
+/// paints outside a crushed layout slot.
+///
+/// # Safety
+///
+/// `hwnd` must be a live `COMBOBOX` control on the UI thread.
+#[cfg(feature = "widgets-choice")]
+unsafe fn combo_box_min_window_height(hwnd: HWND) -> Option<i32> {
+    // SAFETY: `hwnd` is a live COMBOBOX control on the UI thread; COMBOBOXINFO and DC are local and cleaned up synchronously.
+    unsafe {
+        let mut info = windows::Win32::UI::Controls::COMBOBOXINFO {
+            cbSize: size_of::<windows::Win32::UI::Controls::COMBOBOXINFO>() as u32,
+            ..Default::default()
+        };
+        let info_h = if windows::Win32::UI::Controls::GetComboBoxInfo(hwnd, &mut info).is_ok() {
+            let item_h = (info.rcItem.bottom - info.rcItem.top).max(0);
+            let border = (info.rcItem.top * 2).max(6);
+            item_h + border
+        } else {
+            0
+        };
+        if info_h > 0 {
+            return Some(info_h);
+        }
+        let dpi_scale = f64::from(data_grid_window_dpi(hwnd).max(96)) / 96.0;
+        let font_h = measure_text(hwnd, "Ag")
+            .map(|(_, h)| h + (8.0 * dpi_scale).round().max(6.0) as i32)
+            .unwrap_or(0);
+        (font_h > 0).then_some(font_h)
+    }
 }
 
 #[cfg(feature = "widgets-text")]
@@ -39214,6 +39447,280 @@ mod tests {
                 client.bottom
             );
         }
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    #[cfg(all(feature = "widgets-text", feature = "widgets-choice"))]
+    fn issue_94_wrapped_toolbar_scroll_rows_and_wrapped_footer_stay_disjoint() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiIssue94Repro").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 94 Repro"))
+            .expect("window");
+        let root = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("root");
+        ui.set_container_padding(root, 12).expect("root pad");
+        ui.set_container_gap(root, 2).expect("root gap");
+        ui.attach(window, root).expect("attach root");
+
+        let toolbar = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .expect("toolbar");
+        ui.set_container_wrap(toolbar, ContainerWrap::Wrap)
+            .expect("wrap");
+        ui.set_min_size(toolbar, 0, 40).expect("toolbar min");
+        ui.set_container_padding(toolbar, 6).expect("pad");
+        ui.set_container_gap(toolbar, 8).expect("gap");
+        ui.attach(root, toolbar).expect("attach toolbar");
+
+        let tag = ui.create(WidgetKind::Label, Some(" TAG ")).expect("tag");
+        let mode = ui
+            .create_combo_box(&["Preset One", "Preset Two"])
+            .expect("mode");
+        let search = ui.create(WidgetKind::TextInput, None).expect("search");
+        ui.set_min_size(search, 200, 32).expect("search min");
+        ui.set_flex_grow(search, 1.0).expect("search flex");
+        let btn = ui.create(WidgetKind::Button, Some("Action")).expect("btn");
+        ui.set_min_size(btn, 0, 32).expect("btn min");
+        let status = ui.create(WidgetKind::Label, Some("OK")).expect("status");
+        for w in [tag, mode, search, btn, status] {
+            ui.attach(toolbar, w).expect("attach toolbar child");
+        }
+
+        let body = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("body");
+        ui.set_flex_grow(body, 1.0).expect("body flex");
+        ui.attach(root, body).expect("attach body");
+
+        let scroll = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("scroll");
+        ui.set_container_scroll(scroll, true, false)
+            .expect("scroll vertical");
+        ui.set_flex_grow(scroll, 1.0).expect("scroll flex");
+        ui.attach(body, scroll).expect("attach scroll");
+
+        let form = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("form");
+        ui.set_container_gap(form, 8).expect("form gap");
+        ui.attach(scroll, form).expect("attach form");
+
+        let right_aligned = ui
+            .create(WidgetKind::Label, Some("Right-aligned status"))
+            .expect("right_aligned");
+        ui.set_label_alignment(right_aligned, LabelAlignment::Right)
+            .expect("right align");
+        ui.attach(form, right_aligned).expect("attach right_aligned");
+
+        let mut rows = Vec::new();
+        let mut combos = Vec::new();
+        let mut inputs = Vec::new();
+        for (label, items) in [
+            ("Choice A", &["Option A1", "Option A2"][..]),
+            ("Choice B", &["Option B1", "Option B2"][..]),
+        ] {
+            let row = ui
+                .create_with(WidgetKind::Container, |s| {
+                    s.container_direction = Some(ContainerDirection::Vertical);
+                })
+                .expect("row");
+            ui.set_container_gap(row, 2).expect("row gap");
+            let cap = ui.create(WidgetKind::Label, Some(label)).expect("cap");
+            let combo = ui.create_combo_box(items).expect("combo");
+            ui.set_min_size(combo, 320, 0).expect("combo min");
+            ui.attach(row, cap).expect("attach cap");
+            ui.attach(row, combo).expect("attach combo");
+            ui.attach(form, row).expect("attach row");
+            rows.push((row, combo));
+            combos.push(combo);
+        }
+
+        let check = ui
+            .create(WidgetKind::Checkbox, Some("Enable sample option"))
+            .expect("cb");
+        ui.attach(form, check).expect("attach cb");
+
+        for i in 1..=5 {
+            let row = ui
+                .create_with(WidgetKind::Container, |s| {
+                    s.container_direction = Some(ContainerDirection::Vertical);
+                })
+                .expect("row");
+            ui.set_container_gap(row, 2).expect("row gap");
+            let cap = ui
+                .create(WidgetKind::Label, Some(&format!("Field {i}")))
+                .expect("cap");
+            let input = ui.create(WidgetKind::TextInput, None).expect("input");
+            ui.set_min_size(input, 320, 0).expect("input min");
+            ui.attach(row, cap).expect("attach cap");
+            ui.attach(row, input).expect("attach input");
+            ui.attach(form, row).expect("attach row");
+            rows.push((row, input));
+            inputs.push(input);
+        }
+
+        let footer_label = ui
+            .create(
+                WidgetKind::Label,
+                Some("Line one of a multi-line wrapped label\nLine two of the wrapped label must stay fully visible and never overlap actions"),
+            )
+            .expect("footer_label");
+        ui.set_label_wrap(footer_label, LabelWrap::Word)
+            .expect("footer wrap");
+        ui.attach(root, footer_label).expect("attach footer");
+
+        let actions = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .expect("actions");
+        ui.set_container_gap(actions, 8).expect("actions gap");
+        let cancel = ui.create(WidgetKind::Button, Some("Cancel")).expect("cancel");
+        let ok = ui.create(WidgetKind::Button, Some("OK")).expect("ok");
+        ui.attach(actions, cancel).expect("attach cancel");
+        ui.attach(actions, ok).expect("attach ok");
+        ui.attach(root, actions).expect("attach actions");
+
+        ui.set_min_size(root, 860, 520).expect("root min");
+        ui.set_size(window, 860, 520).expect("size");
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+
+        let rect_of = |ui: &Ui<Win32Backend>, id: WidgetId| -> RECT {
+            let hwnd = ui.backend().widgets.get(&id).expect("widget").hwnd;
+            let mut rect = RECT::default();
+            // SAFETY: `hwnd` is a live backend HWND on the UI thread.
+            unsafe { GetWindowRect(hwnd, &mut rect).expect("GetWindowRect") };
+            rect
+        };
+        let toolbar_before = rect_of(&ui, toolbar);
+
+        ui.set_text(
+            status,
+            "Updated status label after show that wraps onto row two of the toolbar",
+        )
+        .expect("set_text status");
+        ui.compute_layout_if_dirty();
+        for _ in 0..5 {
+            let _ = ui.poll_event();
+        }
+
+        let root_r = rect_of(&ui, root);
+        let toolbar_r = rect_of(&ui, toolbar);
+        let status_r = rect_of(&ui, status);
+        let body_r = rect_of(&ui, body);
+        let footer_r = rect_of(&ui, footer_label);
+        let actions_r = rect_of(&ui, actions);
+
+        assert!(
+            toolbar_r.bottom - toolbar_r.top > toolbar_before.bottom - toolbar_before.top,
+            "wrapped toolbar must grow taller after set_text: before={toolbar_before:?}, after={toolbar_r:?}"
+        );
+        assert!(
+            status_r.bottom <= toolbar_r.bottom,
+            "wrapped status label ({status_r:?}) must stay inside toolbar ({toolbar_r:?})"
+        );
+        assert!(
+            toolbar_r.bottom <= body_r.top,
+            "wrapped toolbar ({toolbar_r:?}) must not overlap body ({body_r:?})"
+        );
+
+        // Scrollable form rows and controls keep native heights and stay disjoint.
+        let mut prev_row_bottom = i32::MIN;
+        for (row, field) in &rows {
+            let row_r = rect_of(&ui, *row);
+            let field_r = rect_of(&ui, *field);
+            assert!(
+                row_r.bottom >= field_r.bottom,
+                "row ({row_r:?}) crushed shorter than child field ({field_r:?})"
+            );
+            assert!(
+                row_r.top >= prev_row_bottom,
+                "scrollable row ({row_r:?}) overlaps previous row bottom {prev_row_bottom}"
+            );
+            prev_row_bottom = row_r.bottom;
+        }
+        for combo in &combos {
+            let hwnd = ui.backend().widgets.get(combo).expect("combo").hwnd;
+            // SAFETY: `hwnd` is a live COMBOBOX on the UI thread.
+            let min_h = unsafe { combo_box_min_window_height(hwnd) }.expect("combo min h");
+            let r = rect_of(&ui, *combo);
+            assert!(
+                r.bottom - r.top >= min_h,
+                "ComboBox height ({}) below native min ({min_h})",
+                r.bottom - r.top
+            );
+        }
+        for input in &inputs {
+            let hwnd = ui.backend().widgets.get(input).expect("input").hwnd;
+            // SAFETY: `hwnd` is a live TextInput on the UI thread.
+            let min_h = unsafe { single_line_edit_min_window_height(hwnd) }.expect("edit min h");
+            let r = rect_of(&ui, *input);
+            assert!(
+                r.bottom - r.top >= min_h,
+                "TextInput height ({}) below native min ({min_h})",
+                r.bottom - r.top
+            );
+        }
+
+        // Scrollbar inset: right-aligned label inside scroll must not extend under WS_VSCROLL.
+        let scroll_hwnd = ui.backend().widgets.get(&scroll).expect("scroll").hwnd;
+        let mut scroll_client = RECT::default();
+        let mut scroll_right_pt = POINT::default();
+        // SAFETY: `scroll_hwnd` is live on the UI thread; ClientToScreen converts client to screen.
+        unsafe {
+            GetClientRect(scroll_hwnd, &mut scroll_client).expect("GetClientRect");
+            scroll_right_pt.x = scroll_client.right;
+            scroll_right_pt.y = scroll_client.top;
+            let _ = windows::Win32::Graphics::Gdi::ClientToScreen(
+                scroll_hwnd,
+                &mut scroll_right_pt,
+            );
+        }
+        let right_r = rect_of(&ui, right_aligned);
+        assert!(
+            right_r.right <= scroll_right_pt.x,
+            "right-aligned child ({right_r:?}) overlaps scroll client right edge ({} / {scroll_client:?})",
+            scroll_right_pt.x
+        );
+
+        // Wrapped footer label and actions remain inside root without overlap.
+        let footer_hwnd = ui.backend().widgets.get(&footer_label).expect("footer").hwnd;
+        let footer_w = (footer_r.right - footer_r.left).max(1);
+        let expected_footer_h = ui
+            .backend()
+            .wrapped_label_min_height(footer_label, footer_hwnd, footer_w)
+            .expect("footer wrapped h");
+        assert!(
+            footer_r.bottom - footer_r.top >= expected_footer_h,
+            "footer height ({}) < wrapped min ({expected_footer_h})",
+            footer_r.bottom - footer_r.top
+        );
+        assert!(
+            footer_r.bottom <= actions_r.top,
+            "footer ({footer_r:?}) overlaps actions ({actions_r:?})"
+        );
+        assert!(
+            actions_r.bottom <= root_r.bottom,
+            "actions ({actions_r:?}) pushed past root bottom ({root_r:?})"
+        );
 
         ui.remove(window).ok();
     }

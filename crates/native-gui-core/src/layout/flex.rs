@@ -74,20 +74,46 @@ pub fn compute_flex(
     children: &[(LayoutNodeId, Style, Size<f32>)],
     content_origin: Point<f32>,
 ) -> GuiResult<Vec<(LayoutNodeId, LayoutRect)>> {
+    compute_flex_with_scroll(
+        container_style,
+        container_inner,
+        available_space,
+        children,
+        content_origin,
+        false,
+        false,
+    )
+}
+
+/// Computes flex layout with optional scroll-axis non-shrinking along the
+/// container's main or cross axis.
+pub(crate) fn compute_flex_with_scroll(
+    container_style: &Style,
+    container_inner: Size<f32>,
+    available_space: Size<AvailableSpace>,
+    children: &[(LayoutNodeId, Style, Size<f32>)],
+    content_origin: Point<f32>,
+    scroll_main: bool,
+    scroll_cross: bool,
+) -> GuiResult<Vec<(LayoutNodeId, LayoutRect)>> {
     match container_style.flex_wrap {
-        FlexWrap::NoWrap => compute_single_line_flex(
+        FlexWrap::NoWrap => compute_single_line_flex_with_scroll(
             container_style,
             container_inner,
             available_space,
             children,
             content_origin,
+            scroll_main,
+            scroll_cross,
         ),
-        FlexWrap::Wrap | FlexWrap::WrapReverse => compute_multi_line_flex(
+        FlexWrap::Wrap | FlexWrap::WrapReverse => compute_multi_line_flex_with_scroll(
             container_style,
             container_inner,
             available_space,
             children,
             content_origin,
+            scroll_main,
+            scroll_cross,
         ),
     }
 }
@@ -99,6 +125,26 @@ pub fn compute_single_line_flex(
     available_space: Size<AvailableSpace>,
     children: &[(LayoutNodeId, Style, Size<f32>)],
     content_origin: Point<f32>,
+) -> GuiResult<Vec<(LayoutNodeId, LayoutRect)>> {
+    compute_single_line_flex_with_scroll(
+        container_style,
+        container_inner,
+        available_space,
+        children,
+        content_origin,
+        false,
+        false,
+    )
+}
+
+fn compute_single_line_flex_with_scroll(
+    container_style: &Style,
+    container_inner: Size<f32>,
+    available_space: Size<AvailableSpace>,
+    children: &[(LayoutNodeId, Style, Size<f32>)],
+    content_origin: Point<f32>,
+    scroll_main: bool,
+    scroll_cross: bool,
 ) -> GuiResult<Vec<(LayoutNodeId, LayoutRect)>> {
     if children.is_empty() {
         return Ok(Vec::new());
@@ -114,12 +160,14 @@ pub fn compute_single_line_flex(
                 active.push(item.clone());
             }
         }
-        let active_placements = compute_single_line_flex(
+        let active_placements = compute_single_line_flex_with_scroll(
             container_style,
             container_inner,
             available_space,
             &active,
             content_origin,
+            scroll_main,
+            scroll_cross,
         )?;
         let mut active_iter = active_placements.into_iter();
         let mut results = Vec::with_capacity(children.len());
@@ -209,7 +257,7 @@ pub fn compute_single_line_flex(
     }
 
     // 2. Iterative grow / shrink resolution
-    resolve_flexible_lengths(&mut items, inner_main, gap_main);
+    resolve_flexible_lengths(&mut items, inner_main, gap_main, !scroll_main);
 
     // 3. Cross-axis sizing
     resolve_cross_axis_sizes(
@@ -218,6 +266,7 @@ pub fn compute_single_line_flex(
         inner_cross,
         is_row,
         available_space,
+        scroll_cross,
     );
 
     // 4. Main-axis positioning and alignment
@@ -243,6 +292,26 @@ pub fn compute_multi_line_flex(
     children: &[(LayoutNodeId, Style, Size<f32>)],
     content_origin: Point<f32>,
 ) -> GuiResult<Vec<(LayoutNodeId, LayoutRect)>> {
+    compute_multi_line_flex_with_scroll(
+        container_style,
+        container_inner,
+        available_space,
+        children,
+        content_origin,
+        false,
+        false,
+    )
+}
+
+fn compute_multi_line_flex_with_scroll(
+    container_style: &Style,
+    container_inner: Size<f32>,
+    available_space: Size<AvailableSpace>,
+    children: &[(LayoutNodeId, Style, Size<f32>)],
+    content_origin: Point<f32>,
+    scroll_main: bool,
+    scroll_cross: bool,
+) -> GuiResult<Vec<(LayoutNodeId, LayoutRect)>> {
     if children.is_empty() {
         return Ok(Vec::new());
     }
@@ -257,12 +326,14 @@ pub fn compute_multi_line_flex(
                 active.push(item.clone());
             }
         }
-        let active_placements = compute_multi_line_flex(
+        let active_placements = compute_multi_line_flex_with_scroll(
             container_style,
             container_inner,
             available_space,
             &active,
             content_origin,
+            scroll_main,
+            scroll_cross,
         )?;
         let mut active_iter = active_placements.into_iter();
         let mut results = Vec::with_capacity(children.len());
@@ -423,7 +494,7 @@ pub fn compute_multi_line_flex(
     let mut line_cross_sizes = Vec::with_capacity(num_lines);
 
     for line in &mut lines {
-        resolve_flexible_lengths(line, inner_main, gap_main);
+        resolve_flexible_lengths(line, inner_main, gap_main, !scroll_main);
 
         // Determine item cross sizes and find max outer cross size of the line
         let mut max_line_cross = 0.0f32;
@@ -771,7 +842,12 @@ fn resolve_cross_constraints(style: &Style, inner_cross: f32, is_row: bool) -> (
     }
 }
 
-fn resolve_flexible_lengths(items: &mut [FlexItem], inner_main: f32, gap_main: f32) {
+fn resolve_flexible_lengths(
+    items: &mut [FlexItem],
+    inner_main: f32,
+    gap_main: f32,
+    allow_shrink: bool,
+) {
     let count = items.len();
     if count == 0 {
         return;
@@ -824,7 +900,7 @@ fn resolve_flexible_lengths(items: &mut [FlexItem], inner_main: f32, gap_main: f
                 break;
             }
         }
-    } else if free_space < -STRICT_TOLERANCE_PX {
+    } else if allow_shrink && free_space < -STRICT_TOLERANCE_PX {
         // SHRINK
         let mut overflow = -free_space;
 
@@ -884,6 +960,7 @@ fn resolve_cross_axis_sizes(
     inner_cross: f32,
     is_row: bool,
     available_space: Size<AvailableSpace>,
+    scroll_cross: bool,
 ) {
     for item in items.iter_mut() {
         let cross_dim = if is_row {
@@ -924,7 +1001,16 @@ fn resolve_cross_axis_sizes(
             } else {
                 item.margin.left + item.margin.right
             };
-            let stretched = (inner_cross - margin_cross).max(0.0);
+            let hypo_cross = if is_row {
+                item.hypothetical.height
+            } else {
+                item.hypothetical.width
+            };
+            let stretched = if scroll_cross {
+                (inner_cross - margin_cross).max(hypo_cross).max(0.0)
+            } else {
+                (inner_cross - margin_cross).max(0.0)
+            };
             item.target_cross = BoxConstraints::clamp_dimension(
                 stretched,
                 Some(item.min_cross),

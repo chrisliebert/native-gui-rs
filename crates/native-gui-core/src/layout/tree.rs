@@ -102,6 +102,8 @@ pub struct LayoutNode {
     style: Style,
     parent: Option<LayoutNodeId>,
     children: Vec<LayoutNodeId>,
+    scroll_vertical: bool,
+    scroll_horizontal: bool,
     revision: u64,
     style_revision: u64,
     measurement_revision: u64,
@@ -231,6 +233,8 @@ impl LayoutTree {
             style,
             parent: None,
             children: Vec::new(),
+            scroll_vertical: false,
+            scroll_horizontal: false,
             revision: 1,
             style_revision: 1,
             measurement_revision: 1,
@@ -388,6 +392,26 @@ impl LayoutTree {
         n.revision += 1;
         self.propagate_dirty(node);
         self.metrics.style_updates += 1;
+        Ok(())
+    }
+
+    /// Sets scroll flags for a layout node so flex passes do not shrink
+    /// overflow content along the scrolling axis.
+    pub fn set_scroll(
+        &mut self,
+        node: LayoutNodeId,
+        vertical: bool,
+        horizontal: bool,
+    ) -> GuiResult<()> {
+        self.validate_node_id(node)?;
+        let n = self.slots[node.index].node.as_mut().unwrap();
+        if n.scroll_vertical != vertical || n.scroll_horizontal != horizontal {
+            n.scroll_vertical = vertical;
+            n.scroll_horizontal = horizontal;
+            n.style_revision += 1;
+            n.revision += 1;
+            self.propagate_dirty(node);
+        }
         Ok(())
     }
 
@@ -646,6 +670,7 @@ impl LayoutTree {
         node_id: LayoutNodeId,
         along_width: bool,
         available_main: Option<f32>,
+        available_cross: Option<f32>,
         measure_fn: &mut F,
         depth: usize,
     ) -> GuiResult<f32>
@@ -680,11 +705,30 @@ impl LayoutTree {
         if let Some(px) = length(pick(&style.size)) {
             return Ok(clamp(px));
         }
+        let padding = |value: LengthPercentage| match value {
+            LengthPercentage::Length(px) => px.max(0.0),
+            LengthPercentage::Percent(_) => 0.0,
+        };
+        let pad = if along_width {
+            padding(style.padding.left) + padding(style.padding.right)
+        } else {
+            padding(style.padding.top) + padding(style.padding.bottom)
+        };
+        let scrolls_axis = if along_width {
+            node.scroll_horizontal
+        } else {
+            node.scroll_vertical
+        };
+        if scrolls_axis && style.flex_grow > 0.0 {
+            return Ok(clamp(pad));
+        }
         let content = if node.children.is_empty() {
+            let known_w = if !along_width { available_cross } else { None };
+            let avail_w = known_w.map_or(AvailableSpace::MaxContent, AvailableSpace::Definite);
             let measured = measure_fn(
                 node_id,
-                Size::new(None, None),
-                Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent),
+                Size::new(known_w, None),
+                Size::new(avail_w, AvailableSpace::MaxContent),
             );
             measured.map_or(
                 0.0,
@@ -707,6 +751,17 @@ impl LayoutTree {
             let mut count = 0usize;
             let is_wrapping = !along_main && style.flex_wrap != FlexWrap::NoWrap;
             let mut child_extents = Vec::new();
+            let child_cross_avail = if !along_width {
+                let inner_w = match style.size.width {
+                    Dimension::Length(w) => Some(w.max(0.0)),
+                    _ => available_cross,
+                };
+                inner_w.map(|w| {
+                    (w - padding(style.padding.left) - padding(style.padding.right)).max(0.0)
+                })
+            } else {
+                None
+            };
 
             for &child in &node.children {
                 let child_node = self.node(child)?;
@@ -720,9 +775,21 @@ impl LayoutTree {
                 } else {
                     lp(child_node.style.margin.top) + lp(child_node.style.margin.bottom)
                 };
-                let extent =
-                    self.intrinsic_extent(child, along_width, None, measure_fn, depth + 1)?
-                        + margins;
+                let child_known_w = if !along_width {
+                    let margin_w =
+                        lp(child_node.style.margin.left) + lp(child_node.style.margin.right);
+                    child_cross_avail.map(|w| (w - margin_w).max(0.0))
+                } else {
+                    None
+                };
+                let extent = self.intrinsic_extent(
+                    child,
+                    along_width,
+                    None,
+                    child_known_w,
+                    measure_fn,
+                    depth + 1,
+                )? + margins;
                 total += extent;
                 largest = largest.max(extent);
                 count += 1;
@@ -733,9 +800,14 @@ impl LayoutTree {
                     } else {
                         lp(child_node.style.margin.top) + lp(child_node.style.margin.bottom)
                     };
-                    let child_main =
-                        self.intrinsic_extent(child, is_row, None, measure_fn, depth + 1)?
-                            + main_margins;
+                    let child_main = self.intrinsic_extent(
+                        child,
+                        is_row,
+                        None,
+                        None,
+                        measure_fn,
+                        depth + 1,
+                    )? + main_margins;
                     child_extents.push((child_main, extent));
                 }
             }
@@ -839,15 +911,6 @@ impl LayoutTree {
             } else {
                 largest
             }
-        };
-        let padding = |value: LengthPercentage| match value {
-            LengthPercentage::Length(px) => px.max(0.0),
-            LengthPercentage::Percent(_) => 0.0,
-        };
-        let pad = if along_width {
-            padding(style.padding.left) + padding(style.padding.right)
-        } else {
-            padding(style.padding.top) + padding(style.padding.bottom)
         };
         Ok(clamp(content + pad))
     }
@@ -1058,10 +1121,23 @@ impl LayoutTree {
                                 _ => None,
                             }
                         };
+                        let available_cross = if !parent_is_row {
+                            match inner_avail.width {
+                                AvailableSpace::Definite(pw) => {
+                                    let margin_w = lp_margin(child_style.margin.left)
+                                        + lp_margin(child_style.margin.right);
+                                    Some((pw - margin_w).max(0.0))
+                                }
+                                _ => None,
+                            }
+                        } else {
+                            None
+                        };
                         let extent = self.intrinsic_extent(
                             child_id,
                             parent_is_row,
                             available_main,
+                            available_cross,
                             measure_fn,
                             depth + 1,
                         )?;
@@ -1154,12 +1230,23 @@ impl LayoutTree {
                         content_origin,
                     )?
                 } else {
-                    crate::layout::flex::compute_flex(
+                    let is_row = matches!(
+                        n.style.flex_direction,
+                        crate::layout::FlexDirection::Row
+                            | crate::layout::FlexDirection::RowReverse
+                    );
+                    let scroll_main =
+                        (is_row && n.scroll_horizontal) || (!is_row && n.scroll_vertical);
+                    let scroll_cross =
+                        (is_row && n.scroll_vertical) || (!is_row && n.scroll_horizontal);
+                    crate::layout::flex::compute_flex_with_scroll(
                         &n.style,
                         inner_content_size,
                         inner_avail,
                         &child_info,
                         content_origin,
+                        scroll_main,
+                        scroll_cross,
                     )?
                 }
             };
