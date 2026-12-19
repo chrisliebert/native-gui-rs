@@ -12439,4 +12439,2876 @@ mod tests {
         // Insert-at-index, then a clamped append past the end.
         let second = ui
             .insert_menu_item_with_shortcut(menu, 1, "Open", Some("Ctrl+O"))
-... [truncated for diff preview]
+            .expect("insert with shortcut");
+        let tail = ui
+            .insert_menu_item(menu, 99, "Quit")
+            .expect("an index past the end appends");
+        assert_eq!(
+            ui.backend().menus.get(&menu).cloned(),
+            Some(vec![first, second, recent_slot, tail]),
+            "bookkeeping and the recorded lane order agree"
+        );
+        assert_eq!(
+            ui.backend().menu_shortcuts.get(&second).map(String::as_str),
+            Some("Ctrl+O")
+        );
+
+        // Removal drops the row, its label, and its callback everywhere.
+        ui.on_menu_item_selected(second, || {}).expect("callback");
+        assert!(ui.on_menu_item_selected.contains_key(&second));
+        ui.remove_menu_item(second).expect("remove should succeed");
+        assert_eq!(
+            ui.backend().menus.get(&menu).cloned(),
+            Some(vec![first, recent_slot, tail])
+        );
+        assert!(!ui.backend().menu_item_text.contains_key(&second));
+        assert!(!ui.on_menu_item_selected.contains_key(&second));
+
+        // Detaching a submenu drops its slot and orphaned rows.
+        let recent_item = ui
+            .add_menu_item(MenuId(recent.0), "notes.txt")
+            .expect("submenu item");
+        ui.remove_submenu(recent).expect("remove submenu");
+        assert_eq!(
+            ui.backend().menus.get(&menu).cloned(),
+            Some(vec![first, tail]),
+            "the parent loses the submenu slot"
+        );
+        assert!(!ui.backend().menus.contains_key(&MenuId(recent.0)));
+        assert!(!ui.backend().menu_item_text.contains_key(&recent_item));
+        assert!(!ui.menu_parents.contains_key(&recent));
+
+        // Validation: unknown ids and root menus are typed errors.
+        assert!(ui.set_menu_item_text(MenuItemId(9_999), "x").is_err());
+        assert!(ui.remove_menu_item(MenuItemId(9_999)).is_err());
+        assert!(ui.insert_menu_item(MenuId(9_999), 0, "x").is_err());
+        let err = ui
+            .remove_submenu(menu)
+            .expect_err("a root menu has no parent to detach from");
+        assert!(
+            matches!(&err, GuiError::Backend(message) if message.contains("Submenu not found")),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn wait_event_returns_pushed_events_in_order() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Main"))
+            .expect("window should be created");
+
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: window });
+
+        assert_eq!(
+            ui.wait_event().expect("wait should succeed"),
+            UiEvent::Clicked { widget_id: window }
+        );
+        // The mock backend blocks until an event is pushed; pushing a second
+        // event and waiting for it must return exactly that event.
+        ui.backend_mut()
+            .push_event(UiEvent::WindowClosed { widget_id: window });
+        assert_eq!(
+            ui.wait_event().expect("wait should succeed"),
+            UiEvent::WindowClosed { widget_id: window }
+        );
+    }
+
+    #[test]
+    fn activated_event_dispatches_to_handler_with_index() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Main"))
+            .expect("window should be created");
+
+        let mut seen: Vec<UiEvent> = Vec::new();
+        ui.backend_mut().push_event(UiEvent::Activated {
+            widget_id: window,
+            index: Some(2),
+        });
+        ui.dispatch_events(|event| seen.push(event))
+            .expect("event dispatch should succeed");
+        assert_eq!(
+            seen,
+            vec![UiEvent::Activated {
+                widget_id: window,
+                index: Some(2),
+            }]
+        );
+    }
+
+    #[test]
+    #[cfg(all(feature = "async", feature = "widgets-range"))]
+    fn task_proxy_applies_queued_mutations_in_fifo_order() {
+        use crate::async_ui::TaskDrainReport;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("start"))
+            .expect("label should be created");
+        let progress = ui
+            .create(WidgetKind::ProgressBar, None)
+            .expect("progress bar should be created");
+        let data_list = ui
+            .create(WidgetKind::DataList, None)
+            .expect("data list should be created");
+        let grid = ui
+            .create(WidgetKind::DataGrid, None)
+            .expect("data grid should be created");
+        let proxy = ui.task_proxy();
+
+        let token = proxy.start_task();
+        proxy.set_text(label, "first").expect("post");
+        proxy.set_value(progress, 25).expect("post");
+        proxy
+            .set_data_list_items(data_list, ["Alpha".to_owned(), "Beta".to_owned()])
+            .expect("post");
+        proxy
+            .set_data_grid_rows(grid, [vec!["A1".to_owned(), "A2".to_owned()]])
+            .expect("post");
+        proxy.set_text(label, "second").expect("post");
+        proxy.progress(&token, 25.0).expect("post");
+
+        // Nothing is applied until the UI thread drains.
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("start")
+        );
+        assert_eq!(ui.widget(progress).and_then(|spec| spec.value), None);
+        assert!(ui
+            .widget(data_list)
+            .map(|spec| spec.data_list_items.clone())
+            .unwrap_or_default()
+            .is_empty());
+        assert!(ui
+            .widget(grid)
+            .map(|spec| spec.data_grid_rows.clone())
+            .unwrap_or_default()
+            .is_empty());
+
+        let report = ui.drain_task_commands();
+        assert_eq!(
+            report,
+            TaskDrainReport {
+                applied: 6,
+                rejected: 0,
+            }
+        );
+        // FIFO: the later SetText wins.
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("second")
+        );
+        assert_eq!(ui.widget(progress).and_then(|spec| spec.value), Some(25));
+        assert_eq!(
+            ui.widget(data_list)
+                .map(|spec| spec.data_list_items.clone())
+                .unwrap_or_default(),
+            vec!["Alpha".to_owned(), "Beta".to_owned()]
+        );
+        assert_eq!(
+            ui.widget(grid)
+                .map(|spec| spec.data_grid_rows.as_ref().clone())
+                .unwrap_or_default(),
+            vec![vec!["A1".to_owned(), "A2".to_owned()]]
+        );
+
+        let event = ui.poll_event().expect("poll").expect("task event");
+        assert_eq!(
+            event,
+            UiEvent::Task(TaskEvent::Progress {
+                task: token.id(),
+                value: 25.0,
+            })
+        );
+        assert!(ui.poll_event().expect("poll").is_none());
+    }
+
+    #[test]
+    #[cfg(feature = "async")]
+    fn wait_event_applies_commands_and_wakes_on_a_worker_post() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("idle"))
+            .expect("label should be created");
+        let proxy = ui.task_proxy();
+        let token = proxy.start_task();
+
+        let worker_proxy = proxy.clone();
+        let worker_token = token.clone();
+        let worker = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            worker_proxy.set_text(label, "from worker").expect("post");
+            worker_proxy.finish(&worker_token).expect("post");
+        });
+
+        // Blocks first (nothing queued yet), then wakes on the worker post
+        // without leaking the internal wake marker.
+        let event = ui.wait_event().expect("wait");
+        assert_eq!(
+            event,
+            UiEvent::Task(TaskEvent::Finished { task: token.id() })
+        );
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("from worker")
+        );
+        worker.join().expect("worker should join");
+    }
+
+    #[test]
+    #[cfg(feature = "async")]
+    fn wake_marker_never_reaches_dispatch_handlers() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Main"))
+            .expect("window should be created");
+        let proxy = ui.task_proxy();
+        let token = proxy.start_task();
+        proxy.finish(&token).expect("post");
+        ui.backend_mut()
+            .push_event(UiEvent::Clicked { widget_id: window });
+
+        let mut seen = Vec::new();
+        let count = ui
+            .dispatch_events(|event| seen.push(event))
+            .expect("dispatch should succeed");
+
+        assert_eq!(count, 2);
+        assert_eq!(
+            seen,
+            vec![
+                UiEvent::Task(TaskEvent::Finished { task: token.id() }),
+                UiEvent::Clicked { widget_id: window },
+            ]
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "async")]
+    fn drain_rejects_commands_for_removed_widgets() {
+        use crate::async_ui::{TaskAbortReason, TaskCommandKind, TaskDrainReport};
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("alive"))
+            .expect("label should be created");
+        let doomed = ui
+            .create(WidgetKind::Label, Some("doomed"))
+            .expect("label should be created");
+        let proxy = ui.task_proxy();
+
+        ui.remove(doomed).expect("remove should succeed");
+        proxy.set_text(doomed, "ghost").expect("post");
+        proxy.set_text(label, "kept").expect("post");
+
+        let report = ui.drain_task_commands();
+        assert_eq!(
+            report,
+            TaskDrainReport {
+                applied: 1,
+                rejected: 1,
+            }
+        );
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.as_deref()),
+            Some("kept")
+        );
+        assert!(ui.widget(doomed).is_none());
+
+        // The rejection is never silent - the aborted
+        // command surfaces as a dead-letter event instead.
+        let event = ui.poll_event().expect("poll").expect("abort event");
+        assert_eq!(
+            event,
+            UiEvent::Task(TaskEvent::Aborted {
+                widget_id: doomed,
+                command: TaskCommandKind::SetText,
+                reason: TaskAbortReason::WidgetRemoved,
+            })
+        );
+        assert!(
+            ui.poll_event().expect("poll").is_none(),
+            "exactly one dead-letter event per aborted command"
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "async")]
+    fn drain_reports_live_refusals_and_keeps_aborts_in_post_order() {
+        use crate::async_ui::{TaskAbortReason, TaskCommandKind, TaskDrainReport};
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("plain"))
+            .expect("label should be created");
+        let doomed = ui
+            .create(WidgetKind::Label, Some("doomed"))
+            .expect("label should be created");
+        let proxy = ui.task_proxy();
+        let token = proxy.start_task();
+
+        // A live target refuses `set_checked` on a Label; a tombstoned target
+        // refuses the final commit; the completion token follows both.
+        proxy.set_checked(label, true).expect("post");
+        ui.remove(doomed).expect("remove should succeed");
+        proxy.set_text(doomed, "final").expect("post");
+        proxy
+            .finish_lossless(&token, std::time::Duration::from_secs(1))
+            .expect("post");
+
+        let report = ui.drain_task_commands();
+        assert_eq!(
+            report,
+            TaskDrainReport {
+                applied: 1,
+                rejected: 2,
+            }
+        );
+        assert_eq!(ui.widget(label).and_then(|spec| spec.checked), None);
+
+        // Post order: live refusal, tombstone, lifecycle token - nothing is
+        // dropped or reordered.
+        let events: Vec<UiEvent> = std::iter::from_fn(|| ui.poll_event().expect("poll")).collect();
+        assert_eq!(
+            events,
+            vec![
+                UiEvent::Task(TaskEvent::Aborted {
+                    widget_id: label,
+                    command: TaskCommandKind::SetChecked,
+                    reason: TaskAbortReason::Refused(GuiError::UnsupportedWidget("set_checked")),
+                }),
+                UiEvent::Task(TaskEvent::Aborted {
+                    widget_id: doomed,
+                    command: TaskCommandKind::SetText,
+                    reason: TaskAbortReason::WidgetRemoved,
+                }),
+                UiEvent::Task(TaskEvent::Finished { task: token.id() }),
+            ]
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "async")]
+    fn overflowing_task_queue_is_reported_and_recovers() {
+        use crate::async_ui::TaskSendError;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui
+            .create(WidgetKind::Label, Some("x"))
+            .expect("label should be created");
+        let proxy = ui.task_proxy();
+        assert_eq!(proxy.capacity(), DEFAULT_TASK_QUEUE_CAPACITY);
+
+        for _ in 0..DEFAULT_TASK_QUEUE_CAPACITY {
+            proxy.set_text(label, "queued").expect("post within bound");
+        }
+        assert_eq!(proxy.set_text(label, "overflow"), Err(TaskSendError::Full));
+
+        let report = ui.drain_task_commands();
+        assert_eq!(report.applied, DEFAULT_TASK_QUEUE_CAPACITY);
+        assert_eq!(report.rejected, 0);
+
+        proxy
+            .set_text(label, "after drain")
+            .expect("post after drain");
+        assert_eq!(ui.drain_task_commands().applied, 1);
+    }
+
+    #[test]
+    #[cfg(feature = "async")]
+    fn posts_fail_closed_after_the_ui_is_dropped() {
+        use crate::async_ui::TaskSendError;
+
+        let proxy = {
+            let backend = MockBackend::default();
+            let mut ui = Ui::new(backend);
+            ui.create(WidgetKind::Label, None).expect("label");
+            ui.task_proxy()
+        };
+
+        assert_eq!(
+            proxy.set_text(WidgetId(1), "late"),
+            Err(TaskSendError::Closed)
+        );
+    }
+
+    #[test]
+    fn set_file_drop_target_updates_spec_and_backend() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("DropWindow")).unwrap();
+        assert!(!ui.widget(window).unwrap().file_drop_target);
+        assert!(!ui.backend().created.get(&window).unwrap().file_drop_target);
+
+        ui.set_file_drop_target(window, true).unwrap();
+        assert!(ui.widget(window).unwrap().file_drop_target);
+        assert!(ui.backend().created.get(&window).unwrap().file_drop_target);
+
+        ui.set_file_drop_target(window, false).unwrap();
+        assert!(!ui.widget(window).unwrap().file_drop_target);
+        assert!(!ui.backend().created.get(&window).unwrap().file_drop_target);
+
+        let err = ui.set_file_drop_target(WidgetId(9999), true).unwrap_err();
+        assert_eq!(err, GuiError::WidgetNotFound(9999));
+    }
+
+    #[test]
+    fn set_file_drop_target_refusal_preserves_spec_and_backend_state() {
+        let backend = CustomMeasuringBackend {
+            reject_file_drop: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("DropWindow")).unwrap();
+
+        assert_eq!(
+            ui.set_file_drop_target(window, true),
+            Err(GuiError::UnsupportedCapability("drag_file_drop".to_owned()))
+        );
+        assert!(!ui.widget(window).unwrap().file_drop_target);
+        assert!(!ui.backend().created.get(&window).unwrap().file_drop_target);
+
+        ui.backend_mut().reject_file_drop = false;
+        ui.set_file_drop_target(window, true).unwrap();
+        assert!(ui.widget(window).unwrap().file_drop_target);
+        assert!(ui.backend().created.get(&window).unwrap().file_drop_target);
+    }
+
+    #[test]
+    fn files_dropped_event_dispatches_paths() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Main")).unwrap();
+        let mut seen = Vec::new();
+        let paths = vec![
+            "/home/user/doc.txt".to_string(),
+            "/home/user/img.png".to_string(),
+        ];
+
+        ui.backend_mut().push_event(UiEvent::FilesDropped {
+            widget_id: window,
+            paths: paths.clone(),
+        });
+
+        ui.dispatch_events(|event| seen.push(event)).unwrap();
+        assert_eq!(
+            seen,
+            vec![UiEvent::FilesDropped {
+                widget_id: window,
+                paths,
+            }]
+        );
+    }
+
+    /// helper: every parent link points at a live widget, no
+    /// link is self-referential, and walking a parent chain always terminates
+    /// inside the live set (strict acyclic forest, single parentage).
+    fn assert_acyclic_parentage(ui: &Ui<MockBackend>) {
+        for (id, spec) in &ui.widgets {
+            let Some(parent) = spec.parent else {
+                continue;
+            };
+            assert_ne!(parent, *id, "widget {id:?} is its own parent");
+            assert!(
+                ui.widgets.contains_key(&parent),
+                "widget {id:?} points at removed parent {parent:?}"
+            );
+            let mut hops = 0usize;
+            let mut cursor = Some(parent);
+            while let Some(current) = cursor {
+                hops += 1;
+                assert!(
+                    hops <= ui.widgets.len(),
+                    "parent chain from {id:?} does not terminate (cycle)"
+                );
+                cursor = ui.widgets.get(&current).and_then(|spec| spec.parent);
+            }
+        }
+    }
+
+    /// Helper: the adjacency index is exactly the parent-link view -
+    /// one entry per parented widget, no duplicates, no stale ids, no empty
+    /// parent keys.
+    fn assert_children_index_matches_links(ui: &Ui<MockBackend>) {
+        use std::collections::BTreeMap;
+
+        let total: usize = ui.children_index.values().map(Vec::len).sum();
+        let parented = ui
+            .widgets
+            .values()
+            .filter(|spec| spec.parent.is_some())
+            .count();
+        assert_eq!(
+            total, parented,
+            "the index must hold exactly one entry per parented widget"
+        );
+
+        let mut from_links: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+        for (id, spec) in &ui.widgets {
+            if let Some(parent) = spec.parent {
+                from_links.entry(parent.0).or_default().push(id.0);
+            }
+        }
+        for children in from_links.values_mut() {
+            children.sort_unstable();
+        }
+
+        let mut from_index: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+        for (parent, children) in &ui.children_index {
+            assert!(
+                !children.is_empty(),
+                "parent key {parent:?} left in the index with no children"
+            );
+            let mut ids = Vec::with_capacity(children.len());
+            for child in children {
+                assert!(
+                    ui.widgets.contains_key(child),
+                    "stale {child:?} under {parent:?} in the index"
+                );
+                assert_eq!(
+                    ui.widgets.get(child).and_then(|spec| spec.parent),
+                    Some(*parent),
+                    "index edge {parent:?} -> {child:?} contradicts the parent link"
+                );
+                ids.push(child.0);
+            }
+            ids.sort_unstable();
+            ids.dedup();
+            assert_eq!(
+                ids.len(),
+                children.len(),
+                "duplicate child entries under {parent:?}"
+            );
+            from_index.insert(parent.0, ids);
+        }
+
+        assert_eq!(
+            from_index, from_links,
+            "children_index disagrees with the parent-link view"
+        );
+    }
+
+    /// helper: the shared map and the Mock's native record
+    /// describe the same widget set, and every spec compares equal to its
+    /// native record (the Mock lane's spec-native coherence invariant).
+    fn assert_mock_mirror_is_exact(ui: &Ui<MockBackend>) {
+        assert_eq!(
+            ui.widgets.len(),
+            ui.backend().created.len(),
+            "shared and native widget sets diverged"
+        );
+        for (id, spec) in &ui.widgets {
+            let native = ui
+                .backend()
+                .created
+                .get(id)
+                .unwrap_or_else(|| panic!("no native record for {id:?}"));
+            assert_eq!(
+                spec, native,
+                "shared spec and native record differ for {id:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn attach_and_reparent_reject_self_and_cycles_without_mutation() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+        let container = ui.create(WidgetKind::Container, None).unwrap();
+        let label = ui.create(WidgetKind::Label, Some("Leaf")).unwrap();
+        ui.attach(window, container).unwrap();
+        ui.attach(container, label).unwrap();
+        assert_mock_mirror_is_exact(&ui);
+
+        // Self-parentage is a one-node cycle and must be refused.
+        assert!(ui.attach(window, window).is_err(), "self-attach refused");
+        assert!(
+            ui.reparent(window, window).is_err(),
+            "self-reparent refused"
+        );
+
+        // Attaching an ancestor beneath a descendant closes a cycle.
+        assert!(
+            ui.attach(label, container).is_err(),
+            "upward attach refused"
+        );
+        assert!(
+            ui.attach(container, window).is_err(),
+            "upward attach refused"
+        );
+        assert!(
+            ui.reparent(window, label).is_err(),
+            "cycle reparent refused"
+        );
+
+        // Refusals are transactional: the previous edges are untouched.
+        assert_eq!(ui.widget(window).unwrap().parent, None);
+        assert_eq!(ui.widget(container).unwrap().parent, Some(window));
+        assert_eq!(ui.widget(label).unwrap().parent, Some(container));
+
+        // Unknown ids fail before any mutation as well.
+        assert_eq!(
+            ui.attach(WidgetId(9001), label),
+            Err(GuiError::WidgetNotFound(9001))
+        );
+        assert_eq!(
+            ui.attach(window, WidgetId(9001)),
+            Err(GuiError::WidgetNotFound(9001))
+        );
+
+        // A legal cross-branch move still works after all the refusals.
+        let other = ui.create(WidgetKind::Container, None).unwrap();
+        ui.attach(window, other).unwrap();
+        ui.reparent(label, other).expect("legal reparent");
+        assert_eq!(ui.widget(label).unwrap().parent, Some(other));
+
+        assert_acyclic_parentage(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
+
+    #[test]
+    fn remove_cascades_the_subtree_and_never_reuses_ids() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+        let left = ui.create(WidgetKind::Container, None).unwrap();
+        let right = ui.create(WidgetKind::Container, None).unwrap();
+        let leaf_a = ui.create(WidgetKind::Label, Some("A")).unwrap();
+        let leaf_b = ui.create(WidgetKind::Label, Some("B")).unwrap();
+        let leaf_c = ui.create(WidgetKind::Label, Some("C")).unwrap();
+        ui.attach(window, left).unwrap();
+        ui.attach(window, right).unwrap();
+        ui.attach(left, leaf_a).unwrap();
+        ui.attach(left, leaf_b).unwrap();
+        ui.attach(right, leaf_c).unwrap();
+        ui.show(left).unwrap();
+
+        ui.remove(left).expect("cascade removal");
+        for gone in [left, leaf_a, leaf_b] {
+            assert!(ui.widget(gone).is_none(), "{gone:?} must be removed");
+            assert!(
+                !ui.backend().created.contains_key(&gone),
+                "{gone:?} must leave the native record"
+            );
+            assert_eq!(ui.remove(gone), Err(GuiError::WidgetNotFound(gone.0)));
+        }
+        for survivor in [window, right, leaf_c] {
+            assert!(ui.widget(survivor).is_some(), "{survivor:?} must survive");
+        }
+        assert_eq!(ui.widget_count(), 3);
+        assert!(!ui.backend().shown.contains(&left), "show record cleaned");
+
+        // Ids are monotonic and a removed id is never handed out again.
+        let next = ui.create(WidgetKind::Label, Some("D")).unwrap();
+        assert!(
+            next.0 > leaf_c.0,
+            "new ids must be monotonic ({next:?} after {leaf_c:?})"
+        );
+        for old in [left, leaf_a, leaf_b] {
+            assert_ne!(next, old, "removed id {old:?} was reused");
+        }
+
+        assert_acyclic_parentage(&ui);
+        assert_mock_mirror_is_exact(&ui);
+        assert_children_index_matches_links(&ui);
+    }
+
+    #[test]
+    fn children_index_tracks_attach_reparent_and_remove() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+        let left = ui.create(WidgetKind::Container, None).unwrap();
+        let right = ui.create(WidgetKind::Container, None).unwrap();
+        let branch = ui.create(WidgetKind::Container, None).unwrap();
+        let leaf = ui.create(WidgetKind::Label, Some("Leaf")).unwrap();
+
+        ui.attach(window, left).unwrap();
+        ui.attach(window, right).unwrap();
+        ui.attach(left, branch).unwrap();
+        ui.attach(branch, leaf).unwrap();
+        assert_children_index_matches_links(&ui);
+
+        // Re-attaching the same pair is idempotent: one edge, no duplicate.
+        ui.attach(left, branch).unwrap();
+        assert_children_index_matches_links(&ui);
+        assert_eq!(ui.children_index.get(&left), Some(&vec![branch]));
+
+        // Reparenting moves the edge (with its subtree) off the old parent.
+        ui.reparent(branch, right).unwrap();
+        assert_children_index_matches_links(&ui);
+        assert_eq!(
+            ui.children_index.get(&left),
+            None,
+            "the old parent's empty key must be dropped"
+        );
+
+        // The old branch no longer cascades; the moved subtree survives it.
+        ui.remove(left).expect("left has no children left");
+        assert!(ui.widget(branch).is_some(), "moved branch survives");
+        assert!(ui.widget(leaf).is_some(), "moved leaf survives");
+        assert_children_index_matches_links(&ui);
+
+        // The new branch cascades the whole moved subtree, root last.
+        ui.remove(right).expect("cascade through the new parent");
+        for gone in [branch, leaf, right] {
+            assert!(ui.widget(gone).is_none(), "{gone:?} must be removed");
+            assert!(
+                !ui.backend().created.contains_key(&gone),
+                "{gone:?} must leave the native record"
+            );
+        }
+        assert!(ui.widget(window).is_some(), "the window survives");
+        assert_children_index_matches_links(&ui);
+        assert_acyclic_parentage(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
+
+    #[test]
+    fn create_with_a_configured_parent_joins_the_children_index() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+        let declarative = ui
+            .create_with(WidgetKind::Label, |spec| {
+                spec.text = Some("configured".to_owned());
+                spec.parent = Some(window);
+            })
+            .expect("create with a configured parent");
+
+        assert_children_index_matches_links(&ui);
+        assert_eq!(ui.children_index.get(&window), Some(&vec![declarative]));
+
+        // The configured edge participates in cascades like an attach.
+        ui.remove(window)
+            .expect("cascade through the configured edge");
+        assert!(ui.widget(declarative).is_none());
+        assert_eq!(ui.widget_count(), 0);
+        assert_children_index_matches_links(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
+
+    #[test]
+    fn teardown_walks_each_node_once_even_at_scale() {
+        // Regression guard for the O(N^2) whole-graph scan: a wide
+        // star plus a deep chain must tear down in one indexed pass with no
+        // stale edges left behind.
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let root = ui.create(WidgetKind::Window, Some("Root")).unwrap();
+        let stem = ui.create(WidgetKind::Container, None).unwrap();
+        ui.attach(root, stem).unwrap();
+        let mut cursor = stem;
+        for _ in 0..100 {
+            let next = ui.create(WidgetKind::Container, None).unwrap();
+            ui.attach(cursor, next).unwrap();
+            cursor = next;
+        }
+        for _ in 0..2000 {
+            let leaf = ui.create(WidgetKind::Label, Some("leaf")).unwrap();
+            ui.attach(root, leaf).unwrap();
+        }
+        assert_children_index_matches_links(&ui);
+
+        ui.remove(root).expect("single-pass teardown");
+        assert_eq!(ui.widget_count(), 0);
+        assert!(ui.backend().created.is_empty());
+        assert!(ui.children_index.is_empty(), "index fully drained");
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-range")]
+    fn refused_setters_leave_the_spec_and_the_native_record_untouched() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let label = ui.create(WidgetKind::Label, Some("text")).unwrap();
+        let slider = ui.create(WidgetKind::Slider, None).unwrap();
+
+        type Refusal = Box<dyn Fn(&mut Ui<MockBackend>) -> GuiResult<()>>;
+        let cases: Vec<(&str, GuiError, Refusal)> = vec![
+            (
+                "set_checked on a Label",
+                GuiError::UnsupportedWidget("set_checked"),
+                Box::new(move |ui| ui.set_checked(label, true)),
+            ),
+            (
+                "set_value on a Label",
+                GuiError::UnsupportedWidget("set_value"),
+                Box::new(move |ui| ui.set_value(label, 7)),
+            ),
+            (
+                "set_range with inverted bounds",
+                GuiError::Backend("Widget range min must be <= max".to_owned()),
+                Box::new(move |ui| ui.set_range(slider, 10, 0)),
+            ),
+            (
+                "set_step with a non-positive step",
+                GuiError::Backend("Widget step must be positive".to_owned()),
+                Box::new(move |ui| ui.set_step(slider, 0)),
+            ),
+            (
+                "set_size with a zero dimension",
+                GuiError::Backend("Widget size must be positive".to_owned()),
+                Box::new(move |ui| ui.set_size(label, 0, 0)),
+            ),
+            (
+                "set_text_selection with start > end",
+                GuiError::Backend("Text selection start must be <= end".to_owned()),
+                Box::new(move |ui| ui.set_text_selection(label, 3, 1)),
+            ),
+            (
+                "set_text on an unknown id",
+                GuiError::WidgetNotFound(4242),
+                Box::new(move |ui| ui.set_text(WidgetId(4242), "nope")),
+            ),
+            (
+                "set_checked on an unknown id",
+                GuiError::WidgetNotFound(4242),
+                Box::new(move |ui| ui.set_checked(WidgetId(4242), true)),
+            ),
+            (
+                "focus on an unknown id",
+                GuiError::WidgetNotFound(4242),
+                Box::new(move |ui| ui.focus(WidgetId(4242))),
+            ),
+            (
+                "remove on an unknown id",
+                GuiError::WidgetNotFound(4242),
+                Box::new(move |ui| ui.remove(WidgetId(4242))),
+            ),
+            (
+                "attach with an unknown parent",
+                GuiError::WidgetNotFound(4242),
+                Box::new(move |ui| ui.attach(WidgetId(4242), label)),
+            ),
+        ];
+
+        for (name, expected, call) in cases {
+            let before_count = ui.widget_count();
+            let before_label = ui.widget(label).cloned();
+            let before_slider = ui.widget(slider).cloned();
+            let before_native_label = ui.backend().created.get(&label).cloned();
+            let before_native_slider = ui.backend().created.get(&slider).cloned();
+
+            let error = call(&mut ui).expect_err(name);
+            assert_eq!(error, expected, "{name}: typed error");
+
+            assert_eq!(ui.widget_count(), before_count, "{name}: widget count");
+            assert_eq!(
+                ui.widget(label).cloned(),
+                before_label,
+                "{name}: label spec"
+            );
+            assert_eq!(
+                ui.widget(slider).cloned(),
+                before_slider,
+                "{name}: slider spec"
+            );
+            assert_eq!(
+                ui.backend().created.get(&label).cloned(),
+                before_native_label,
+                "{name}: label native record"
+            );
+            assert_eq!(
+                ui.backend().created.get(&slider).cloned(),
+                before_native_slider,
+                "{name}: slider native record"
+            );
+        }
+
+        assert_acyclic_parentage(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
+
+    #[test]
+    #[cfg(not(feature = "widgets-range"))]
+    fn range_setters_return_unsupported_when_range_is_compiled_out() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("test")).unwrap();
+        assert_eq!(
+            ui.set_value(label, 10).unwrap_err(),
+            GuiError::UnsupportedWidget("set_value")
+        );
+        assert_eq!(
+            ui.set_range(label, 0, 10).unwrap_err(),
+            GuiError::UnsupportedWidget("set_range")
+        );
+        assert_eq!(
+            ui.set_step(label, 1).unwrap_err(),
+            GuiError::UnsupportedWidget("set_step")
+        );
+    }
+
+    #[test]
+    #[cfg(not(feature = "widgets-choice"))]
+    fn choice_setters_return_unsupported_when_choice_is_compiled_out() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("test")).unwrap();
+        assert_eq!(
+            ui.set_checked(label, true).unwrap_err(),
+            GuiError::UnsupportedWidget("set_checked")
+        );
+    }
+
+    #[test]
+    #[cfg(not(feature = "widgets-containers"))]
+    fn containers_setters_return_unsupported_when_containers_is_compiled_out() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("test")).unwrap();
+        assert_eq!(
+            ui.set_tab_items(label, &["Tab 1".to_string()]).unwrap_err(),
+            GuiError::UnsupportedWidget("set_tab_items")
+        );
+        assert_eq!(
+            ui.set_alert_level(label, AlertLevel::Info).unwrap_err(),
+            GuiError::UnsupportedWidget("set_alert_level")
+        );
+    }
+
+    #[test]
+    #[cfg(not(feature = "widgets-pickers"))]
+    fn pickers_setters_return_unsupported_when_pickers_is_compiled_out() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("test")).unwrap();
+        assert_eq!(
+            ui.set_date_value(label, "2026-09-07").unwrap_err(),
+            GuiError::UnsupportedWidget("set_date_value")
+        );
+        assert_eq!(
+            ui.set_file_chooser_mode(label, FileChooserMode::PickFolder)
+                .unwrap_err(),
+            GuiError::UnsupportedWidget("set_file_chooser_mode")
+        );
+        assert_eq!(
+            ui.set_color_dialog_data(label, ColorDialogData::default())
+                .unwrap_err(),
+            GuiError::UnsupportedWidget("set_color_dialog_data")
+        );
+        assert_eq!(
+            ui.set_font_dialog_data(
+                label,
+                FontDialogData::new(FontDescriptor::new("Inter", 12.0))
+            )
+            .unwrap_err(),
+            GuiError::UnsupportedWidget("set_font_dialog_data")
+        );
+        assert_eq!(
+            ui.set_calendar_selected_dates(label, &[]).unwrap_err(),
+            GuiError::UnsupportedWidget("set_calendar_selected_dates")
+        );
+        assert_eq!(
+            ui.set_calendar_bounds(label, None, None).unwrap_err(),
+            GuiError::UnsupportedWidget("set_calendar_bounds")
+        );
+        assert_eq!(
+            ui.set_calendar_first_day_of_week(label, CalendarFirstDayOfWeek::Monday)
+                .unwrap_err(),
+            GuiError::UnsupportedWidget("set_calendar_first_day_of_week")
+        );
+        assert_eq!(
+            ui.set_calendar_selection_mode(label, CalendarSelectionMode::Single)
+                .unwrap_err(),
+            GuiError::UnsupportedWidget("set_calendar_selection_mode")
+        );
+    }
+
+    #[test]
+    #[cfg(not(feature = "widgets-text"))]
+    fn text_setters_return_unsupported_when_text_is_compiled_out() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("test")).unwrap();
+        assert_eq!(
+            ui.set_link_url(label, "https://example.com").unwrap_err(),
+            GuiError::UnsupportedWidget("set_link_url")
+        );
+        assert_eq!(
+            ui.set_placeholder_text(label, "placeholder").unwrap_err(),
+            GuiError::UnsupportedWidget("set_placeholder_text")
+        );
+        assert_eq!(
+            ui.set_text_selection(label, 0, 5).unwrap_err(),
+            GuiError::UnsupportedWidget("set_text_selection")
+        );
+        assert_eq!(
+            ui.set_text_completion_items(label, &["one".to_string()])
+                .unwrap_err(),
+            GuiError::UnsupportedWidget("set_text_completion_items")
+        );
+        assert_eq!(
+            ui.set_spell_check(label, true).unwrap_err(),
+            GuiError::UnsupportedWidget("set_spell_check")
+        );
+        assert_eq!(
+            ui.set_rich_text_runs(label, &[]).unwrap_err(),
+            GuiError::UnsupportedWidget("set_rich_text_runs")
+        );
+        assert_eq!(
+            ui.set_rich_text_images(label, &[]).unwrap_err(),
+            GuiError::UnsupportedWidget("set_rich_text_images")
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "async")]
+    fn concurrent_task_posts_are_applied_exactly_once_and_in_order() {
+        use crate::async_ui::TaskSendError;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::Arc;
+        use std::thread;
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let label = ui.create(WidgetKind::Label, Some("idle")).unwrap();
+        let proxy = ui.task_proxy();
+
+        const TOTAL: usize = 512;
+        let posted = Arc::new(AtomicUsize::new(0));
+        let worker_proxy = proxy.clone();
+        let worker_posted = Arc::clone(&posted);
+
+        let worker = thread::spawn(move || {
+            for index in 0..TOTAL {
+                let text = format!("tick-{index}");
+                loop {
+                    match worker_proxy.set_text(label, text.clone()) {
+                        Ok(()) => break,
+                        Err(TaskSendError::Full) => thread::yield_now(),
+                        Err(TaskSendError::Closed) => panic!("channel closed early"),
+                    }
+                }
+                worker_posted.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+
+        // Drain while the worker posts: the queue saturates and recovers, and
+        // no command may be lost, duplicated, or applied re-entrantly
+        // (commands posted while a drain is in flight are applied by the
+        // next drain, never inside the current one).
+        let mut applied = 0usize;
+        while applied < TOTAL {
+            let report = ui.drain_task_commands();
+            assert_eq!(report.rejected, 0, "every command targets a live label");
+            applied += report.applied;
+            thread::yield_now();
+        }
+        worker.join().expect("worker thread");
+
+        assert_eq!(posted.load(Ordering::SeqCst), TOTAL);
+        assert_eq!(applied, TOTAL, "exactly-once delivery");
+        assert_eq!(ui.drain_task_commands().total(), 0, "queue drained");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.text.clone()),
+            Some(format!("tick-{}", TOTAL - 1)),
+            "single producer is FIFO, so the last post wins"
+        );
+
+        assert_acyclic_parentage(&ui);
+        assert_mock_mirror_is_exact(&ui);
+    }
+
+    /// Lifecycle completion tokens survive a saturated
+    /// bounded queue, the way the lossy/lossless taxonomy promises.
+    ///
+    /// The worker provably saturates the 256-slot queue first (the 257th
+    /// lossy telemetry post reports `Full`), then runs 500 tasks whose
+    /// `Finished` tokens all travel through `send_lossless` while the UI
+    /// thread drains. Every token must arrive exactly once, in task order,
+    /// and telemetry may drop without ever stranding the state machine.
+    #[test]
+    #[cfg(feature = "async")]
+    fn lifecycle_tokens_survive_a_saturated_task_queue() {
+        use crate::async_ui::{TaskId, TaskSendError};
+        use std::sync::mpsc::channel;
+        use std::time::{Duration, Instant};
+
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let proxy = ui.task_proxy();
+        let capacity = proxy.capacity();
+
+        const TASKS: usize = 500;
+        const SAMPLES_PER_TASK: usize = 3;
+
+        let (saturated_tx, saturated_rx) = channel();
+        let worker_proxy = proxy.clone();
+        let worker = std::thread::spawn(move || {
+            // Phase 1: deterministic saturation. Filling within capacity must
+            // succeed; the next lossy sample must report Full.
+            let filler = worker_proxy.start_task();
+            for index in 0..capacity {
+                worker_proxy
+                    .progress(&filler, index as f64)
+                    .expect("filling within capacity");
+            }
+            assert_eq!(
+                worker_proxy.progress(&filler, f64::MAX),
+                Err(TaskSendError::Full),
+                "the queue must be saturated here"
+            );
+            saturated_tx.send(()).expect("signal saturation");
+
+            // The filler's own completion is sent while the queue is still
+            // saturated: the lossless path waits for the UI thread to drain.
+            worker_proxy
+                .finish_lossless(&filler, Duration::from_secs(10))
+                .expect("the filler task completes losslessly too");
+
+            // Phase 2: 500 task lifecycles. Telemetry may be skipped under
+            // pressure; every completion token is sent losslessly.
+            let mut dropped_samples = 0usize;
+            for _ in 0..TASKS {
+                let token = worker_proxy.start_task();
+                for _ in 0..SAMPLES_PER_TASK {
+                    if worker_proxy.progress(&token, 1.0).is_err() {
+                        dropped_samples += 1;
+                    }
+                }
+                worker_proxy
+                    .finish_lossless(&token, Duration::from_secs(10))
+                    .expect("lifecycle token must survive queue saturation");
+            }
+            dropped_samples
+        });
+
+        saturated_rx.recv().expect("worker saturated the queue");
+
+        // Drain everything; the deadline turns a missed token into a clear
+        // failure instead of a hanging test.
+        let deadline = Instant::now() + Duration::from_secs(20);
+        let mut finished = Vec::new();
+        while finished.len() < TASKS + 1 {
+            while let Some(event) = ui.poll_event().expect("poll") {
+                if let UiEvent::Task(TaskEvent::Finished { task }) = event {
+                    finished.push(task);
+                }
+            }
+            assert!(
+                Instant::now() < deadline,
+                "only {} of {} completion tokens arrived before the deadline",
+                finished.len(),
+                TASKS + 1
+            );
+            std::thread::yield_now();
+        }
+        let _dropped_samples = worker.join().expect("worker thread");
+
+        // Every completion token arrived exactly once, in per-producer order
+        // (task ids are minted 1..=TASKS+1 by this single worker).
+        let expected: Vec<TaskId> = (1..=TASKS as u64 + 1).map(TaskId).collect();
+        assert_eq!(
+            finished, expected,
+            "completion tokens must arrive exactly once, in order"
+        );
+        assert_eq!(ui.drain_task_commands().total(), 0, "queue drained");
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn set_text_completion_items_records_on_text_inputs_only() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let input = ui.create(WidgetKind::TextInput, Some("alp")).unwrap();
+        let area = ui.create(WidgetKind::TextArea, Some("alp")).unwrap();
+        let label = ui.create(WidgetKind::Label, Some("plain")).unwrap();
+
+        ui.set_text_completion_items(input, &["alpha".to_owned()])
+            .expect("TextInput accepts completion items");
+        assert_eq!(
+            ui.widget(input).unwrap().completion_items,
+            vec!["alpha".to_owned()]
+        );
+        assert_eq!(
+            ui.backend().created.get(&input).unwrap().completion_items,
+            vec!["alpha".to_owned()],
+            "the shared spec and the Mock record agree"
+        );
+
+        // TextArea and Label stay outside the applicability row, and the
+        // refusal is transactional on both sides.
+        for widget in [area, label] {
+            let before = ui.widget(widget).cloned();
+            let error = ui
+                .set_text_completion_items(widget, &["nope".to_owned()])
+                .expect_err("completion is TextInput-only");
+            assert_eq!(
+                error,
+                GuiError::UnsupportedWidget("set_text_completion_items")
+            );
+            assert_eq!(ui.widget(widget).cloned(), before);
+            assert!(ui.widget(widget).unwrap().completion_items.is_empty());
+        }
+    }
+
+    #[test]
+    fn hidden_widget_in_container_does_not_take_layout_space_and_has_zero_dimension() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui
+            .create(WidgetKind::Container, Some("col"))
+            .expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+
+        let item1 = ui.create(WidgetKind::Label, Some("item1")).expect("item1");
+        ui.set_size(item1, 200, 30).expect("item1 size");
+
+        #[cfg(feature = "widgets-pickers")]
+        let chooser = ui
+            .create(WidgetKind::FileChooserDialog, Some("hidden_chooser"))
+            .expect("chooser");
+        #[cfg(not(feature = "widgets-pickers"))]
+        let chooser = ui
+            .create(WidgetKind::Button, Some("hidden_chooser"))
+            .expect("chooser");
+        ui.set_size(chooser, 200, 40).expect("chooser size");
+
+        let item2 = ui.create(WidgetKind::Label, Some("item2")).expect("item2");
+        ui.set_size(item2, 200, 30).expect("item2 size");
+
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, item1).expect("attach item1");
+        ui.attach(column, chooser).expect("attach chooser");
+        ui.attach(column, item2).expect("attach item2");
+
+        // Hide chooser before computing layout
+        ui.hide(chooser).expect("hide chooser");
+        assert!(!ui.is_visible(chooser));
+        assert!(ui.is_visible(item1));
+        assert!(ui.is_visible(item2));
+
+        ui.compute_layout(window, 400.0, 300.0)
+            .expect("layout pass");
+
+        // Hidden chooser must have zero dimension
+        assert_eq!(
+            ui.widget(chooser).and_then(|spec| spec.size),
+            Some((0, 0)),
+            "hidden widget must report zero dimension in computed size"
+        );
+        let chooser_node = *ui.layout_nodes.get(&chooser).expect("layout node");
+        let chooser_layout = ui.layout_tree.layout(chooser_node).expect("layout");
+        assert_eq!(chooser_layout.width, 0.0);
+        assert_eq!(chooser_layout.height, 0.0);
+
+        // item2 must not be displaced by the hidden chooser
+        let item1_y = ui
+            .widget(item1)
+            .and_then(|spec| spec.position)
+            .map(|pos| pos.1)
+            .unwrap_or(0);
+        let item2_y = ui
+            .widget(item2)
+            .and_then(|spec| spec.position)
+            .map(|pos| pos.1)
+            .unwrap_or(0);
+        assert_eq!(item1_y, 0);
+        assert_eq!(
+            item2_y, 30,
+            "item2 must follow immediately after item1 without space taken by hidden chooser"
+        );
+
+        // Re-showing the chooser restores its layout participation
+        ui.show(chooser).expect("show chooser");
+        assert!(ui.is_visible(chooser));
+        ui.compute_layout(window, 400.0, 300.0)
+            .expect("layout pass");
+
+        assert_eq!(
+            ui.widget(chooser).and_then(|spec| spec.size),
+            Some((200, 40)),
+            "visible chooser restores its size"
+        );
+        let item2_y_after = ui
+            .widget(item2)
+            .and_then(|spec| spec.position)
+            .map(|pos| pos.1)
+            .unwrap_or(0);
+        assert_eq!(
+            item2_y_after, 70,
+            "item2 must now be placed after item1 (30) + chooser (40)"
+        );
+    }
+
+    #[test]
+    fn warm_layout_pass_restores_flow_geometry_after_set_position() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+        ui.attach(window, column).expect("column");
+        let label = ui.create(WidgetKind::Label, Some("row")).expect("label");
+        ui.attach(column, label).expect("label");
+
+        ui.compute_layout(window, 640.0, 480.0).expect("cold pass");
+        let computed = ui.widget(label).and_then(|spec| spec.position);
+        ui.set_position(label, 123, 45)
+            .expect("imperative position");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.position),
+            Some((123, 45))
+        );
+
+        // Skipping the write-back on a warm pass must not let an
+        // imperative position outlive the flow pass that owns it.
+        ui.compute_layout(window, 640.0, 480.0).expect("warm pass");
+        assert_eq!(
+            ui.widget(label).and_then(|spec| spec.position),
+            computed,
+            "a layout pass restores computed flow geometry"
+        );
+    }
+
+    /// Lays out eight 24 px labels and a row of buttons in a window far too
+    /// short for them, with or without a backend compression floor.
+    /// Label rects and button rects as `(y, height)` / `(x, width)` pairs.
+    type ColumnRects = (Vec<(i32, i32)>, Vec<(i32, i32)>);
+
+    fn compressed_column(floor: Option<(i32, i32)>) -> ColumnRects {
+        let mut ui = Ui::new(CustomMeasuringBackend {
+            inner: MockBackend::with_natural_sizes(),
+            compressed_floor: floor,
+            ..CustomMeasuringBackend::default()
+        });
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("column direction");
+        ui.attach(window, column).expect("attach column");
+        let mut labels = Vec::new();
+        for index in 0..8 {
+            let label = ui
+                .create(WidgetKind::Label, Some(&format!("Row {index}")))
+                .expect("label");
+            ui.attach(column, label).expect("attach label");
+            labels.push(label);
+        }
+        let row = ui.create(WidgetKind::Container, None).expect("row");
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .expect("row direction");
+        ui.attach(column, row).expect("attach row");
+        let mut buttons = Vec::new();
+        for text in ["New", "Save", "Undo", "Redo", "Clear"] {
+            let button = ui.create(WidgetKind::Button, Some(text)).expect("button");
+            ui.attach(row, button).expect("attach button");
+            buttons.push(button);
+        }
+        ui.compute_layout(window, 120.0, 64.0).expect("layout");
+        let rows = labels
+            .iter()
+            .map(|id| {
+                let spec = ui.widget(*id).expect("label spec");
+                (
+                    spec.position.unwrap_or((0, 0)).1,
+                    spec.size.unwrap_or((0, 0)).1,
+                )
+            })
+            .collect();
+        let cols = buttons
+            .iter()
+            .map(|id| {
+                let spec = ui.widget(*id).expect("button spec");
+                (
+                    spec.position.unwrap_or((0, 0)).0,
+                    spec.size.unwrap_or((0, 0)).0,
+                )
+            })
+            .collect();
+        (rows, cols)
+    }
+
+    #[test]
+    fn compression_floor_keeps_quantized_leaves_from_overlapping() {
+        // Without a floor the shared pass compresses leaves to fit (desktop
+        // behaviour): eight labels share 64 px, so each is far below 16 px.
+        let (rows, _) = compressed_column(None);
+        assert!(
+            rows.iter().any(|(_, h)| *h < 16),
+            "default lanes still compress: {rows:?}"
+        );
+
+        // A lane that declares a 16 px floor (TUI: one cell row) never gets
+        // a leaf shorter than the floor or a sibling that starts above the
+        // previous one's bottom edge, and row leaves keep their floor width.
+        let (rows, cols) = compressed_column(Some((40, 16)));
+        let mut bottom = i32::MIN;
+        for (y, h) in &rows {
+            assert!(*h >= 16, "leaf compressed below the floor: {rows:?}");
+            assert!(*y >= bottom, "siblings overlap: {rows:?}");
+            bottom = y + h;
+        }
+        let mut right = i32::MIN;
+        for (x, w) in &cols {
+            assert!(*w >= 40, "row leaf compressed below the floor: {cols:?}");
+            assert!(*x >= right, "row siblings overlap: {cols:?}");
+            right = x + w;
+        }
+    }
+
+    #[test]
+    fn creation_time_parent_attaches_through_the_backend() {
+        let mut ui = Ui::new(CustomMeasuringBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let child = ui
+            .create_with(WidgetKind::Label, |spec| {
+                spec.text = Some("child".to_owned());
+                spec.parent = Some(window);
+            })
+            .expect("create with parent");
+
+        // GTK and Cocoa build the native control unparented, so the shared
+        // model may only record the edge after the lane accepted it.
+        assert_eq!(ui.backend().add_child_calls, 1);
+        assert_eq!(ui.widget(child).and_then(|spec| spec.parent), Some(window));
+        assert_eq!(
+            ui.children_index.get(&window),
+            Some(&vec![child]),
+            "exactly one edge is recorded"
+        );
+        assert_eq!(ui.layout_nodes.len(), ui.widget_count());
+    }
+
+    #[test]
+    fn creation_time_parent_must_exist_before_any_widget_is_created() {
+        let mut ui = Ui::new(CustomMeasuringBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let before = ui.widget_count();
+
+        let error = ui
+            .create_with(WidgetKind::Label, |spec| {
+                spec.parent = Some(WidgetId(999));
+            })
+            .expect_err("a missing parent is refused like attach does");
+        assert_eq!(error, GuiError::WidgetNotFound(999));
+        assert_eq!(ui.widget_count(), before, "no orphan widget is created");
+        assert_eq!(ui.layout_nodes.len(), before, "no orphan layout node");
+        assert!(
+            !ui.children_index.contains_key(&WidgetId(999)),
+            "a refused creation records no edge"
+        );
+        assert_eq!(
+            ui.backend().created.len(),
+            before,
+            "nothing reached the lane"
+        );
+
+        // The valid parent still works afterwards.
+        let child = ui
+            .create_with(WidgetKind::Label, |spec| spec.parent = Some(window))
+            .expect("valid creation-time parent");
+        assert_eq!(ui.widget(child).and_then(|spec| spec.parent), Some(window));
+    }
+
+    #[test]
+    fn refused_creation_time_attachment_rolls_the_widget_back() {
+        let backend = CustomMeasuringBackend {
+            reject_add_child: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let before = ui.widget_count();
+
+        let error = ui
+            .create_with(WidgetKind::Label, |spec| spec.parent = Some(window))
+            .expect_err("the lane refuses the attachment");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert_eq!(ui.widget_count(), before, "the widget is rolled back");
+        assert_eq!(ui.layout_nodes.len(), before);
+        assert_eq!(
+            ui.backend().created.len(),
+            before,
+            "the refused native widget is removed"
+        );
+        assert!(!ui.children_index.contains_key(&window) || ui.children_index[&window].is_empty());
+    }
+
+    #[test]
+    fn refused_attach_and_reparent_leave_the_previous_edge_in_place() {
+        let backend = CustomMeasuringBackend {
+            reject_add_child: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        // Attach the fixture first; the rejection is switched on only for
+        // the calls under test.
+        ui.backend_mut().reject_add_child = false;
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let first = ui
+            .create(WidgetKind::Container, Some("first"))
+            .expect("first");
+        let second = ui
+            .create(WidgetKind::Container, Some("second"))
+            .expect("second");
+        let child = ui.create(WidgetKind::Label, Some("child")).expect("child");
+        ui.attach(window, first).expect("window -> first");
+        ui.attach(window, second).expect("window -> second");
+        ui.backend_mut().reject_add_child = true;
+
+        let error = ui.attach(first, child).expect_err("attach is refused");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert_eq!(
+            ui.widget(child).and_then(|spec| spec.parent),
+            None,
+            "a refused attach must not claim a parent"
+        );
+        assert!(
+            !ui.children_index
+                .get(&first)
+                .is_some_and(|children| children.contains(&child)),
+            "a refused attach must not record an index edge"
+        );
+
+        // The same rollback holds for a reparent.
+        ui.backend_mut().reject_add_child = false;
+        ui.attach(second, child).expect("seed the old edge");
+        ui.backend_mut().reject_add_child = true;
+        let error = ui.reparent(child, first).expect_err("reparent is refused");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert_eq!(
+            ui.widget(child).and_then(|spec| spec.parent),
+            Some(second),
+            "the previous parent edge survives a refused reparent"
+        );
+        assert!(ui.children_index[&second].contains(&child));
+        assert!(!ui
+            .children_index
+            .get(&first)
+            .is_some_and(|children| children.contains(&child)));
+    }
+
+    #[test]
+    fn refused_row_writes_leave_the_spec_rows_untouched() {
+        let backend = CustomMeasuringBackend {
+            reject_row_writes: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::DataList, Some("list")).expect("list");
+        ui.set_data_list_items(list, &["seed".to_owned()])
+            .expect_err("the lane refuses row writes");
+        assert!(
+            ui.widget(list).expect("spec").data_list_items.is_empty(),
+            "a refused list write stores nothing"
+        );
+
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        let error = ui
+            .set_data_grid_rows(grid, &[vec!["a".to_owned()]])
+            .expect_err("the lane refuses grid rows");
+        assert!(matches!(error, GuiError::Backend(_)));
+        assert!(
+            ui.widget(grid).expect("spec").data_grid_rows.is_empty(),
+            "a refused grid write stores nothing"
+        );
+
+        // Acceptance stores the value in both places.
+        ui.backend_mut().reject_row_writes = false;
+        ui.set_data_list_items(list, &["seed".to_owned()])
+            .expect("accepted");
+        assert_eq!(
+            ui.widget(list).expect("spec").data_list_items,
+            vec!["seed".to_owned()]
+        );
+    }
+
+    #[test]
+    fn refused_keyed_row_writes_leave_spec_selection_and_baseline_untouched() {
+        let backend = CustomMeasuringBackend {
+            reject_row_writes: false,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let list = ui.create(WidgetKind::DataList, Some("list")).expect("list");
+        let initial_rows = vec![RowSet::new(1, &["row1"]), RowSet::new(2, &["row2"])];
+        ui.set_rows_keyed(list, &initial_rows).expect("initial set");
+        ui.set_selected_index(list, 0).expect("select first");
+        assert_eq!(ui.widget(list).expect("spec").selected_index, Some(0));
+        assert_eq!(ui.selected_row_key(list), Some(RowKey(1)));
+
+        // Refused row write: attempting to update to rows where RowKey(1) is removed.
+        // Previously this cleared the selection before failing the row write.
+        ui.backend_mut().reject_row_writes = true;
+        let new_rows = vec![RowSet::new(2, &["row2_updated"]), RowSet::new(3, &["row3"])];
+        let err = ui
+            .set_rows_keyed(list, &new_rows)
+            .expect_err("refused row write");
+        assert!(matches!(err, GuiError::Backend(_)));
+
+        // Selection, rows, and keyed baseline must all be untouched!
+        assert_eq!(
+            ui.widget(list).expect("spec").selected_index,
+            Some(0),
+            "selection index remains intact"
+        );
+        assert_eq!(
+            ui.selected_row_key(list),
+            Some(RowKey(1)),
+            "selected row key remains intact"
+        );
+        assert_eq!(
+            ui.widget(list).expect("spec").data_list_items,
+            vec!["row1".to_string(), "row2".to_string()],
+            "data_list_items remains untouched"
+        );
+    }
+
+    #[test]
+    fn remove_drops_window_callbacks_and_theme_overrides() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        ui.on_window_close(window, || {}).expect("close callback");
+        ui.on_window_resize(window, |_, _| {})
+            .expect("resize callback");
+        let _ = ui.set_theme_override(window, ThemeOverride::Padding(4));
+
+        ui.remove(window).expect("remove");
+        assert!(!ui.on_window_close.contains_key(&window));
+        assert!(!ui.on_window_resize.contains_key(&window));
+        assert!(!ui.theme_overrides.contains_key(&window));
+        assert!(ui.widgets.is_empty());
+    }
+
+    #[test]
+    fn unchanged_window_layout_pass_reuses_the_cached_root() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui.create(WidgetKind::Container, None).expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+        ui.attach(window, column).expect("attach column");
+        for _ in 0..8 {
+            let label = ui.create(WidgetKind::Label, Some("row")).expect("label");
+            ui.attach(column, label).expect("attach label");
+        }
+
+        ui.compute_layout(window, 640.0, 480.0)
+            .expect("initial pass");
+        let hits = ui.layout_tree.metrics().cache_hits;
+        let misses = ui.layout_tree.metrics().cache_misses;
+        let solves = ui.layout_tree.metrics().solves;
+        let style_updates = ui.layout_tree.metrics().style_updates;
+        let geometry: Vec<Option<(i32, i32)>> =
+            ui.widgets.values().map(|spec| spec.position).collect();
+
+        // Neither the Window normalization nor the child
+        // normalization may rewrite an unchanged style, and the write-back
+        // scan is skipped entirely on a root cache hit.
+        ui.compute_layout(window, 640.0, 480.0)
+            .expect("second pass");
+        let metrics = ui.layout_tree.metrics();
+        assert_eq!(metrics.cache_hits, hits + 1, "the second pass is a hit");
+        assert_eq!(metrics.cache_misses, misses, "no solve on the second pass");
+        assert_eq!(metrics.solves, solves + 1);
+        assert_eq!(
+            metrics.style_updates, style_updates,
+            "an unchanged pass must not rewrite layout styles"
+        );
+        let geometry_after: Vec<Option<(i32, i32)>> =
+            ui.widgets.values().map(|spec| spec.position).collect();
+        assert_eq!(geometry_after, geometry, "cached geometry is unchanged");
+
+        // A real resize still has to solve.
+        ui.compute_layout(window, 641.0, 480.0)
+            .expect("resize pass");
+        assert_eq!(
+            ui.layout_tree.metrics().cache_misses,
+            misses + 1,
+            "a size change is a cache miss"
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-containers")]
+    fn empty_or_childless_tabs_preserves_minimum_height_in_compute_layout() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui
+            .create(WidgetKind::Container, Some("col"))
+            .expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+
+        // 1. Childless Tabs widget
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        let following = ui.create(WidgetKind::Label, Some("below")).expect("label");
+        ui.set_size(following, 200, 20).expect("following size");
+
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, tabs).expect("attach tabs");
+        ui.attach(column, following).expect("attach following");
+
+        ui.compute_layout(window, 500.0, 400.0)
+            .expect("layout pass");
+
+        let tabs_size = ui
+            .widget(tabs)
+            .and_then(|spec| spec.size)
+            .expect("tabs size");
+        assert!(
+            tabs_size.1 >= MIN_TABS_HEIGHT as i32,
+            "childless tabs must preserve minimum height ({}), got {}",
+            MIN_TABS_HEIGHT,
+            tabs_size.1
+        );
+        let tabs_node = *ui.layout_nodes.get(&tabs).expect("layout node");
+        let tabs_layout = ui.layout_tree.layout(tabs_node).expect("layout");
+        assert!(
+            tabs_layout.height >= MIN_TABS_HEIGHT,
+            "childless tabs layout height must be >= {}, got {}",
+            MIN_TABS_HEIGHT,
+            tabs_layout.height
+        );
+        let following_y = ui
+            .widget(following)
+            .and_then(|spec| spec.position)
+            .map(|p| p.1)
+            .unwrap_or(0);
+        assert!(
+            following_y >= MIN_TABS_HEIGHT as i32,
+            "following widget y offset must be >= tabs minimum height, got {}",
+            following_y
+        );
+
+        // 2. Tabs widget with empty container pages (WYSIWYG editor pattern)
+        let page1 = ui.create(WidgetKind::Container, None).expect("page1");
+        let page2 = ui.create(WidgetKind::Container, None).expect("page2");
+        ui.attach(tabs, page1).expect("attach page1");
+        ui.attach(tabs, page2).expect("attach page2");
+
+        ui.compute_layout(window, 500.0, 400.0)
+            .expect("layout pass with empty pages");
+
+        let tabs_size_pages = ui
+            .widget(tabs)
+            .and_then(|spec| spec.size)
+            .expect("tabs size with pages");
+        assert!(
+            tabs_size_pages.1 >= MIN_TABS_HEIGHT as i32,
+            "tabs with empty container pages must preserve minimum height ({}), got {}",
+            MIN_TABS_HEIGHT,
+            tabs_size_pages.1
+        );
+        let following_y_pages = ui
+            .widget(following)
+            .and_then(|spec| spec.position)
+            .map(|p| p.1)
+            .unwrap_or(0);
+        assert!(
+            following_y_pages >= MIN_TABS_HEIGHT as i32,
+            "following widget y offset must remain >= tabs minimum height with empty pages, got {}",
+            following_y_pages
+        );
+    }
+
+    /// Every `Tabs` page gets the whole `Tabs` box, so a page's
+    /// vertical stack keeps each control on its own row instead of the pages
+    /// splitting the width and shrinking their children to the strip height
+    /// (the TUI / Win32 Preferences "Restore last session" and "Check for
+    /// updates" overprint).
+    #[test]
+    #[cfg(all(feature = "widgets-containers", feature = "widgets-choice"))]
+    fn tabs_pages_fill_the_tabs_box_and_keep_their_rows_apart() {
+        for with_min in [true, false] {
+            let mut ui = Ui::new(MockBackend::with_natural_sizes());
+            let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+            let root = ui.create(WidgetKind::Container, None).expect("root");
+            ui.set_container_direction(root, ContainerDirection::Vertical)
+                .expect("vertical");
+            ui.attach(window, root).expect("attach root");
+            let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+            ui.attach(root, tabs).expect("attach tabs");
+            if with_min {
+                ui.set_min_size(tabs, 600, 300).expect("tabs min");
+            }
+            let mut pages = Vec::new();
+            let mut rows = Vec::new();
+            for _ in 0..3 {
+                let page = ui.create(WidgetKind::Container, None).expect("page");
+                ui.set_container_direction(page, ContainerDirection::Vertical)
+                    .expect("page vertical");
+                ui.set_container_gap(page, 10).expect("page gap");
+                ui.attach(tabs, page).expect("attach page");
+                for text in ["Restore last session", "Check for updates", "Theme"] {
+                    let check = ui
+                        .create(WidgetKind::Checkbox, Some(text))
+                        .expect("checkbox");
+                    ui.attach(page, check).expect("attach checkbox");
+                    rows.push((page, check));
+                }
+                pages.push(page);
+            }
+            ui.compute_layout(window, 640.0, 480.0).expect("layout");
+            let (tabs_w, tabs_h) = ui
+                .widget(tabs)
+                .and_then(|spec| spec.size)
+                .expect("tabs size");
+            let first = ui
+                .widget(pages[0])
+                .and_then(|spec| spec.size)
+                .expect("page size");
+            for &page in &pages {
+                let (w, h) = ui
+                    .widget(page)
+                    .and_then(|spec| spec.size)
+                    .expect("page size");
+                assert_eq!(
+                    (w, h),
+                    first,
+                    "every page gets the same box (min={with_min})"
+                );
+                assert_eq!(h, tabs_h, "page fills the Tabs height (min={with_min})");
+                // Pages never split the Tabs width between them.
+                assert!(
+                    w * 2 > tabs_w && w <= tabs_w,
+                    "page width {w} vs Tabs {tabs_w} (min={with_min})"
+                );
+            }
+            for page in pages {
+                let mut bottom = 0;
+                for &(_, check) in rows.iter().filter(|(owner, _)| *owner == page) {
+                    let spec = ui.widget(check).expect("checkbox spec");
+                    let (_, y) = spec.position.expect("checkbox position");
+                    let (_, h) = spec.size.expect("checkbox size");
+                    assert!(h >= 24, "checkbox keeps its natural height, got {h}");
+                    assert!(
+                        y >= bottom,
+                        "checkbox rows overlap: y={y} < previous bottom {bottom}"
+                    );
+                    bottom = y + h;
+                }
+            }
+        }
+    }
+
+    #[derive(Debug, Default)]
+    struct CustomMeasuringBackend {
+        inner: MockBackend,
+        tabs_natural_height: Option<i32>,
+        compressed_floor: Option<(i32, i32)>,
+        reject_file_drop: bool,
+        reject_add_child: bool,
+        reject_row_writes: bool,
+        reject_theme: bool,
+        reject_theme_override: bool,
+        add_child_calls: usize,
+    }
+
+    impl std::ops::Deref for CustomMeasuringBackend {
+        type Target = MockBackend;
+        fn deref(&self) -> &Self::Target {
+            &self.inner
+        }
+    }
+
+    impl std::ops::DerefMut for CustomMeasuringBackend {
+        fn deref_mut(&mut self) -> &mut Self::Target {
+            &mut self.inner
+        }
+    }
+
+    impl TextMeasure for CustomMeasuringBackend {
+        fn measure_text(
+            &self,
+            widget_id: crate::widgets::WidgetId,
+            known_dimensions: crate::layout::Size<Option<f32>>,
+            available_space: crate::layout::Size<crate::layout::AvailableSpace>,
+        ) -> Option<crate::layout::Size<f32>> {
+            self.inner
+                .measure_text(widget_id, known_dimensions, available_space)
+        }
+    }
+
+    impl Backend for CustomMeasuringBackend {
+        type NativeHandle = <MockBackend as Backend>::NativeHandle;
+
+        fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+            #[cfg(feature = "widgets-containers")]
+            if let Some(h) = self.tabs_natural_height {
+                if self.inner.created.get(&widget_id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
+                    return Some((200, h));
+                }
+            }
+            self.inner.natural_size(widget_id)
+        }
+
+        fn min_compressed_size(&self, _widget_id: WidgetId) -> Option<(i32, i32)> {
+            self.compressed_floor
+        }
+
+        fn create_widget(&mut self, spec: &WidgetSpec) -> GuiResult<()> {
+            self.inner.create_widget(spec)
+        }
+        fn create_menu(&mut self, menu_id: MenuId) -> GuiResult<()> {
+            self.inner.create_menu(menu_id)
+        }
+        fn add_submenu(
+            &mut self,
+            parent_id: MenuId,
+            submenu_id: MenuId,
+            slot_id: MenuItemId,
+            text: &str,
+        ) -> GuiResult<()> {
+            self.inner.add_submenu(parent_id, submenu_id, slot_id, text)
+        }
+        fn create_menu_item(
+            &mut self,
+            menu_id: MenuId,
+            item_id: MenuItemId,
+            text: &str,
+            shortcut: Option<&str>,
+        ) -> GuiResult<()> {
+            self.inner
+                .create_menu_item(menu_id, item_id, text, shortcut)
+        }
+        fn attach_menu_to_window(&mut self, window_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+            self.inner.attach_menu_to_window(window_id, menu_id)
+        }
+        fn attach_context_menu(&mut self, widget_id: WidgetId, menu_id: MenuId) -> GuiResult<()> {
+            self.inner.attach_context_menu(widget_id, menu_id)
+        }
+        fn set_text(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+            self.inner.set_text(widget_id, text)
+        }
+        fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
+            self.inner.set_checked(widget_id, checked)
+        }
+        fn set_value(&mut self, widget_id: WidgetId, value: i32) -> GuiResult<()> {
+            self.inner.set_value(widget_id, value)
+        }
+        fn set_range(&mut self, widget_id: WidgetId, min: i32, max: i32) -> GuiResult<()> {
+            self.inner.set_range(widget_id, min, max)
+        }
+        fn set_step(&mut self, widget_id: WidgetId, step: i32) -> GuiResult<()> {
+            self.inner.set_step(widget_id, step)
+        }
+        fn set_selected_index(&mut self, widget_id: WidgetId, index: usize) -> GuiResult<()> {
+            self.inner.set_selected_index(widget_id, index)
+        }
+        fn set_tab_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+            self.inner.set_tab_items(widget_id, items)
+        }
+        fn set_selected_indices(
+            &mut self,
+            widget_id: WidgetId,
+            indices: &[usize],
+        ) -> GuiResult<()> {
+            self.inner.set_selected_indices(widget_id, indices)
+        }
+        fn set_row_drag(
+            &mut self,
+            widget_id: WidgetId,
+            source: bool,
+            target: bool,
+        ) -> GuiResult<()> {
+            self.inner.set_row_drag(widget_id, source, target)
+        }
+        fn set_file_drop_target(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+            if self.reject_file_drop && enabled {
+                return Err(GuiError::UnsupportedCapability("drag_file_drop".to_owned()));
+            }
+            self.inner.set_file_drop_target(widget_id, enabled)
+        }
+        fn set_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+            self.inner.set_size(widget_id, width, height)
+        }
+        fn set_min_size(&mut self, widget_id: WidgetId, width: i32, height: i32) -> GuiResult<()> {
+            self.inner.set_min_size(widget_id, width, height)
+        }
+        fn set_data_list_items(&mut self, widget_id: WidgetId, items: &[String]) -> GuiResult<()> {
+            if self.reject_row_writes {
+                return Err(GuiError::Backend("row write refused".to_owned()));
+            }
+            self.inner.set_data_list_items(widget_id, items)
+        }
+        fn apply_row_delta(
+            &mut self,
+            widget_id: WidgetId,
+            ops: &[crate::widgets::RowOp],
+        ) -> GuiResult<()> {
+            if self.reject_row_writes {
+                return Err(GuiError::Backend("row write refused".to_owned()));
+            }
+            self.inner.apply_row_delta(widget_id, ops)
+        }
+        fn set_data_grid_rows(
+            &mut self,
+            widget_id: WidgetId,
+            rows: Arc<Vec<Vec<String>>>,
+        ) -> GuiResult<()> {
+            if self.reject_row_writes {
+                return Err(GuiError::Backend("row write refused".to_owned()));
+            }
+            self.inner.set_data_grid_rows(widget_id, rows)
+        }
+        fn set_data_grid_model(
+            &mut self,
+            widget_id: WidgetId,
+            model: Box<dyn crate::widgets::DataGridModel>,
+        ) -> GuiResult<()> {
+            self.inner.set_data_grid_model(widget_id, model)
+        }
+        fn set_data_grid_row_height(
+            &mut self,
+            widget_id: WidgetId,
+            row: usize,
+            height: i32,
+        ) -> GuiResult<()> {
+            self.inner.set_data_grid_row_height(widget_id, row, height)
+        }
+        fn set_data_grid_col_width(
+            &mut self,
+            widget_id: WidgetId,
+            col: usize,
+            width: i32,
+        ) -> GuiResult<()> {
+            self.inner.set_data_grid_col_width(widget_id, col, width)
+        }
+        fn set_data_grid_frozen_panes(
+            &mut self,
+            widget_id: WidgetId,
+            rows: usize,
+            cols: usize,
+        ) -> GuiResult<()> {
+            self.inner.set_data_grid_frozen_panes(widget_id, rows, cols)
+        }
+        fn set_data_grid_selection(
+            &mut self,
+            widget_id: WidgetId,
+            selection: &[(usize, usize)],
+        ) -> GuiResult<()> {
+            self.inner.set_data_grid_selection(widget_id, selection)
+        }
+        fn set_tree_items(&mut self, widget_id: WidgetId, items: &[TreeItem]) -> GuiResult<()> {
+            self.inner.set_tree_items(widget_id, items)
+        }
+        fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+            self.inner.set_position(widget_id, x, y)
+        }
+        fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+            self.inner.set_background_color(widget_id, color)
+        }
+        fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+            self.inner.set_alert_level(widget_id, level)
+        }
+        fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+            self.inner.set_image_source(widget_id, source)
+        }
+        fn set_date_value(&mut self, widget_id: WidgetId, iso_date: &str) -> GuiResult<()> {
+            self.inner.set_date_value(widget_id, iso_date)
+        }
+        fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
+            self.inner.set_link_url(widget_id, url)
+        }
+        fn set_container_direction(
+            &mut self,
+            widget_id: WidgetId,
+            direction: ContainerDirection,
+        ) -> GuiResult<()> {
+            self.inner.set_container_direction(widget_id, direction)
+        }
+        fn set_container_scroll(
+            &mut self,
+            widget_id: WidgetId,
+            vertical: bool,
+            horizontal: bool,
+        ) -> GuiResult<()> {
+            self.inner
+                .set_container_scroll(widget_id, vertical, horizontal)
+        }
+        fn set_container_gap(&mut self, widget_id: WidgetId, gap: i32) -> GuiResult<()> {
+            self.inner.set_container_gap(widget_id, gap)
+        }
+        fn set_container_padding(&mut self, widget_id: WidgetId, padding: i32) -> GuiResult<()> {
+            self.inner.set_container_padding(widget_id, padding)
+        }
+        fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            self.inner.draw_demo_cube(widget_id)
+        }
+        fn create_gpu_fallback(
+            &mut self,
+            spec: &WidgetSpec,
+            policy: GpuDegradationPolicy,
+        ) -> GuiResult<()> {
+            self.inner.create_gpu_fallback(spec, policy)
+        }
+        fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
+            self.inner.gpu_surface_capabilities()
+        }
+        fn set_canvas_scene(
+            &mut self,
+            widget_id: WidgetId,
+            scene: &crate::CanvasScene,
+        ) -> GuiResult<()> {
+            self.inner.set_canvas_scene(widget_id, scene)
+        }
+        fn native_handle(&self, widget_id: WidgetId) -> GuiResult<Self::NativeHandle> {
+            self.inner.native_handle(widget_id)
+        }
+        fn metal_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<MetalCanvasHandle> {
+            self.inner.metal_canvas_handle(widget_id)
+        }
+        fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
+            self.add_child_calls += 1;
+            if self.reject_add_child {
+                return Err(GuiError::Backend("attach refused".to_owned()));
+            }
+            self.inner.add_child(parent, child)
+        }
+        fn show(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            self.inner.show(widget_id)
+        }
+        fn hide(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            self.inner.hide(widget_id)
+        }
+        fn remove(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            self.inner.remove(widget_id)
+        }
+        fn set_enabled(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+            self.inner.set_enabled(widget_id, enabled)
+        }
+        fn activate(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            self.inner.activate(widget_id)
+        }
+        fn data_dir(&self) -> GuiResult<PathBuf> {
+            self.inner.data_dir()
+        }
+        fn set_tooltip(&mut self, widget_id: WidgetId, text: &str) -> GuiResult<()> {
+            self.inner.set_tooltip(widget_id, text)
+        }
+        fn poll_event(&mut self) -> GuiResult<Option<UiEvent>> {
+            self.inner.poll_event()
+        }
+        fn wait_event(&mut self) -> GuiResult<UiEvent> {
+            self.inner.wait_event()
+        }
+        fn show_confirm_dialog(&mut self, token: u64, title: &str, message: &str) -> GuiResult<()> {
+            self.inner.show_confirm_dialog(token, title, message)
+        }
+        fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+            if self.reject_theme {
+                return Err(GuiError::Backend("theme rejected".to_owned()));
+            }
+            self.inner.set_theme(theme)
+        }
+        fn set_theme_override(
+            &mut self,
+            widget_id: WidgetId,
+            theme_override: ThemeOverride,
+        ) -> GuiResult<()> {
+            if self.reject_theme_override {
+                return Err(GuiError::Backend("theme override rejected".to_owned()));
+            }
+            self.inner.set_theme_override(widget_id, theme_override)
+        }
+        fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+            if self.reject_theme_override {
+                return Err(GuiError::Backend(
+                    "clear theme override rejected".to_owned(),
+                ));
+            }
+            self.inner.clear_theme_overrides(widget_id)
+        }
+    }
+
+    #[test]
+    fn tray_default_stubs_return_unsupported_capability() {
+        let mut ui = Ui::new(CustomMeasuringBackend::default());
+        assert_eq!(
+            ui.create_tray_icon("Test"),
+            Err(GuiError::UnsupportedCapability("tray_icon".to_string()))
+        );
+        assert_eq!(
+            ui.destroy_tray_icon(TrayIconId(1)),
+            Err(GuiError::UnsupportedCapability("tray_icon".to_string()))
+        );
+        assert_eq!(
+            ui.set_tray_icon_tooltip(TrayIconId(1), "Tip"),
+            Err(GuiError::UnsupportedCapability("tray_icon".to_string()))
+        );
+        assert_eq!(
+            ui.set_tray_icon_menu(TrayIconId(1), None),
+            Err(GuiError::UnsupportedCapability("tray_icon".to_string()))
+        );
+        assert_eq!(
+            ui.set_tray_icon_visible(TrayIconId(1), true),
+            Err(GuiError::UnsupportedCapability("tray_icon".to_string()))
+        );
+        assert_eq!(
+            ui.create_tray_icon_with_icon("Test", vec![1, 2, 3, 4]),
+            Err(GuiError::UnsupportedCapability("tray_icon".to_string()))
+        );
+        assert_eq!(
+            ui.set_tray_icon_icon(TrayIconId(1), Some(vec![1, 2, 3, 4])),
+            Err(GuiError::UnsupportedCapability("tray_icon".to_string()))
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-containers")]
+    fn tabs_strip_respects_dynamic_natural_height_from_backend() {
+        // 1. Natural height 44px (e.g. touch/large typography floor)
+        let backend = CustomMeasuringBackend {
+            inner: MockBackend::default(),
+            tabs_natural_height: Some(44),
+            reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("w")).expect("window");
+        let column = ui
+            .create(WidgetKind::Container, Some("col"))
+            .expect("column");
+        ui.set_container_direction(column, ContainerDirection::Vertical)
+            .expect("vertical");
+
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        let following = ui.create(WidgetKind::Label, Some("below")).expect("label");
+        ui.set_size(following, 200, 20).expect("following size");
+
+        ui.attach(window, column).expect("attach column");
+        ui.attach(column, tabs).expect("attach tabs");
+        ui.attach(column, following).expect("attach following");
+
+        // Verify min_tabs_height and tabs_min_height return 44.0
+        assert_eq!(ui.min_tabs_height(tabs), 44.0);
+        assert_eq!(ui.tabs_min_height(tabs), 44.0);
+
+        ui.compute_layout(window, 500.0, 400.0)
+            .expect("layout pass");
+
+        let tabs_size = ui
+            .widget(tabs)
+            .and_then(|spec| spec.size)
+            .expect("tabs size");
+        assert!(
+            tabs_size.1 >= 44,
+            "tabs with natural height 44px must preserve dynamic floor (got {})",
+            tabs_size.1
+        );
+        let tabs_node = *ui.layout_nodes.get(&tabs).expect("layout node");
+        let tabs_layout = ui.layout_tree.layout(tabs_node).expect("layout");
+        assert!(
+            tabs_layout.height >= 44.0,
+            "layout height must respect 44.0 floor instead of clamping to 30.0 (got {})",
+            tabs_layout.height
+        );
+        let following_y = ui
+            .widget(following)
+            .and_then(|spec| spec.position)
+            .map(|p| p.1)
+            .unwrap_or(0);
+        assert!(
+            following_y >= 44,
+            "following widget y offset must be >= 44 (got {})",
+            following_y
+        );
+
+        // 2. Tabs with empty container pages and 36px natural height
+        let backend36 = CustomMeasuringBackend {
+            inner: MockBackend::default(),
+            tabs_natural_height: Some(36),
+            reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui36 = Ui::new(backend36);
+        let window36 = ui36.create(WidgetKind::Window, Some("w")).expect("window");
+        let column36 = ui36
+            .create(WidgetKind::Container, Some("col"))
+            .expect("column");
+        ui36.set_container_direction(column36, ContainerDirection::Vertical)
+            .expect("vertical");
+
+        let tabs36 = ui36.create(WidgetKind::Tabs, None).expect("tabs");
+        let page1 = ui36.create(WidgetKind::Container, None).expect("page1");
+        let page2 = ui36.create(WidgetKind::Container, None).expect("page2");
+        ui36.attach(tabs36, page1).expect("attach page1");
+        ui36.attach(tabs36, page2).expect("attach page2");
+
+        let following36 = ui36
+            .create(WidgetKind::Label, Some("below"))
+            .expect("label");
+        ui36.set_size(following36, 200, 20).expect("following size");
+
+        ui36.attach(window36, column36).expect("attach column");
+        ui36.attach(column36, tabs36).expect("attach tabs");
+        ui36.attach(column36, following36)
+            .expect("attach following");
+
+        assert_eq!(ui36.min_tabs_height(tabs36), 36.0);
+        ui36.compute_layout(window36, 500.0, 400.0)
+            .expect("layout pass 36");
+
+        let tabs36_size = ui36
+            .widget(tabs36)
+            .and_then(|spec| spec.size)
+            .expect("tabs size");
+        assert!(
+            tabs36_size.1 >= 36,
+            "tabs with empty pages and 36px natural height must preserve 36px floor (got {})",
+            tabs36_size.1
+        );
+        let following36_y = ui36
+            .widget(following36)
+            .and_then(|spec| spec.position)
+            .map(|p| p.1)
+            .unwrap_or(0);
+        assert!(
+            following36_y >= 36,
+            "following widget y offset must be >= 36 (got {})",
+            following36_y
+        );
+
+        // 3. Fallback when natural size is None or <= 0
+        let backend_none = CustomMeasuringBackend {
+            inner: MockBackend::default(),
+            tabs_natural_height: None,
+            reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
+        };
+        let ui_none = Ui::new(backend_none);
+        let tabs_none = WidgetId(42);
+        assert_eq!(ui_none.min_tabs_height(tabs_none), MIN_TABS_HEIGHT);
+
+        let backend_zero = CustomMeasuringBackend {
+            inner: MockBackend::default(),
+            tabs_natural_height: Some(0),
+            reject_file_drop: false,
+            ..CustomMeasuringBackend::default()
+        };
+        let ui_zero = Ui::new(backend_zero);
+        assert_eq!(ui_zero.min_tabs_height(tabs_none), MIN_TABS_HEIGHT);
+    }
+
+    #[test]
+    fn perf_010_subtree_teardown_scales_linearly_below_3x_ratio() {
+        let n1 = 1500;
+        let n2 = 3000;
+
+        let mut ui1 = Ui::new(MockBackend::default());
+        let parent1 = ui1.create(WidgetKind::Container, None).expect("container");
+        for i in 0..n1 {
+            let child = ui1
+                .create_with(WidgetKind::Label, |spec| {
+                    spec.text = Some(format!("c{}", i));
+                    spec.parent = Some(parent1);
+                })
+                .expect("child");
+            let _ = child;
+        }
+
+        let mut ui2 = Ui::new(MockBackend::default());
+        let parent2 = ui2.create(WidgetKind::Container, None).expect("container");
+        for i in 0..n2 {
+            let child = ui2
+                .create_with(WidgetKind::Label, |spec| {
+                    spec.text = Some(format!("c{}", i));
+                    spec.parent = Some(parent2);
+                })
+                .expect("child");
+            let _ = child;
+        }
+
+        let start1 = std::time::Instant::now();
+        ui1.remove(parent1).expect("remove parent1");
+        let dur1 = start1.elapsed().as_nanos().max(1);
+
+        let start2 = std::time::Instant::now();
+        ui2.remove(parent2).expect("remove parent2");
+        let dur2 = start2.elapsed().as_nanos().max(1);
+
+        let ratio = (dur2 as f64) / (dur1 as f64);
+        let limit = crate::test_budget::teardown_ratio_limit();
+        assert!(
+            ratio < limit,
+            "Teardown ratio for 2N vs N must scale linearly (< {limit}x vs 4x+ quadratic), got {ratio:.2}x (dur1={dur1}ns, dur2={dur2}ns)"
+        );
+        assert!(ui1.widgets.is_empty());
+        assert!(ui2.widgets.is_empty());
+    }
+
+    #[test]
+    fn perf_014_leaf_attachment_short_circuits_cycle_check_and_detects_genuine_cycle() {
+        let mut ui = Ui::new(MockBackend::default());
+        let root = ui.create(WidgetKind::Window, None).expect("window");
+        let mut current_parent = root;
+
+        // Build a chain of 100 containers
+        for _ in 0..100 {
+            let next = ui.create(WidgetKind::Container, None).expect("container");
+            ui.attach(current_parent, next)
+                .expect("attach next to parent");
+            current_parent = next;
+        }
+
+        // Attaching a newly created leaf child to the bottom of the 100-node chain is O(1)
+        let leaf = ui.create(WidgetKind::Label, None).expect("label");
+        let start = std::time::Instant::now();
+        ui.attach(current_parent, leaf).expect("attach leaf");
+        let elapsed = start.elapsed();
+        // O(1) leaf check should take well under 100 microseconds locally
+        // (typically under 5 us). CI gets the shared duration multiplier.
+        let limit = crate::test_budget::duration_budget(std::time::Duration::from_micros(500));
+        assert!(
+            elapsed < limit,
+            "Leaf attach took too long: {elapsed:?} (limit {limit:?})"
+        );
+
+        // However, attempting to close a cycle (making root a child of current_parent) is rejected
+        let cycle_err = ui.attach(current_parent, root);
+        assert!(cycle_err.is_err(), "Cycle attachment must be rejected");
+    }
+
+    #[test]
+    fn perf_015_set_text_replaces_without_cloning_and_rolls_back_on_error() {
+        let mut ui = Ui::new(MockBackend::default());
+        let label = ui
+            .create_with(WidgetKind::Label, |spec| {
+                spec.text = Some("Initial".to_string());
+            })
+            .expect("label");
+
+        // Happy path: text is updated
+        ui.set_text(label, "Updated").expect("set_text");
+        assert_eq!(ui.widget(label).unwrap().text.as_deref(), Some("Updated"));
+
+        // Rollback on invalid NUL character
+        let err = ui.set_text(label, "Bad\0String");
+        assert!(err.is_err());
+        assert_eq!(ui.widget(label).unwrap().text.as_deref(), Some("Updated"));
+    }
+
+    #[test]
+    fn bug_007_refusing_backend_preserves_theme_and_overrides() {
+        let backend = CustomMeasuringBackend {
+            reject_theme: true,
+            reject_theme_override: true,
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let button = ui.create(WidgetKind::Button, Some("Test")).expect("button");
+
+        // Initial theme is Light
+        assert_eq!(ui.theme_mode(), ThemeMode::Light);
+
+        // Attempting to change theme when backend refuses must not alter ui.theme
+        let err = ui.set_theme_mode(ThemeMode::Dark);
+        assert!(err.is_err(), "refusing backend must error");
+        assert_eq!(
+            ui.theme_mode(),
+            ThemeMode::Light,
+            "theme must remain Light on error"
+        );
+
+        // Attempting to set theme override when backend refuses must not alter theme_overrides
+        let override_spec = ThemeOverride::Background(crate::Color::rgb(255, 0, 0));
+        let err = ui.set_theme_override(button, override_spec);
+        assert!(
+            err.is_err(),
+            "refusing backend must error on theme override"
+        );
+        assert!(
+            ui.theme_overrides(button).is_empty(),
+            "theme overrides must remain empty when backend rejects"
+        );
+    }
+
+    #[test]
+    fn bug_005_max_layout_depth_boundary_test() {
+        let mut ui = Ui::new(MockBackend::default());
+        let root = ui.create(WidgetKind::Window, None).unwrap();
+        let mut current = root;
+
+        // Chain up to depth 128 (root is level 1, child 1 is level 2, ..., child 127 is level 128)
+        for _ in 1..crate::layout::box_sizing::MAX_LAYOUT_DEPTH {
+            let next = ui.create(WidgetKind::Container, None).unwrap();
+            ui.attach(current, next).expect("depth <= 128 accepted");
+            current = next;
+        }
+
+        // Current is at depth 127 (128 total nodes in path from root).
+        // Adding one more node (child 128, level 129) must be refused!
+        let extra = ui.create(WidgetKind::Container, None).unwrap();
+        let err = ui.attach(current, extra);
+        assert!(
+            err.is_err(),
+            "attaching beyond MAX_LAYOUT_DEPTH (128) must be refused"
+        );
+        match err {
+            Err(GuiError::Backend(msg)) => {
+                assert!(msg.contains("maximum layout recursion depth exceeded"));
+            }
+            other => panic!("expected GuiError::Backend, got {:?}", other),
+        }
+
+        // Also test create_with with configured_parent at depth 127
+        let extra_create = ui.create_with(WidgetKind::Container, |spec| {
+            spec.parent = Some(current);
+        });
+        assert!(
+            extra_create.is_err(),
+            "create_with beyond MAX_LAYOUT_DEPTH must be refused"
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn test_b1453_poll_and_wait_event_mirror_user_text_into_spec() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let input = ui
+            .create(WidgetKind::TextInput, Some("initial"))
+            .expect("create input");
+        assert_eq!(ui.text(input).unwrap(), "initial");
+
+        // Test poll_event bookkeeping
+        ui.backend_mut().push_event(UiEvent::TextChanged {
+            widget_id: input,
+            text: "edited_via_poll".to_string(),
+        });
+
+        let event = ui.poll_event().expect("poll event").expect("event exists");
+        assert!(matches!(event, UiEvent::TextChanged { .. }));
+        assert_eq!(
+            ui.text(input).unwrap(),
+            "edited_via_poll",
+            "poll_event must run pre_dispatch to mirror text"
+        );
+        assert_eq!(
+            ui.widget(input).unwrap().text.as_deref(),
+            Some("edited_via_poll")
+        );
+
+        // Test wait_event bookkeeping
+        ui.backend_mut().push_event(UiEvent::TextChanged {
+            widget_id: input,
+            text: "edited_via_wait".to_string(),
+        });
+
+        let event = ui.wait_event().expect("wait event");
+        assert!(matches!(event, UiEvent::TextChanged { .. }));
+        assert_eq!(
+            ui.text(input).unwrap(),
+            "edited_via_wait",
+            "wait_event must run pre_dispatch to mirror text"
+        );
+    }
+
+    #[test]
+    fn test_b1453_poll_event_recomputes_layout_on_window_resized() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Root"))
+            .expect("create window");
+        let btn = ui
+            .create(WidgetKind::Button, Some("Action"))
+            .expect("create btn");
+        ui.attach(window, btn).expect("attach");
+
+        if let Some(&node) = ui.layout_nodes.get(&btn) {
+            let style = crate::layout::Style {
+                size: crate::layout::Size {
+                    width: crate::layout::Dimension::length(50.0),
+                    height: crate::layout::Dimension::length(25.0),
+                },
+                ..Default::default()
+            };
+            let _ = ui.layout_tree.set_style(node, style);
+        }
+
+        ui.add_layout_root(window).expect("add layout root");
+        assert_eq!(ui.widget(btn).and_then(|spec| spec.size), None);
+
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window,
+            width: 1024,
+            height: 768,
+        });
+
+        let event = ui.poll_event().expect("poll event").expect("event exists");
+        assert!(matches!(event, UiEvent::WindowResized { .. }));
+        assert_eq!(
+            ui.widget(btn).and_then(|spec| spec.size),
+            Some((50, 25)),
+            "poll_event must run pre_dispatch to recompute layout root"
+        );
+    }
+
+    #[test]
+    fn test_b1460_secondary_window_show_registers_layout_root_and_preserves_primary() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window1 = ui.create(WidgetKind::Window, Some("Primary")).unwrap();
+        let btn1 = ui.create(WidgetKind::Button, Some("Btn1")).unwrap();
+        ui.attach(window1, btn1).unwrap();
+        ui.set_size(window1, 800, 600).unwrap();
+        ui.show(window1).unwrap();
+
+        assert!(ui.is_layout_root(window1));
+
+        let window2 = ui.create(WidgetKind::Window, Some("Secondary")).unwrap();
+        let btn2 = ui.create(WidgetKind::Button, Some("Btn2")).unwrap();
+        ui.attach(window2, btn2).unwrap();
+        ui.set_size(window2, 400, 300).unwrap();
+
+        ui.show(window2).unwrap();
+        assert!(ui.is_layout_root(window2));
+        assert!(ui.is_layout_root(window1));
+
+        assert!(ui.layout_root_sizes.contains_key(&window1));
+        assert!(ui.layout_root_sizes.contains_key(&window2));
+    }
+
+    #[test]
+    fn text_changed_updates_spec_text() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let input = ui
+            .create(WidgetKind::TextInput, None)
+            .expect("input should be created");
+
+        ui.backend_mut().push_event(UiEvent::TextChanged {
+            widget_id: input,
+            text: "new text".to_string(),
+        });
+
+        ui.poll_event().expect("poll should succeed");
+
+        assert_eq!(
+            ui.widgets.get(&input).expect("input spec exists").text,
+            Some("new text".to_string())
+        );
+    }
+
+    #[test]
+    fn window_resized_recomputes_layout_on_poll() {
+        let backend = MockBackend::default();
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, None)
+            .expect("window should be created");
+        ui.add_layout_root(window).expect("add layout root");
+
+        ui.backend_mut().push_event(UiEvent::WindowResized {
+            widget_id: window,
+            width: 800,
+            height: 600,
+        });
+
+        ui.poll_event().expect("poll should succeed");
+
+        // Assuming recompute_layout updates something we can check.
+        // Looking at pre_dispatch: it calls compute_layout which updates layout_root_sizes.
+        assert!(ui.layout_root_sizes.contains_key(&window));
+    }
+
+    #[test]
+    #[cfg(all(feature = "widgets-text", feature = "widgets-choice"))]
+    fn issue_94_set_text_invalidates_wrapping_toolbar_and_scroll_preserves_rows() {
+        let mut ui = Ui::new(MockBackend::with_natural_sizes());
+        let window = ui.create(WidgetKind::Window, Some("Repro")).unwrap();
+        let root = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .unwrap();
+        ui.set_container_padding(root, 12).unwrap();
+        ui.set_container_gap(root, 2).unwrap();
+        ui.attach(window, root).unwrap();
+
+        let toolbar = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .unwrap();
+        ui.set_container_wrap(toolbar, ContainerWrap::Wrap).unwrap();
+        ui.set_min_size(toolbar, 0, 40).unwrap();
+        ui.set_container_padding(toolbar, 6).unwrap();
+        ui.set_container_gap(toolbar, 8).unwrap();
+        ui.attach(root, toolbar).unwrap();
+
+        let search = ui.create(WidgetKind::TextInput, None).unwrap();
+        ui.set_min_size(search, 280, 32).unwrap();
+        ui.set_flex_grow(search, 1.0).unwrap();
+        let btn = ui.create(WidgetKind::Button, Some("Action")).unwrap();
+        ui.set_min_size(btn, 0, 32).unwrap();
+        let status = ui.create(WidgetKind::Label, Some("OK")).unwrap();
+        for w in [search, btn, status] {
+            ui.attach(toolbar, w).unwrap();
+        }
+
+        let body = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .unwrap();
+        ui.set_flex_grow(body, 1.0).unwrap();
+        ui.attach(root, body).unwrap();
+
+        let scroll = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .unwrap();
+        ui.set_container_scroll(scroll, true, false).unwrap();
+        ui.set_flex_grow(scroll, 1.0).unwrap();
+        ui.attach(body, scroll).unwrap();
+
+        let form = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .unwrap();
+        ui.set_container_gap(form, 8).unwrap();
+        ui.attach(scroll, form).unwrap();
+
+        let mut rows = Vec::new();
+        let mut fields = Vec::new();
+        for i in 0..8 {
+            let row = ui
+                .create_with(WidgetKind::Container, |s| {
+                    s.container_direction = Some(ContainerDirection::Vertical);
+                })
+                .unwrap();
+            ui.set_container_gap(row, 2).unwrap();
+            let cap = ui.create(WidgetKind::Label, Some(&format!("Field {i}"))).unwrap();
+            let field = if i < 2 {
+                ui.create_combo_box(&["Option A", "Option B"]).unwrap()
+            } else {
+                ui.create(WidgetKind::TextInput, None).unwrap()
+            };
+            ui.set_min_size(field, 320, 0).unwrap();
+            ui.attach(row, cap).unwrap();
+            ui.attach(row, field).unwrap();
+            ui.attach(form, row).unwrap();
+            rows.push(row);
+            fields.push(field);
+        }
+
+        let footer = ui
+            .create(
+                WidgetKind::Label,
+                Some("Line one of wrapped footer\nLine two of wrapped footer"),
+            )
+            .unwrap();
+        ui.set_label_wrap(footer, LabelWrap::Word).unwrap();
+        ui.attach(root, footer).unwrap();
+
+        let actions = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .unwrap();
+        let ok = ui.create(WidgetKind::Button, Some("OK")).unwrap();
+        ui.attach(actions, ok).unwrap();
+        ui.attach(root, actions).unwrap();
+
+        ui.set_size(window, 600, 420).unwrap();
+        ui.set_layout_root(window).unwrap();
+        ui.show(window).unwrap();
+
+        let tb_rect_before = ui.layout_rect(toolbar).unwrap();
+        let body_rect_before = ui.layout_rect(body).unwrap();
+        assert!(
+            body_rect_before.y >= tb_rect_before.y + tb_rect_before.height - 0.5,
+            "body ({body_rect_before:?}) must start below toolbar ({tb_rect_before:?})"
+        );
+
+        // Updating status text after show must invalidate layout and wrap toolbar to row 2.
+        ui.set_text(
+            status,
+            "Updated status label after show that is much wider than remaining space",
+        )
+        .unwrap();
+        assert!(ui.has_dirty_layout(), "set_text on Label must mark layout dirty");
+        ui.compute_layout_if_dirty();
+
+        let tb_rect_after = ui.layout_rect(toolbar).unwrap();
+        let body_rect_after = ui.layout_rect(body).unwrap();
+        let footer_rect = ui.layout_rect(footer).unwrap();
+        let actions_rect = ui.layout_rect(actions).unwrap();
+        assert!(
+            tb_rect_after.height > tb_rect_before.height + 10.0,
+            "wrapping toolbar must grow taller after set_text: before={tb_rect_before:?}, after={tb_rect_after:?}"
+        );
+        assert!(
+            body_rect_after.y >= tb_rect_after.y + tb_rect_after.height - 0.5,
+            "body ({body_rect_after:?}) overlaps wrapped toolbar ({tb_rect_after:?})"
+        );
+        assert!(
+            actions_rect.y >= footer_rect.y + footer_rect.height - 0.5,
+            "actions ({actions_rect:?}) overlaps footer ({footer_rect:?})"
+        );
+        assert!(
+            actions_rect.y + actions_rect.height <= 420.0 + 0.5,
+            "actions pushed outside window: {actions_rect:?}"
+        );
+
+        // Scrollable form rows and ComboBox/TextInput fields must keep full natural height
+        // and stretch horizontally.
+        for (&row, &field) in rows.iter().zip(fields.iter()) {
+            let nat_h = ui.backend().natural_size(field).unwrap().1 as f32;
+            let row_rect = ui.layout_rect(row).unwrap();
+            let field_rect = ui.layout_rect(field).unwrap();
+            assert!(
+                field_rect.height >= nat_h - 0.5,
+                "field {field:?} crushed below natural height {nat_h}: {field_rect:?}"
+            );
+            assert!(
+                field_rect.width >= 320.0 - 0.5,
+                "field {field:?} width must not be pinned narrow: {field_rect:?}"
+            );
+            assert!(
+                row_rect.height >= field_rect.height,
+                "row {row:?} ({row_rect:?}) shorter than field ({field_rect:?})"
+            );
+        }
+    }
+}
