@@ -3190,7 +3190,7 @@ impl Win32Backend {
         let children: Vec<WidgetId> = self
             .child_order
             .get(&widget_id)
-            .map(|ids| ids.clone())
+            .cloned()
             .unwrap_or_default();
         let along = self
             .container_directions
@@ -39040,7 +39040,7 @@ mod tests {
             .expect("text input");
         ui.attach(window, input).expect("attach input");
         ui.show(window).expect("show window");
-        ui.backend_mut().pump_pending_messages();
+        let _ = ui.poll_event();
 
         let hwnd = ui.backend().widgets.get(&input).expect("input widget").hwnd;
 
@@ -39073,7 +39073,7 @@ mod tests {
         ui.backend_mut()
             .set_layout_size(input, 200, 16, false, false)
             .expect("tight layout size");
-        ui.backend_mut().pump_pending_messages();
+        let _ = ui.poll_event();
 
         // SAFETY: `hwnd` is still live on the UI thread.
         let tight_client_height = unsafe {
@@ -39112,7 +39112,7 @@ mod tests {
             .set_layout_size(label, 140, 20, false, false)
             .expect("layout wrapped label");
         ui.show(window).expect("show window");
-        ui.backend_mut().pump_pending_messages();
+        let _ = ui.poll_event();
 
         let hwnd = ui.backend().widgets.get(&label).expect("label widget").hwnd;
 
