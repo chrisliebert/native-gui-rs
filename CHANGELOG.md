@@ -13,6 +13,7 @@ Patch release of `native-gui-win32`. The other crates stay on 1.0.0.
 - Win32 honors `WidgetSpec::size` as the client size, including at 96 DPI, and a stale creation `WM_SIZE` no longer reflows the window into that smaller frame.
 - `set_text` on a label whose HWND is already destroyed stores the new text and returns success instead of failing the update with a GDI measurement error.
 - Win32 keeps sibling widgets in disjoint rectangles after a shrink: a container stays large enough for the controls it still paints, and a horizontal row whose children already overlap is laid out again.
+- Win32 single-line `TextInput` controls keep a client height large enough for font ascent, descent, and edit formatting margins without clipping tight fields, and wrapped `Label` controls size to at least their `DrawTextW` (`DT_WORDBREAK | DT_CALCRECT | DT_EDITCONTROL`) height plus descender clearance.
 
 ## [1.0.0] - 2026-12-05
 
