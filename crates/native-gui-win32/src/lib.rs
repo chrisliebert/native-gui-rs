@@ -38,10 +38,11 @@ use windows::Win32::Graphics::Gdi::{
     SetStretchBltMode, SetTextColor, StretchBlt, TextOutW, BACKGROUND_MODE, BITMAP, BITMAPINFO,
     BITMAPINFOHEADER, BI_RGB, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, COLOR_HIGHLIGHT,
     COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT, DEFAULT_CHARSET, DEFAULT_GUI_FONT,
-    DEFAULT_PITCH, DIB_RGB_COLORS, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_SINGLELINE,
-    DT_VCENTER, FF_MODERN, FIXED_PITCH, FW_NORMAL, HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ,
-    HMONITOR, LOGFONTW, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, NULL_BRUSH,
-    OBJ_FONT, OUT_DEFAULT_PRECIS, PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
+    DEFAULT_PITCH, DIB_RGB_COLORS, DT_CALCRECT, DT_EDITCONTROL, DT_END_ELLIPSIS, DT_LEFT,
+    DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, FF_MODERN, FIXED_PITCH, FW_NORMAL,
+    HALFTONE, HBITMAP, HBRUSH, HDC, HFONT, HGDIOBJ, HMONITOR, LOGFONTW, MONITORINFO,
+    MONITORINFOEXW, MONITOR_DEFAULTTONEAREST, NULL_BRUSH, OBJ_FONT, OUT_DEFAULT_PRECIS,
+    PAINTSTRUCT, PS_SOLID, SRCCOPY, TRANSPARENT, WHITE_BRUSH,
 };
 use windows::Win32::Graphics::GdiPlus::{GdiplusStartupInput, GpBitmap, GpImage};
 use windows::Win32::System::Com::{
@@ -1143,6 +1144,96 @@ unsafe fn measure_text(hwnd: HWND, text: &str) -> Option<(i32, i32)> {
     }
 }
 
+/// Measures single-line width using both `DrawTextW` (`DT_CALCRECT`) and
+/// `GetTextExtentPoint32W`, taking the wider value so pre-wrapped lines never
+/// overflow the `STATIC` client rect when painted by `DrawTextW`.
+unsafe fn measure_text_draw_width(hwnd: HWND, text: &str) -> Option<i32> {
+    const WM_GETFONT: u32 = 0x0031;
+    // SAFETY: `hwnd` is a live control on the UI thread; DC is released.
+    unsafe {
+        if text.is_empty() {
+            return Some(0);
+        }
+        let hdc = GetDC(Some(hwnd));
+        if hdc.0.is_null() {
+            return None;
+        }
+        let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
+        let previous = if font.0 != 0 {
+            SelectObject(hdc, HGDIOBJ(font.0 as *mut core::ffi::c_void))
+        } else {
+            HGDIOBJ::default()
+        };
+        let mut wide: Vec<u16> = text.encode_utf16().collect();
+        let mut rect = RECT::default();
+        let draw_ok = DrawTextW(
+            hdc,
+            &mut wide,
+            &mut rect,
+            DT_LEFT | DT_NOPREFIX | DT_SINGLELINE | DT_CALCRECT,
+        ) > 0;
+        let mut size = SIZE::default();
+        let extent_ok = GetTextExtentPoint32W(hdc, &wide, &mut size).as_bool();
+        if !previous.0.is_null() {
+            let _ = SelectObject(hdc, previous);
+        }
+        let _ = ReleaseDC(Some(hwnd), hdc);
+        match (draw_ok, extent_ok) {
+            (true, true) => Some((rect.right - rect.left).max(size.cx)),
+            (true, false) => Some((rect.right - rect.left).max(0)),
+            (false, true) => Some(size.cx.max(0)),
+            (false, false) => None,
+        }
+    }
+}
+
+/// Measures a wrapped `STATIC` label at `width` device pixels using `DrawTextW`
+/// (`DT_WORDBREAK | DT_CALCRECT | DT_EDITCONTROL | DT_NOPREFIX`), adding 1 px
+/// for glyph descenders so the last line is never clipped.
+unsafe fn measure_wrapped_label_size(hwnd: HWND, text: &str, width: i32) -> Option<(i32, i32)> {
+    const WM_GETFONT: u32 = 0x0031;
+    // SAFETY: `hwnd` is a live STATIC label on the UI thread; DC is released.
+    unsafe {
+        if text.is_empty() {
+            return None;
+        }
+        let hdc = GetDC(Some(hwnd));
+        if hdc.0.is_null() {
+            return None;
+        }
+        let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0)));
+        let previous = if font.0 != 0 {
+            SelectObject(hdc, HGDIOBJ(font.0 as *mut core::ffi::c_void))
+        } else {
+            HGDIOBJ::default()
+        };
+        let mut rect = RECT {
+            left: 0,
+            top: 0,
+            right: width.max(1),
+            bottom: 0,
+        };
+        let mut wide: Vec<u16> = text.encode_utf16().collect();
+        let drawn_h = DrawTextW(
+            hdc,
+            &mut wide,
+            &mut rect,
+            DT_LEFT | DT_NOPREFIX | DT_WORDBREAK | DT_CALCRECT | DT_EDITCONTROL,
+        );
+        if !previous.0.is_null() {
+            let _ = SelectObject(hdc, previous);
+        }
+        let _ = ReleaseDC(Some(hwnd), hdc);
+        if drawn_h > 0 {
+            let measured_w = (rect.right - rect.left).max(0);
+            let measured_h = (rect.bottom - rect.top).max(drawn_h) + 1;
+            Some((measured_w, measured_h))
+        } else {
+            None
+        }
+    }
+}
+
 /// `SS_NOPREFIX`: Prevents interpreting the ampersand (&) character in the
 /// control's text as an accelerator prefix character.
 const SS_NOPREFIX: u32 = 0x0000_0080;
@@ -1332,9 +1423,7 @@ fn render_label_text(hwnd: HWND, text: &str, width: i32, wrap: LabelWrap) -> Gui
         // the text on one line instead of failing the whole update: the
         // caller is often tearing the window down.
         // SAFETY: `hwnd` is the label control being laid out; GDI selects its current font only for the duration of measurement.
-        Ok(unsafe { measure_text(hwnd, candidate) }
-            .map(|(measured, _)| measured)
-            .unwrap_or(0))
+        Ok(unsafe { measure_text_draw_width(hwnd, candidate) }.unwrap_or(0))
     })
 }
 
@@ -3101,7 +3190,7 @@ impl Win32Backend {
         let children: Vec<WidgetId> = self
             .child_order
             .get(&widget_id)
-            .map(|ids| ids.clone())
+            .cloned()
             .unwrap_or_default();
         let along = self
             .container_directions
@@ -3263,8 +3352,12 @@ impl Win32Backend {
             // SAFETY: The HWND is live on the UI thread; measure_text selects the font and measures a sample.
             let font_metrics = unsafe { measure_text(widget.hwnd, "Ag") };
             let text_h = font_metrics.map(|(_, h)| h).unwrap_or(16);
-            let min_h =
-                (text_h + (12.0 * dpi_scale).round() as i32).max((32.0 * dpi_scale).round() as i32);
+            // SAFETY: The HWND is a live single-line EDIT on the UI thread.
+            let edit_min_h =
+                unsafe { single_line_edit_min_window_height(widget.hwnd) }.unwrap_or(0);
+            let min_h = (text_h + (12.0 * dpi_scale).round() as i32)
+                .max((32.0 * dpi_scale).round() as i32)
+                .max(edit_min_h);
             height = height.max(min_h);
             return (width, height);
         }
@@ -3611,6 +3704,22 @@ impl Win32Backend {
             // min-size-only widget lays out at least its minimum instead of
             // falling back to its natural size.
             width = width.max(min_width);
+            #[cfg(feature = "widgets-text")]
+            let min_height = if widget.kind == WidgetKind::TextInput {
+                // SAFETY: `widget.hwnd` is a live single-line TextInput on the UI thread.
+                min_height
+                    .max(unsafe { single_line_edit_min_window_height(widget.hwnd) }.unwrap_or(0))
+            } else {
+                min_height
+            };
+            let min_height = if widget.kind == WidgetKind::Label {
+                min_height.max(
+                    self.wrapped_label_min_height(child_id, widget.hwnd, width)
+                        .unwrap_or(0),
+                )
+            } else {
+                min_height
+            };
             height = height.max(min_height);
 
             planned.push(Planned {
@@ -4185,6 +4294,28 @@ impl Win32Backend {
         }
     }
 
+    fn wrapped_label_min_height(&self, widget_id: WidgetId, hwnd: HWND, width: i32) -> Option<i32> {
+        let state = self.label_states.get(&widget_id)?;
+        if state.wrap == LabelWrap::None || state.text.is_empty() {
+            return None;
+        }
+        let wrap_width = width.max(1);
+        // SAFETY: `hwnd` is a live STATIC label on the UI thread.
+        let raw_h =
+            unsafe { measure_wrapped_label_size(hwnd, &state.text, wrap_width) }.map(|(_, h)| h);
+        let rendered_h = render_label_text(hwnd, &state.text, wrap_width, state.wrap)
+            .ok()
+            .and_then(|rendered| {
+                // SAFETY: `hwnd` is a live STATIC label on the UI thread.
+                unsafe { measure_wrapped_label_size(hwnd, &rendered, wrap_width) }.map(|(_, h)| h)
+            });
+        match (raw_h, rendered_h) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (Some(a), None) | (None, Some(a)) => Some(a),
+            (None, None) => None,
+        }
+    }
+
     fn place_child_in_parent(
         &self,
         parent_hwnd: HWND,
@@ -4729,6 +4860,28 @@ impl Win32Backend {
                 .unwrap_or(false)
             {
                 needs_reflow.insert(*child_id);
+            }
+
+            if let Some(mut state) = self.label_states.get(child_id).cloned() {
+                if state.wrap != LabelWrap::None && state.width != place_w {
+                    if let Some(label_widget) = self.widgets.get(child_id) {
+                        state.width = place_w;
+                        if let Ok(rendered) = render_label_text(
+                            label_widget.hwnd,
+                            &state.text,
+                            state.width,
+                            state.wrap,
+                        ) {
+                            let rendered_w = to_wide(&rendered);
+                            // SAFETY: `label_widget.hwnd` is a live STATIC label on the UI thread.
+                            unsafe {
+                                let _ =
+                                    SetWindowTextW(label_widget.hwnd, PCWSTR(rendered_w.as_ptr()));
+                            }
+                            self.label_states.insert(*child_id, state);
+                        }
+                    }
+                }
             }
 
             if let Some(buddy) = self.spin_buddies.get(child_id).copied() {
@@ -11260,14 +11413,20 @@ impl Backend for Win32Backend {
             }
         }
         if kind == WidgetKind::Label {
-            if let Some(state) = self.label_states.get(&widget_id) {
-                let _ = apply_label_static_style(hwnd, state.alignment, state.wrap, &text);
-            }
+            let wrap = self
+                .label_states
+                .get(&widget_id)
+                .map(|state| {
+                    let _ = apply_label_static_style(hwnd, state.alignment, state.wrap, &text);
+                    state.wrap
+                })
+                .unwrap_or(LabelWrap::None);
             self.label_states
                 .get_mut(&widget_id)
                 .expect("label state checked before native update")
                 .text = text.clone();
-            if self.custom_fonts.contains_key(&widget_id) {
+            if self.custom_fonts.contains_key(&widget_id) || wrap != LabelWrap::None {
+                self.invalidate_flow_caches(widget_id);
                 let _ = self.reflow_from(widget_id);
             }
         }
@@ -11358,6 +11517,32 @@ impl Backend for Win32Backend {
             .get_mut(&widget_id)
             .expect("label state checked before text update")
             .wrap = wrap;
+        if wrap != LabelWrap::None {
+            let mut rect = RECT::default();
+            // SAFETY: `hwnd` is the live label HWND on the UI thread.
+            let _ = unsafe { GetWindowRect(hwnd, &mut rect) };
+            let cur_w = (rect.right - rect.left).max(1);
+            let cur_h = (rect.bottom - rect.top).max(1);
+            let wrap_w = if state.width > 0 { state.width } else { cur_w };
+            if let Some(min_h) = self.wrapped_label_min_height(widget_id, hwnd, wrap_w) {
+                if cur_h < min_h {
+                    // SAFETY: `hwnd` is the live label HWND on the UI thread.
+                    unsafe {
+                        let _ = SetWindowPos(
+                            hwnd,
+                            Some(HWND(null_mut())),
+                            0,
+                            0,
+                            cur_w,
+                            min_h,
+                            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+                        );
+                    }
+                }
+            }
+            self.invalidate_flow_caches(widget_id);
+            let _ = self.reflow_from(widget_id);
+        }
         Ok(())
     }
 
@@ -12507,6 +12692,21 @@ impl Backend for Win32Backend {
             }
         }
 
+        #[cfg(feature = "widgets-text")]
+        if widget.kind == WidgetKind::TextInput {
+            // SAFETY: `widget.hwnd` is a live single-line TextInput on the UI thread.
+            if let Some(min_h) = unsafe { single_line_edit_min_window_height(widget.hwnd) } {
+                applied_height = applied_height.max(min_h);
+            }
+        }
+        if widget.kind == WidgetKind::Label {
+            if let Some(min_h) =
+                self.wrapped_label_min_height(widget_id, widget.hwnd, applied_width)
+            {
+                applied_height = applied_height.max(min_h);
+            }
+        }
+
         // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
         unsafe {
             SetWindowPos(
@@ -12686,6 +12886,20 @@ impl Backend for Win32Backend {
         if widget.kind == WidgetKind::GroupBox && !self.explicit_sizes.contains_key(&widget_id) {
             if let Ok((_, (_, content_height))) = self.layout_plan(widget_id, None) {
                 applied_height = applied_height.max(content_height.max(1));
+            }
+        }
+        #[cfg(feature = "widgets-text")]
+        if widget.kind == WidgetKind::TextInput {
+            // SAFETY: `widget.hwnd` is a live single-line TextInput on the UI thread.
+            if let Some(min_h) = unsafe { single_line_edit_min_window_height(widget.hwnd) } {
+                applied_height = applied_height.max(min_h);
+            }
+        }
+        if widget.kind == WidgetKind::Label {
+            if let Some(min_h) =
+                self.wrapped_label_min_height(widget_id, widget.hwnd, applied_width)
+            {
+                applied_height = applied_height.max(min_h);
             }
         }
         if expand_width || expand_height {
@@ -23304,6 +23518,44 @@ unsafe fn resync_unfocused_single_line_edit(hwnd: HWND) {
 /// row's label sat lower. Shrinking the client area evenly in
 /// `WM_NCCALCSIZE` centers the text; the bands are painted with the edit's
 /// own background and count as client for hit testing.
+/// Minimum client height a single-line `EDIT` needs to paint its full font
+/// ascent, descent, external leading, and internal formatting margin without
+/// clipping glyphs against the top or bottom border.
+#[cfg(feature = "widgets-text")]
+unsafe fn single_line_edit_required_client_height(hwnd: HWND) -> Option<i32> {
+    const WM_GETFONT: u32 = 0x0031;
+    // SAFETY: `hwnd` is a live single-line EDIT control on the UI thread; DC is released.
+    unsafe {
+        let hdc = GetDC(Some(hwnd));
+        if hdc.0.is_null() {
+            return None;
+        }
+        let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+        let previous = (font != 0).then(|| SelectObject(hdc, HGDIOBJ(font as *mut _)));
+        let mut metrics = windows::Win32::Graphics::Gdi::TEXTMETRICW::default();
+        let measured = windows::Win32::Graphics::Gdi::GetTextMetricsW(hdc, &mut metrics).as_bool();
+        if let Some(previous) = previous {
+            let _ = SelectObject(hdc, previous);
+        }
+        let _ = ReleaseDC(Some(hwnd), hdc);
+        if !measured {
+            return None;
+        }
+        let dpi_scale = hwnd_layout_scale(hwnd);
+        let edit_margin = (6.0 * dpi_scale).round().max(6.0) as i32;
+        let font_height = (metrics.tmAscent + metrics.tmDescent).max(metrics.tmHeight);
+        Some(font_height + metrics.tmExternalLeading.max(0) + edit_margin)
+    }
+}
+
+/// Minimum outer window height for a single-line `EDIT` so its client area can
+/// hold `single_line_edit_required_client_height` inside the 1 px top/bottom frame.
+#[cfg(feature = "widgets-text")]
+unsafe fn single_line_edit_min_window_height(hwnd: HWND) -> Option<i32> {
+    // SAFETY: delegates to `single_line_edit_required_client_height` on the same live HWND.
+    unsafe { single_line_edit_required_client_height(hwnd).map(|line| line + 2) }
+}
+
 #[cfg(feature = "widgets-text")]
 unsafe fn center_single_line_edit(
     hwnd: HWND,
@@ -23315,7 +23567,6 @@ unsafe fn center_single_line_edit(
     const WM_NCCALCSIZE: u32 = 0x0083;
     const WM_NCHITTEST: u32 = 0x0084;
     const WM_NCPAINT: u32 = 0x0085;
-    const WM_GETFONT: u32 = 0x0031;
     const WM_CTLCOLOREDIT: u32 = 0x0133;
     const HTCLIENT: isize = 1;
     // SAFETY: called from the edit subclass with that message's arguments; NCCALCSIZE_PARAMS is valid when wparam is TRUE; DCs are released.
@@ -23354,26 +23605,13 @@ unsafe fn center_single_line_edit(
                     client.right -= 1;
                 }
                 let height = client.bottom - client.top;
-                let hdc = GetDC(Some(hwnd));
-                if !hdc.0.is_null() {
-                    let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))).0;
-                    let previous = (font != 0).then(|| SelectObject(hdc, HGDIOBJ(font as *mut _)));
-                    let mut metrics = windows::Win32::Graphics::Gdi::TEXTMETRICW::default();
-                    let measured =
-                        windows::Win32::Graphics::Gdi::GetTextMetricsW(hdc, &mut metrics).as_bool();
-                    if let Some(previous) = previous {
-                        let _ = SelectObject(hdc, previous);
-                    }
-                    let _ = ReleaseDC(Some(hwnd), hdc);
-                    // The edit keeps a 1 px margin above and below the line.
-                    let line = metrics.tmHeight + 2;
-                    if measured && height > line {
+                if let Some(line) = single_line_edit_required_client_height(hwnd) {
+                    // Use only the space above `line` as vertical centering bands;
+                    // never inset a client that is already at or below `line`.
+                    if height > line {
                         let extra = height - line;
                         client.top += extra / 2;
                         client.bottom -= extra - extra / 2;
-                    } else if height > 4 {
-                        client.top += 1;
-                        client.bottom -= 1;
                     }
                 }
                 Some(result)
@@ -27430,11 +27668,13 @@ mod tests {
             "window client stayed at the 640×480 creation size: {client_w}x{client_h}"
         );
 
-        let mut msg = MSG::default();
-        msg.hwnd = window_hwnd;
-        msg.message = WM_BRIDGED_RESIZE;
-        msg.wParam = WPARAM(624);
-        msg.lParam = LPARAM(441);
+        let msg = MSG {
+            hwnd: window_hwnd,
+            message: WM_BRIDGED_RESIZE,
+            wParam: WPARAM(624),
+            lParam: LPARAM(441),
+            ..Default::default()
+        };
         // SAFETY: `msg` is a local message for a live window; the handler only reads it.
         let event = unsafe { ui.backend_mut().map_message_to_event(&msg) };
         let Some(event) = event else {
@@ -38779,6 +39019,201 @@ mod tests {
             &rows,
             "crossing scrollbar disappearance with wide rows",
         );
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn win32_single_line_edit_client_height_covers_font_and_margin() {
+        let _guard = native_test_guard();
+        const WM_GETFONT: u32 = 0x0031;
+
+        let backend = Win32Backend::new("NativeGuiEditClientHeight").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Edit client height"))
+            .expect("window");
+        ui.set_size(window, 360, 140).expect("window size");
+
+        let input = ui
+            .create(WidgetKind::TextInput, Some("Agypq"))
+            .expect("text input");
+        ui.attach(window, input).expect("attach input");
+        ui.show(window).expect("show window");
+        let _ = ui.poll_event();
+
+        let hwnd = ui.backend().widgets.get(&input).expect("input widget").hwnd;
+
+        // SAFETY: `hwnd` is a live single-line TextInput on the UI thread; DC is released.
+        let (tm_height, client_height) = unsafe {
+            let hdc = GetDC(Some(hwnd));
+            assert!(!hdc.0.is_null(), "GetDC should succeed for live edit");
+            let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            let previous = (font != 0).then(|| SelectObject(hdc, HGDIOBJ(font as *mut _)));
+            let mut metrics = windows::Win32::Graphics::Gdi::TEXTMETRICW::default();
+            let measured =
+                windows::Win32::Graphics::Gdi::GetTextMetricsW(hdc, &mut metrics).as_bool();
+            if let Some(previous) = previous {
+                let _ = SelectObject(hdc, previous);
+            }
+            let _ = ReleaseDC(Some(hwnd), hdc);
+            assert!(measured, "GetTextMetricsW should succeed");
+            let mut client = RECT::default();
+            GetClientRect(hwnd, &mut client).expect("GetClientRect");
+            (metrics.tmHeight, client.bottom - client.top)
+        };
+
+        assert!(
+            client_height > tm_height + 2,
+            "single-line TextInput client height ({client_height}) must exceed tmHeight ({tm_height}) by more than 2 px for the edit margin"
+        );
+
+        // Even when layout attempts a tight height shorter than the line,
+        // the control grows instead of clipping or insetting further.
+        ui.backend_mut()
+            .set_layout_size(input, 200, 16, false, false)
+            .expect("tight layout size");
+        let _ = ui.poll_event();
+
+        // SAFETY: `hwnd` is still live on the UI thread.
+        let tight_client_height = unsafe {
+            let mut client = RECT::default();
+            GetClientRect(hwnd, &mut client).expect("GetClientRect after tight layout");
+            client.bottom - client.top
+        };
+        assert!(
+            tight_client_height > tm_height + 2,
+            "tight single-line TextInput client height ({tight_client_height}) must still exceed tmHeight ({tm_height}) by more than 2 px"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_wrapped_label_height_and_second_line_stay_inside_client_rect() {
+        let _guard = native_test_guard();
+        const WM_GETFONT: u32 = 0x0031;
+
+        let backend = Win32Backend::new("NativeGuiWrappedLabelBounds").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Wrapped label bounds"))
+            .expect("window");
+        ui.set_size(window, 240, 220).expect("window size");
+
+        let text =
+            "Command failed on remote node (exit code Some(500)) while checking cluster state";
+        let label = ui.create(WidgetKind::Label, Some(text)).expect("label");
+        ui.set_label_wrap(label, LabelWrap::Word)
+            .expect("enable word wrap");
+        ui.attach(window, label).expect("attach label");
+        ui.backend_mut()
+            .set_layout_size(label, 140, 20, false, false)
+            .expect("layout wrapped label");
+        ui.show(window).expect("show window");
+        let _ = ui.poll_event();
+
+        let hwnd = ui.backend().widgets.get(&label).expect("label widget").hwnd;
+
+        // SAFETY: `hwnd` is a live STATIC label on the UI thread; DC is released.
+        unsafe {
+            let mut client = RECT::default();
+            GetClientRect(hwnd, &mut client).expect("GetClientRect");
+            let client_w = client.right - client.left;
+            let client_h = client.bottom - client.top;
+            assert!(client_w > 0, "wrapped label client width must be positive");
+
+            let hdc = GetDC(Some(hwnd));
+            assert!(!hdc.0.is_null(), "GetDC should succeed for live label");
+            let font = SendMessageW(hwnd, WM_GETFONT, Some(WPARAM(0)), Some(LPARAM(0))).0;
+            let previous = (font != 0).then(|| SelectObject(hdc, HGDIOBJ(font as *mut _)));
+
+            let mut calc = RECT {
+                left: 0,
+                top: 0,
+                right: client_w,
+                bottom: 0,
+            };
+            let mut raw_wide: Vec<u16> = text.encode_utf16().collect();
+            let calc_h = DrawTextW(
+                hdc,
+                &mut raw_wide,
+                &mut calc,
+                DT_LEFT | DT_NOPREFIX | DT_WORDBREAK | DT_CALCRECT | DT_EDITCONTROL,
+            );
+            assert!(calc_h > 0, "DT_CALCRECT must return positive height");
+            assert!(
+                client_h >= calc_h,
+                "wrapped label client height ({client_h}) must be at least DT_CALCRECT height ({calc_h})"
+            );
+
+            // Inspect the wrapped lines stored in the STATIC control and verify
+            // the first character of the second line starts inside the client rect.
+            let rendered = window_text(hwnd);
+            let lines: Vec<&str> = rendered
+                .split('\n')
+                .map(|line| line.strip_suffix('\r').unwrap_or(line))
+                .collect();
+            assert!(
+                lines.len() >= 2 && !lines[1].is_empty(),
+                "wrapped label text should wrap onto at least two lines, got: {lines:?}"
+            );
+
+            let mut line1_rect = RECT::default();
+            let mut line1_wide: Vec<u16> = lines[0].encode_utf16().collect();
+            let line1_h = DrawTextW(
+                hdc,
+                &mut line1_wide,
+                &mut line1_rect,
+                DT_LEFT | DT_NOPREFIX | DT_SINGLELINE | DT_CALCRECT,
+            );
+
+            let first_char = lines[1].chars().next().expect("second line first char");
+            let mut ch_wide: Vec<u16> = first_char.to_string().encode_utf16().collect();
+            let mut ch_rect = RECT::default();
+            let ch_h = DrawTextW(
+                hdc,
+                &mut ch_wide,
+                &mut ch_rect,
+                DT_LEFT | DT_NOPREFIX | DT_SINGLELINE | DT_CALCRECT,
+            );
+            let ch_w = ch_rect.right - ch_rect.left;
+
+            let mut line2_wide: Vec<u16> = lines[1].encode_utf16().collect();
+            let mut line2_rect = RECT::default();
+            let _ = DrawTextW(
+                hdc,
+                &mut line2_wide,
+                &mut line2_rect,
+                DT_LEFT | DT_NOPREFIX | DT_SINGLELINE | DT_CALCRECT,
+            );
+            let line2_w = line2_rect.right - line2_rect.left;
+
+            if let Some(previous) = previous {
+                let _ = SelectObject(hdc, previous);
+            }
+            let _ = ReleaseDC(Some(hwnd), hdc);
+
+            let second_line_x = 0;
+            let second_line_y = line1_h;
+            assert!(
+                second_line_x >= client.left && second_line_x + ch_w <= client.right,
+                "first char of second line ({first_char:?}, x={second_line_x}, w={ch_w}) must be inside client width {}",
+                client.right
+            );
+            assert!(
+                line2_w <= client_w,
+                "second line width ({line2_w}) must fit inside client width ({client_w})"
+            );
+            assert!(
+                second_line_y >= client.top && second_line_y + ch_h <= client.bottom,
+                "first char of second line ({first_char:?}, y={second_line_y}, h={ch_h}) must be inside client height {}",
+                client.bottom
+            );
+        }
 
         ui.remove(window).ok();
     }
