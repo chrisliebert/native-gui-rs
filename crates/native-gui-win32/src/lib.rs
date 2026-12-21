@@ -3202,6 +3202,32 @@ impl Win32Backend {
         false
     }
 
+    /// Whether any ancestor of `widget_id` is a page hosted by a `Tabs` control.
+    #[cfg(feature = "widgets-containers")]
+    fn has_tab_page_ancestor(&self, widget_id: WidgetId) -> bool {
+        if self.tab_pages.is_empty() {
+            return false;
+        }
+        let mut current = self.widget_parents.get(&widget_id).copied();
+        let mut hops = 0;
+        while let Some(parent) = current {
+            if self.is_tab_page(parent) {
+                return true;
+            }
+            hops += 1;
+            if hops > 256 {
+                break;
+            }
+            current = self.widget_parents.get(&parent).copied();
+        }
+        false
+    }
+
+    #[cfg(not(feature = "widgets-containers"))]
+    fn has_tab_page_ancestor(&self, _widget_id: WidgetId) -> bool {
+        false
+    }
+
     /// Whether `container_id` (or any nested container inside it) holds
     /// controls whose native Win32 minimum height must not be crushed below
     /// their measured container height (`TextInput`, `ComboBox`, or wrapped `Label`).
@@ -14429,11 +14455,15 @@ impl Backend for Win32Backend {
         if self.is_tab_page(widget_id) {
             return Ok(());
         }
-        // Descendants of a scrolling container or SplitPane are placed by the
-        // native flow (at the current scroll offset or split ratio plus 8 px
-        // sash gap); the shared layout has no scroll offset or native sash and
-        // would overwrite them.
-        if self.has_native_scrolling_ancestor(widget_id) || self.is_split_pane_child(widget_id) {
+        // Descendants of a scrolling container, SplitPane, or Tabs page are
+        // placed by the native flow (`layout_tab_pages` / `reflow_children`);
+        // the shared layout does not track scroll offsets, native sashes, or
+        // tab page bounds and would overwrite them with stale coordinates
+        // (issue #101).
+        if self.has_native_scrolling_ancestor(widget_id)
+            || self.is_split_pane_child(widget_id)
+            || self.has_tab_page_ancestor(widget_id)
+        {
             return Ok(());
         }
         if self.explicit_positions.contains_key(&widget_id) {
@@ -40488,6 +40518,8 @@ mod tests {
         )
         .expect("tab items");
         ui.show(window).expect("show");
+        ui.compute_layout(window, 1280.0, 720.0)
+            .expect("compute_layout");
 
         let rect_of = |id: WidgetId| -> (i32, i32, i32, i32) {
             let hwnd = ui.backend().widgets.get(&id).expect("hwnd").hwnd;
@@ -40519,6 +40551,12 @@ mod tests {
             p0_r.2
         );
         assert!(
+            ez_r.0 + ez_r.2 <= pos_r.0 + pos_r.2 + 2,
+            "pos Z edit right ({}) overflows pos_row right ({})",
+            ez_r.0 + ez_r.2,
+            pos_r.0 + pos_r.2
+        );
+        assert!(
             uv_r.2 <= p0_r.2 + 2,
             "uv_canvas width ({}) overflows tab page width ({})",
             uv_r.2,
@@ -40529,6 +40567,12 @@ mod tests {
             "ai_btn_row width ({}) overflows tab page width ({})",
             ai_row_r.2,
             p_ai_r.2
+        );
+        assert!(
+            btn_pbr_r.0 + btn_pbr_r.2 <= ai_row_r.0 + ai_row_r.2 + 2,
+            "btn_pbr right ({}) overflows ai_btn_row right ({})",
+            btn_pbr_r.0 + btn_pbr_r.2,
+            ai_row_r.0 + ai_row_r.2
         );
 
         ui.remove(window).ok();
