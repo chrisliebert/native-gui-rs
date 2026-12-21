@@ -3578,7 +3578,11 @@ impl Win32Backend {
             // SAFETY: The leaf_size helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
             unsafe { measure_text(widget.hwnd, &text) }
         {
-            width = width.max(text_width + pad_x);
+            if widget.kind == WidgetKind::Label {
+                width = (text_width + pad_x).max(1);
+            } else {
+                width = width.max(text_width + pad_x);
+            }
             height = height.max(text_height + pad_y);
         }
         (width, height)
@@ -4856,11 +4860,11 @@ impl Win32Backend {
                 == Some(ContainerDirection::Horizontal)
         {
             let children: Vec<WidgetId> = self
-                .widget_parents
-                .iter()
-                .filter(|(_, parent)| **parent == parent_id)
-                .map(|(child, _)| *child)
-                .collect();
+                .child_order
+                .get(&parent_id)
+                .map(Vec::as_slice)
+                .unwrap_or(&[])
+                .to_vec();
             if !children.is_empty()
                 && children.iter().all(|child| {
                     self.hidden_widgets.contains(child)
@@ -6594,6 +6598,18 @@ unsafe fn is_groupbox_hwnd(hwnd: HWND) -> bool {
     }
 }
 
+/// True when `hwnd` is a native `SysTabControl32` control.
+#[cfg(feature = "widgets-containers")]
+unsafe fn is_tab_control_hwnd(hwnd: HWND) -> bool {
+    // SAFETY: `hwnd` is live on the UI thread; stack class buffer bounds are checked before UTF-16 slice conversion.
+    unsafe {
+        let mut class_name = [0u16; 32];
+        let len = GetClassNameW(hwnd, &mut class_name).max(0) as usize;
+        String::from_utf16_lossy(&class_name[..len.min(class_name.len())])
+            .eq_ignore_ascii_case("SysTabControl32")
+    }
+}
+
 /// Resolves the background brush for `hwnd`: its own `NATIVE_GUI_BG_BRUSH` if
 /// present, otherwise the nearest inheritable ancestor brush, or `COLOR_WINDOW`.
 unsafe fn resolve_background_brush(hwnd: HWND) -> HBRUSH {
@@ -6784,6 +6800,17 @@ unsafe extern "system" fn control_subclass_proc(
                 if !parent.0.is_null() {
                     return SendMessageW(parent, msg, Some(wparam), Some(lparam));
                 }
+            }
+        }
+
+        // `SysTabControl32`'s default procedure swallows `WM_COMMAND` from
+        // controls hosted inside tab pages; forward it up to the parent chain
+        // so it reaches the root window's `WM_BRIDGED_COMMAND` pump (issue #98).
+        #[cfg(feature = "widgets-containers")]
+        if msg == WM_COMMAND && lparam.0 != hwnd.0 as isize && is_tab_control_hwnd(hwnd) {
+            let parent = GetParent(hwnd).unwrap_or_default();
+            if !parent.0.is_null() {
+                return SendMessageW(parent, msg, Some(wparam), Some(lparam));
             }
         }
 
@@ -12986,37 +13013,51 @@ impl Backend for Win32Backend {
             }
         }
 
-        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
-        unsafe {
-            SetWindowPos(
-                widget.hwnd,
-                Some(HWND(null_mut())),
-                0,
-                0,
-                applied_width,
-                applied_height,
-                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
-            )
-            .map_err(|e| GuiError::Backend(e.to_string()))?;
-            #[cfg(feature = "widgets-containers")]
-            if widget.kind == WidgetKind::GroupBox {
-                // `BS_GROUPBOX` only invalidates newly exposed strips across
-                // `SetWindowPos`, leaving stale borders or unpainted interiors
-                // without a full frame invalidation.
-                let _ = InvalidateRect(Some(widget.hwnd), None, true);
+        let current_rect = {
+            let mut r = RECT::default();
+            // SAFETY: `widget.hwnd` is a live HWND on the UI thread.
+            let ok = unsafe { GetWindowRect(widget.hwnd, &mut r).is_ok() };
+            ok.then_some((r.right - r.left, r.bottom - r.top))
+        };
+        let size_changed = current_rect != Some((applied_width, applied_height));
+        if size_changed {
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+            unsafe {
+                SetWindowPos(
+                    widget.hwnd,
+                    Some(HWND(null_mut())),
+                    0,
+                    0,
+                    applied_width,
+                    applied_height,
+                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+                )
+                .map_err(|e| GuiError::Backend(e.to_string()))?;
+                #[cfg(feature = "widgets-containers")]
+                if widget.kind == WidgetKind::GroupBox {
+                    // `BS_GROUPBOX` only invalidates newly exposed strips across
+                    // `SetWindowPos`, leaving stale borders or unpainted interiors
+                    // without a full frame invalidation.
+                    let _ = InvalidateRect(Some(widget.hwnd), None, true);
+                }
             }
         }
 
         if let Some(mut state) = self.label_states.get(&widget_id).cloned() {
-            state.width = applied_width;
-            let rendered = render_label_text(widget.hwnd, &state.text, state.width, state.wrap)?;
-            let rendered_w = to_wide(&rendered);
-            // SAFETY: The live label HWND and owned UTF-16 line buffer remain valid through the synchronous text update.
-            unsafe {
-                SetWindowTextW(widget.hwnd, PCWSTR(rendered_w.as_ptr()))
-                    .map_err(|error| GuiError::Backend(error.to_string()))?;
+            if state.wrap != LabelWrap::None && state.width != applied_width {
+                state.width = applied_width;
+                let rendered = render_label_text(widget.hwnd, &state.text, state.width, state.wrap)?;
+                let rendered_w = to_wide(&rendered);
+                // SAFETY: The live label HWND and owned UTF-16 line buffer remain valid through the synchronous text update.
+                unsafe {
+                    SetWindowTextW(widget.hwnd, PCWSTR(rendered_w.as_ptr()))
+                        .map_err(|error| GuiError::Backend(error.to_string()))?;
+                }
+                self.label_states.insert(widget_id, state);
+            } else if state.width != applied_width {
+                state.width = applied_width;
+                self.label_states.insert(widget_id, state);
             }
-            self.label_states.insert(widget_id, state);
         }
 
         if explicit_size {
@@ -13026,10 +13067,6 @@ impl Backend for Win32Backend {
         }
         self.flex_sizes.remove(&widget_id);
         self.core_sizes.remove(&widget_id);
-        #[cfg(feature = "widgets-containers")]
-        if widget.kind == WidgetKind::Tabs {
-            let _ = self.layout_tab_pages(widget_id);
-        }
         self.invalidate_flow_caches(widget_id);
         self.reflow_from(widget_id)?;
         #[cfg(feature = "widgets-text")]
@@ -13241,24 +13278,32 @@ impl Backend for Win32Backend {
             }
         };
 
-        // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
-        unsafe {
-            SetWindowPos(
-                widget.hwnd,
-                Some(HWND(null_mut())),
-                0,
-                0,
-                applied_width,
-                applied_height,
-                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
-            )
-            .map_err(|e| GuiError::Backend(e.to_string()))?;
-            #[cfg(feature = "widgets-containers")]
-            if widget.kind == WidgetKind::GroupBox {
-                // `BS_GROUPBOX` only invalidates newly exposed strips across
-                // `SetWindowPos`, leaving stale borders or unpainted interiors
-                // without a full frame invalidation.
-                let _ = InvalidateRect(Some(widget.hwnd), None, true);
+        let current_rect = {
+            let mut r = RECT::default();
+            // SAFETY: `widget.hwnd` is a live HWND on the UI thread.
+            let ok = unsafe { GetWindowRect(widget.hwnd, &mut r).is_ok() };
+            ok.then_some((r.right - r.left, r.bottom - r.top))
+        };
+        if current_rect != Some((applied_width, applied_height)) {
+            // SAFETY: The widget ID resolves to a live HWND on the UI thread; numeric ranges and row/column indexes are checked before updating native control state.
+            unsafe {
+                SetWindowPos(
+                    widget.hwnd,
+                    Some(HWND(null_mut())),
+                    0,
+                    0,
+                    applied_width,
+                    applied_height,
+                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+                )
+                .map_err(|e| GuiError::Backend(e.to_string()))?;
+                #[cfg(feature = "widgets-containers")]
+                if widget.kind == WidgetKind::GroupBox {
+                    // `BS_GROUPBOX` only invalidates newly exposed strips across
+                    // `SetWindowPos`, leaving stale borders or unpainted interiors
+                    // without a full frame invalidation.
+                    let _ = InvalidateRect(Some(widget.hwnd), None, true);
+                }
             }
         }
         // After this widget's final size, queue a start-of-text resync.
@@ -13266,15 +13311,20 @@ impl Backend for Win32Backend {
         // Do not rewrite the text here: mid-layout SetWindowTextW
         // blanked sibling chrome.
         if let Some(mut state) = self.label_states.get(&widget_id).cloned() {
-            state.width = applied_width;
-            let rendered = render_label_text(widget.hwnd, &state.text, state.width, state.wrap)?;
-            let rendered_w = to_wide(&rendered);
-            // SAFETY: The live label HWND and owned UTF-16 line buffer remain valid through the synchronous text update.
-            unsafe {
-                SetWindowTextW(widget.hwnd, PCWSTR(rendered_w.as_ptr()))
-                    .map_err(|error| GuiError::Backend(error.to_string()))?;
+            if state.wrap != LabelWrap::None && state.width != applied_width {
+                state.width = applied_width;
+                let rendered = render_label_text(widget.hwnd, &state.text, state.width, state.wrap)?;
+                let rendered_w = to_wide(&rendered);
+                // SAFETY: The live label HWND and owned UTF-16 line buffer remain valid through the synchronous text update.
+                unsafe {
+                    SetWindowTextW(widget.hwnd, PCWSTR(rendered_w.as_ptr()))
+                        .map_err(|error| GuiError::Backend(error.to_string()))?;
+                }
+                self.label_states.insert(widget_id, state);
+            } else if state.width != applied_width {
+                state.width = applied_width;
+                self.label_states.insert(widget_id, state);
             }
-            self.label_states.insert(widget_id, state);
         }
 
         #[cfg(feature = "widgets-containers")]
@@ -15138,7 +15188,10 @@ impl Backend for Win32Backend {
         unsafe {
             let current_style = GetWindowLongW(child_widget.hwnd, GWL_STYLE) as u32;
             let updated_style = (current_style | WS_CHILD.0) & !WS_POPUP.0;
-            SetWindowLongW(child_widget.hwnd, GWL_STYLE, updated_style as i32);
+            let style_changed = updated_style != current_style;
+            if style_changed {
+                SetWindowLongW(child_widget.hwnd, GWL_STYLE, updated_style as i32);
+            }
 
             SetParent(child_widget.hwnd, Some(parent_widget.hwnd))
                 .map_err(|e| GuiError::Backend(e.to_string()))?;
@@ -15150,6 +15203,10 @@ impl Backend for Win32Backend {
             // siblings in that order and name an unlabelled field from the
             // label just before it.
             use windows::Win32::UI::WindowsAndMessaging::HWND_BOTTOM;
+            let mut z_flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+            if style_changed {
+                z_flags |= SWP_FRAMECHANGED;
+            }
             SetWindowPos(
                 child_widget.hwnd,
                 Some(HWND_BOTTOM),
@@ -15157,7 +15214,7 @@ impl Backend for Win32Backend {
                 0,
                 0,
                 0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                z_flags,
             )
             .map_err(|e| GuiError::Backend(e.to_string()))?;
         }
@@ -15173,17 +15230,19 @@ impl Backend for Win32Backend {
             self.demote_nested_scrolls();
         }
         self.child_order.entry(parent).or_default().push(child);
-        if parent_is_tabs
-            || self.hidden_widgets.contains(&child)
+        if parent_is_tabs {
+            // `register_tab_page` inserts the tab strip item (which changes
+            // `tab_strip_inset`) and calls `layout_tab_pages` once right below,
+            // avoiding redundant full-tree reflows beforehand (issue #99).
+            self.invalidate_flow_caches(parent);
+            self.laid_out_containers.remove(&parent);
+            self.register_tab_page(parent, child)?;
+        } else if self.hidden_widgets.contains(&child)
             || !self.try_place_tail_child(parent, child)?
         {
             self.invalidate_flow_caches(parent);
             self.laid_out_containers.remove(&parent);
             self.reflow_container_contents(parent)?;
-        }
-
-        if parent_is_tabs {
-            self.register_tab_page(parent, child)?;
         }
 
         // A `SpinBox`'s stepper is a separate sibling control created while
@@ -20903,14 +20962,17 @@ impl Win32Backend {
                     if page_index == index {
                         // Mark the newly revealed tab page and its children dirty
                         // without RDW_ERASE so already-initialized child controls
-                        // repaint cleanly in the next update pass.
-                        let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
-                            Some(widget.hwnd),
-                            None,
-                            None,
-                            windows::Win32::Graphics::Gdi::RDW_INVALIDATE
-                                | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN,
-                        );
+                        // repaint cleanly in the next update pass. Skip invalidation
+                        // while the parent tab control is hidden (issue #99).
+                        if IsWindowVisible(widget.hwnd).as_bool() {
+                            let _ = windows::Win32::Graphics::Gdi::RedrawWindow(
+                                Some(widget.hwnd),
+                                None,
+                                None,
+                                windows::Win32::Graphics::Gdi::RDW_INVALIDATE
+                                    | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN,
+                            );
+                        }
                     }
                 }
             }
@@ -20948,21 +21010,43 @@ impl Win32Backend {
         let height = (client.bottom - inset - 2).max(1);
 
         for page_id in pages {
+            let mut size_changed = true;
             if let Some(widget) = self.widgets.get(&page_id) {
-                // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
-                unsafe {
-                    let _ = SetWindowPos(
-                        widget.hwnd,
-                        Some(HWND(null_mut())),
-                        x,
-                        y,
-                        width,
-                        height,
-                        SWP_NOZORDER | SWP_NOACTIVATE,
-                    );
+                let mut current_rect = RECT::default();
+                // SAFETY: The target HWND and tab_hwnd are live on the UI thread; output RECT/POINT are initialized locals.
+                let (pos_changed, sz_changed) = unsafe {
+                    if GetWindowRect(widget.hwnd, &mut current_rect).is_ok() {
+                        let cw = current_rect.right - current_rect.left;
+                        let ch = current_rect.bottom - current_rect.top;
+                        let mut origin = POINT {
+                            x: current_rect.left,
+                            y: current_rect.top,
+                        };
+                        let _ = ScreenToClient(tab_hwnd, &mut origin);
+                        (origin.x != x || origin.y != y, cw != width || ch != height)
+                    } else {
+                        (true, true)
+                    }
+                };
+                size_changed = sz_changed;
+                if pos_changed || sz_changed {
+                    // SAFETY: The target HWND is obtained from live backend-owned state and used on the UI thread; native output structures are initialized locally and scalar geometry is validated before use.
+                    unsafe {
+                        let _ = SetWindowPos(
+                            widget.hwnd,
+                            Some(HWND(null_mut())),
+                            x,
+                            y,
+                            width,
+                            height,
+                            SWP_NOZORDER | SWP_NOACTIVATE,
+                        );
+                    }
                 }
             }
-            let _ = self.reflow_children(page_id);
+            if size_changed || !self.laid_out_containers.contains(&page_id) {
+                let _ = self.reflow_children(page_id);
+            }
         }
         Ok(())
     }
@@ -40041,6 +40125,238 @@ mod tests {
         assert!(got_focus_in, "expected FocusChanged(true) on VulkanCanvas");
         assert!(got_key_down, "expected KeyDown on focused VulkanCanvas");
         assert!(got_key_up, "expected KeyUp on focused VulkanCanvas");
+
+        ui.remove(window).ok();
+    }
+
+    /// Issue #98: `Button` clicks (`WM_COMMAND`) inside a `WidgetKind::Tabs`
+    /// page container must traverse `SysTabControl32` and reach the root
+    /// window's `WM_BRIDGED_COMMAND` pump.
+    #[test]
+    #[cfg(feature = "widgets-containers")]
+    fn issue_98_button_click_inside_tabs_page_emits_clicked() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiIssue98TabsCommand").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 98"))
+            .expect("window");
+        ui.set_size(window, 640, 480).expect("window size");
+        let split = ui.create(WidgetKind::SplitPane, None).expect("split");
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        let page = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("page");
+        let row = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .expect("row");
+        let btn = ui.create(WidgetKind::Button, Some("Apply")).expect("btn");
+
+        ui.attach(window, split).expect("attach split");
+        ui.attach(split, tabs).expect("attach tabs");
+        ui.attach(tabs, page).expect("attach page");
+        ui.set_tab_items(tabs, &["Inspector".to_owned()])
+            .expect("tab items");
+        ui.attach(page, row).expect("attach row");
+        ui.attach(row, btn).expect("attach btn");
+        ui.show(window).expect("show");
+
+        let row_hwnd = ui.backend().widgets.get(&row).expect("row").hwnd;
+        let btn_hwnd = ui.backend().widgets.get(&btn).expect("btn").hwnd;
+        const TEST_WM_COMMAND: u32 = 0x0111;
+        // SAFETY: row_hwnd and btn_hwnd are live HWNDs on the UI thread; BN_CLICKED is 0.
+        unsafe {
+            let _ = SendMessageW(
+                row_hwnd,
+                TEST_WM_COMMAND,
+                Some(WPARAM(0)),
+                Some(LPARAM(btn_hwnd.0 as isize)),
+            );
+        }
+
+        let mut got_click = false;
+        for _ in 0..64 {
+            if let Some(UiEvent::Clicked { widget_id }) = ui.poll_event().expect("poll") {
+                if widget_id == btn {
+                    got_click = true;
+                    break;
+                }
+            }
+        }
+        assert!(
+            got_click,
+            "Button WM_COMMAND inside Tabs page must reach root window and emit UiEvent::Clicked"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Issue #100: `WidgetKind::Label` preferred/natural width measures text
+    /// via `GetTextExtentPoint32W` instead of a hardcoded 120 px minimum, so
+    /// short labels stay compact in horizontal rows and long labels do not
+    /// truncate at 120 px.
+    #[test]
+    fn issue_100_label_natural_size_measures_text_width() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiIssue100LabelSize").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 100"))
+            .expect("window");
+        ui.set_size(window, 360, 200).expect("window size");
+
+        let row = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .expect("row");
+        let lbl_seed = ui.create(WidgetKind::Label, Some("Seed")).expect("seed");
+        let lbl_res = ui.create(WidgetKind::Label, Some("Res")).expect("res");
+        let lbl_long = ui
+            .create(
+                WidgetKind::Label,
+                Some("Albedo: checker_albedo_long_status_label"),
+            )
+            .expect("long");
+        let input_seed = ui.create(WidgetKind::TextInput, None).expect("input_seed");
+        let combo_res = ui
+            .create_combo_box(&["512", "1024", "2048"])
+            .expect("combo_res");
+        ui.set_size(input_seed, 56, 28).expect("input_seed size");
+
+        let seed_nat = ui.backend().natural_size(lbl_seed).expect("seed nat");
+        let res_nat = ui.backend().natural_size(lbl_res).expect("res nat");
+        let long_nat = ui.backend().natural_size(lbl_long).expect("long nat");
+
+        assert!(
+            seed_nat.0 < 80,
+            "short label 'Seed' should be compact (< 80 logical px), got {seed_nat:?}"
+        );
+        assert!(
+            res_nat.0 < 80,
+            "short label 'Res' should be compact (< 80 logical px), got {res_nat:?}"
+        );
+        assert!(
+            long_nat.0 > 120,
+            "long label should measure wider than 120 logical px, got {long_nat:?}"
+        );
+
+        ui.attach(window, row).expect("attach row");
+        ui.attach(row, lbl_seed).expect("attach seed");
+        ui.attach(row, input_seed).expect("attach input_seed");
+        ui.attach(row, lbl_res).expect("attach res");
+        ui.attach(row, combo_res).expect("attach combo_res");
+        ui.show(window).expect("show");
+
+        let combo_hwnd = ui.backend().widgets.get(&combo_res).expect("combo").hwnd;
+        // SAFETY: combo_hwnd is a live ComboBox HWND on the UI thread.
+        let combo_w = unsafe {
+            let mut r = RECT::default();
+            let _ = GetWindowRect(combo_hwnd, &mut r);
+            r.right - r.left
+        };
+        assert!(
+            combo_w >= 80,
+            "sibling ComboBox in 360px row must not be crushed by 120px Labels (width={combo_w}px)"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Issue #99: Profile cold-start timings for ~45 controls inside
+    /// `SplitPane` + `TreeView` + `Tabs` (4 pages).
+    #[test]
+    #[cfg(all(
+        feature = "widgets-containers",
+        feature = "widgets-data",
+        feature = "widgets-text",
+        feature = "widgets-choice"
+    ))]
+    fn issue_99_cold_start_tabs_profile() {
+        use std::time::Instant;
+        let _guard = native_test_guard();
+
+        let t0 = Instant::now();
+        let backend = Win32Backend::new("NativeGuiIssue99ColdStart").expect("backend");
+        let mut ui = Ui::new(backend);
+        let t_init = t0.elapsed();
+
+        let t1 = Instant::now();
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 99 Profile"))
+            .expect("window");
+        ui.set_size(window, 1280, 720).expect("size");
+        let split = ui
+            .create_with(WidgetKind::SplitPane, |s| s.split_ratio = Some(74))
+            .expect("split");
+        let tree = ui.create(WidgetKind::TreeView, None).expect("tree");
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        ui.attach(window, split).expect("attach split");
+        ui.attach(split, tree).expect("attach tree");
+        ui.attach(split, tabs).expect("attach tabs");
+
+        let mut pages = Vec::new();
+        for p in 0..4 {
+            let page = ui
+                .create_with(WidgetKind::Container, |s| {
+                    s.container_direction = Some(ContainerDirection::Vertical);
+                })
+                .expect("page");
+            ui.attach(tabs, page).expect("attach page");
+            for r in 0..4 {
+                let row = ui
+                    .create_with(WidgetKind::Container, |s| {
+                        s.container_direction = Some(ContainerDirection::Horizontal);
+                    })
+                    .expect("row");
+                ui.attach(page, row).expect("attach row");
+                let lbl = ui
+                    .create(WidgetKind::Label, Some(&format!("Param {p}_{r}")))
+                    .expect("lbl");
+                ui.attach(row, lbl).expect("attach lbl");
+                let ctrl = if r % 2 == 0 {
+                    ui.create(WidgetKind::TextInput, None).expect("input")
+                } else {
+                    ui.create_combo_box(&["Low", "Medium", "High"])
+                        .expect("combo")
+                };
+                ui.attach(row, ctrl).expect("attach ctrl");
+            }
+            let btn = ui
+                .create(WidgetKind::Button, Some(&format!("Apply {p}")))
+                .expect("btn");
+            ui.attach(page, btn).expect("attach btn");
+            pages.push(page);
+        }
+        ui.set_tab_items(
+            tabs,
+            &[
+                "Scene".to_owned(),
+                "Material".to_owned(),
+                "Lighting".to_owned(),
+                "Export".to_owned(),
+            ],
+        )
+        .expect("tab items");
+        let t_build = t1.elapsed();
+
+        let t2 = Instant::now();
+        ui.show(window).expect("show");
+        let t_show = t2.elapsed();
+
+        eprintln!(
+            "issue_99 profile: backend_init={:.2}ms ui_build={:.2}ms show={:.2}ms total={:.2}ms",
+            t_init.as_secs_f64() * 1000.0,
+            t_build.as_secs_f64() * 1000.0,
+            t_show.as_secs_f64() * 1000.0,
+            (t_init + t_build + t_show).as_secs_f64() * 1000.0,
+        );
 
         ui.remove(window).ok();
     }
