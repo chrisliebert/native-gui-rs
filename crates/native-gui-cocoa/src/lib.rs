@@ -16571,6 +16571,13 @@ impl Backend for MacosBackend {
             if entry.view == responder {
                 return true;
             }
+            #[cfg(feature = "widgets-text")]
+            if entry.kind == WidgetKind::TextInput {
+                let editor: id = msg_send![entry.view, currentEditor];
+                if editor == responder {
+                    return true;
+                }
+            }
             if let Some(field) = entry.companion {
                 if field == responder {
                     return true;
@@ -16593,22 +16600,23 @@ impl Backend for MacosBackend {
         unsafe {
             if entry.kind == WidgetKind::Window {
                 let previous: id = msg_send![view, firstResponder];
+                let previous_widget = if previous != nil && previous != view {
+                    self.widgets
+                        .iter()
+                        .find_map(|(id, e)| matches_responder(e, previous).then_some(*id))
+                } else {
+                    None
+                };
                 #[cfg(feature = "widgets-canvas")]
                 let _: BOOL =
                     without_focus_bridge_echo(|| msg_send![view, makeFirstResponder: nil]);
                 #[cfg(not(feature = "widgets-canvas"))]
                 let _: BOOL = msg_send![view, makeFirstResponder: nil];
-                if previous != nil && previous != view {
-                    let previous_widget = self
-                        .widgets
-                        .iter()
-                        .find_map(|(id, e)| matches_responder(e, previous).then_some(*id));
-                    if let Some(previous_id) = previous_widget {
-                        self.events.push_back(UiEvent::FocusChanged {
-                            widget_id: previous_id,
-                            focused: false,
-                        });
-                    }
+                if let Some(previous_id) = previous_widget {
+                    self.events.push_back(UiEvent::FocusChanged {
+                        widget_id: previous_id,
+                        focused: false,
+                    });
                 }
                 return Ok(());
             }
@@ -16643,7 +16651,15 @@ impl Backend for MacosBackend {
                 ));
             }
             let previous: id = msg_send![window, firstResponder];
-            let was_already_focused = matches_responder(entry, previous);
+            if matches_responder(entry, previous) {
+                return Ok(());
+            }
+            // Resolve `previous_widget` before `makeFirstResponder:` ends editing
+            // and clears `NSTextField::currentEditor` (for `TextInput` / `SpinBox`).
+            let previous_widget = self
+                .widgets
+                .iter()
+                .find_map(|(id, e)| matches_responder(e, previous).then_some(*id));
             #[cfg(feature = "widgets-canvas")]
             let changed: BOOL =
                 without_focus_bridge_echo(|| msg_send![window, makeFirstResponder: target_view]);
@@ -16654,22 +16670,16 @@ impl Backend for MacosBackend {
                     "macOS backend: makeFirstResponder failed".to_owned(),
                 ));
             }
-            if !was_already_focused {
-                let previous_widget = self
-                    .widgets
-                    .iter()
-                    .find_map(|(id, e)| matches_responder(e, previous).then_some(*id));
-                if let Some(previous_id) = previous_widget {
-                    self.events.push_back(UiEvent::FocusChanged {
-                        widget_id: previous_id,
-                        focused: false,
-                    });
-                }
+            if let Some(previous_id) = previous_widget {
                 self.events.push_back(UiEvent::FocusChanged {
-                    widget_id,
-                    focused: true,
+                    widget_id: previous_id,
+                    focused: false,
                 });
             }
+            self.events.push_back(UiEvent::FocusChanged {
+                widget_id,
+                focused: true,
+            });
         }
         Ok(())
     }

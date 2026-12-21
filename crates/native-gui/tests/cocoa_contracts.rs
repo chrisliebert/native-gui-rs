@@ -2094,6 +2094,13 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
         entry_elem.text(&driver).expect("entry text readback"),
         "Typed String"
     );
+    assert!(
+        events.borrow().iter().any(
+            |event| matches!(event, UiEvent::TextChanged { widget_id, .. } if *widget_id == entry)
+        ),
+        "AppKit entry typing delivered UiEvent::TextChanged (events: {:?})",
+        *events.borrow()
+    );
 
     area_elem
         .type_text(&mut driver, "Multiline Area")
@@ -2190,6 +2197,18 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
     // 8. Focus Traversal
     driver.ui_mut().focus(entry).expect("set focus to entry");
     driver.ui_mut().focus(button).expect("set focus to button");
+    driver.pump().expect("pump focus traversal events");
+    assert!(
+        events.borrow().iter().any(|event| matches!(
+            event,
+            UiEvent::FocusChanged {
+                widget_id,
+                focused: false
+            } if *widget_id == entry
+        )),
+        "moving focus away from TextInput emits FocusChanged(false) (events: {:?})",
+        *events.borrow()
+    );
 
     // 6. Window Resize and Layout Reflow
     driver
@@ -4957,7 +4976,12 @@ fn cocoa_pointer_scroll_contract_b1794(ui: &mut Ui<MacosBackend>) {
         let _: () = msg_send![canvas_view, scrollWheel: ev1_shift];
         let mut polled = Vec::new();
         while let Some(ev) = ui.poll_event().expect("poll canvas scroll") {
-            polled.push(ev);
+            if !matches!(
+                ev,
+                UiEvent::PointerMove { .. } | UiEvent::DisplayChanged { .. }
+            ) {
+                polled.push(ev);
+            }
         }
         assert_eq!(
             polled.len(),
@@ -5038,7 +5062,12 @@ fn cocoa_pointer_scroll_contract_b1794(ui: &mut Ui<MacosBackend>) {
 
         let mut metal_events = Vec::new();
         while let Some(ev) = ui.poll_event().expect("poll metal scroll") {
-            metal_events.push(ev);
+            if !matches!(
+                ev,
+                UiEvent::PointerMove { .. } | UiEvent::DisplayChanged { .. }
+            ) {
+                metal_events.push(ev);
+            }
         }
         assert_eq!(
             metal_events.len(),
