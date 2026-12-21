@@ -7374,6 +7374,9 @@ impl<B: Backend> Ui<B> {
             | UiEvent::PointerMove { widget_id, x, y }
             | UiEvent::PointerUp {
                 widget_id, x, y, ..
+            }
+            | UiEvent::PointerScroll {
+                widget_id, x, y, ..
             } => self.project_axes(*widget_id, x, y),
             _ => {}
         }
@@ -8877,6 +8880,19 @@ mod tests {
                 },
                 (50.0, 0.0),
             ),
+            (
+                UiEvent::PointerScroll {
+                    widget_id: canvas,
+                    x: 250.0,
+                    y: 125.0,
+                    delta_x: -0.5,
+                    delta_y: 1.0,
+                    ctrl: true,
+                    shift: false,
+                    alt: false,
+                },
+                (200.0, 100.0),
+            ),
         ] {
             ui.backend_mut().push_event(physical);
             let delivered = ui
@@ -8887,6 +8903,20 @@ mod tests {
                 UiEvent::PointerDown { x, y, .. }
                 | UiEvent::PointerMove { x, y, .. }
                 | UiEvent::PointerUp { x, y, .. } => (x, y),
+                UiEvent::PointerScroll {
+                    x,
+                    y,
+                    delta_x,
+                    delta_y,
+                    ctrl,
+                    shift,
+                    alt,
+                    ..
+                } => {
+                    assert_eq!((delta_x, delta_y), (-0.5, 1.0), "scroll deltas are unscaled");
+                    assert_eq!((ctrl, shift, alt), (true, false, false));
+                    (x, y)
+                }
                 other => panic!("unexpected event: {other:?}"),
             };
             assert_eq!(

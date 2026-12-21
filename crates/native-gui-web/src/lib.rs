@@ -93,6 +93,21 @@ pub fn pointer_phase_for_event(event_name: &str) -> Option<PointerPhase> {
     }
 }
 
+/// Normalizes a DOM `WheelEvent` delta tuple to logical line/notch units.
+/// Positive `delta_y` scrolls up (zoom in), positive `delta_x` scrolls right.
+/// DOM `deltaY` is positive when scrolling down, so it is negated.
+pub fn web_scroll_deltas(delta_x: f64, delta_y: f64, delta_mode: u32) -> (f32, f32) {
+    let divisor = match delta_mode {
+        // DOM_DELTA_LINE: Firefox reports ~3 lines per mouse-wheel notch.
+        1 => 3.0,
+        // DOM_DELTA_PAGE: treat one page as 10 notches.
+        2 => 0.1,
+        // DOM_DELTA_PIXEL (0) and any unknown mode: Chrome/Edge report ~100px per notch.
+        _ => 100.0,
+    };
+    ((delta_x / divisor) as f32, -(delta_y / divisor) as f32)
+}
+
 /// Maps a DOM `KeyboardEvent.key` (with `code` as a fallback) to the logical
 /// key name carried by `UiEvent::KeyDown` / `UiEvent::KeyUp`.
 ///
@@ -834,6 +849,39 @@ impl WebBackend {
                 ));
                 let _ = canvas
                     .add_event_listener_with_callback(event_name, closure.as_ref().unchecked_ref());
+                self.closures.entry(widget_id).or_default().push(closure);
+            }
+            {
+                let queue = Rc::clone(&self.event_queue);
+                let canvas_for_event = canvas.clone();
+                let closure = Closure::<dyn FnMut(web_sys::Event)>::wrap(Box::new(
+                    move |event: web_sys::Event| {
+                        let Ok(wheel) = event.dyn_into::<web_sys::WheelEvent>() else {
+                            return;
+                        };
+                        wheel.prevent_default();
+                        let rect = canvas_for_event.get_bounding_client_rect();
+                        let x = (wheel.client_x() as f64 - rect.left()) as f32;
+                        let y = (wheel.client_y() as f64 - rect.top()) as f32;
+                        let (delta_x, delta_y) = web_scroll_deltas(
+                            wheel.delta_x(),
+                            wheel.delta_y(),
+                            wheel.delta_mode(),
+                        );
+                        queue.borrow_mut().push_back(UiEvent::PointerScroll {
+                            widget_id,
+                            x,
+                            y,
+                            delta_x,
+                            delta_y,
+                            ctrl: wheel.ctrl_key(),
+                            shift: wheel.shift_key(),
+                            alt: wheel.alt_key(),
+                        });
+                    },
+                ));
+                let _ = canvas
+                    .add_event_listener_with_callback("wheel", closure.as_ref().unchecked_ref());
                 self.closures.entry(widget_id).or_default().push(closure);
             }
         }
@@ -7474,5 +7522,15 @@ mod tests {
                 Err(GuiError::UnsupportedWidget("set_row_icons"))
             );
         }
+    }
+
+    #[test]
+    fn web_scroll_deltas_normalize_modes_and_vertical_sign() {
+        // DOM_DELTA_PIXEL (0): 100px per notch, negative DOM deltaY -> positive delta_y.
+        assert_eq!(web_scroll_deltas(50.0, -100.0, 0), (0.5, 1.0));
+        // DOM_DELTA_LINE (1): 3 lines per notch.
+        assert_eq!(web_scroll_deltas(0.0, 3.0, 1), (0.0, -1.0));
+        // DOM_DELTA_PAGE (2): 1 page -> 10 notches.
+        assert_eq!(web_scroll_deltas(0.0, -1.0, 2), (0.0, 10.0));
     }
 }

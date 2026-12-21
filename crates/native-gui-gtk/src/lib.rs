@@ -2640,12 +2640,60 @@ struct X11ChildWindow {
 }
 
 #[cfg(feature = "widgets-canvas")]
+#[derive(Clone, Copy)]
+struct WaylandSubsurface {
+    display: usize,
+    compositor: usize,
+    subcompositor: usize,
+    surface: usize,
+    subsurface: usize,
+}
+
+#[cfg(feature = "widgets-canvas")]
 struct NativeVulkanCanvas {
     area: gtk::DrawingArea,
     x11_child: Rc<RefCell<Option<X11ChildWindow>>>,
+    wayland_subsurface: Rc<RefCell<Option<WaylandSubsurface>>>,
     /// While set, the area's cairo draw func paints the built-in
-    /// fallback cube (the real Vulkan path uses the X11 child window).
+    /// fallback cube (the real Vulkan path uses the child X11 window or Wayland subsurface).
     demo_cube: Rc<Cell<bool>>,
+}
+
+/// Normalizes GTK4 `EventControllerScroll` deltas to the shared `UiEvent::PointerScroll`
+/// contract (positive `delta_y` = scroll up / zoom in, positive `delta_x` = scroll right).
+/// GTK4 reports negative `dy` when scrolling up, so `dy` is negated.
+#[cfg(feature = "widgets-canvas")]
+fn gtk_scroll_deltas(dx: f64, dy: f64) -> (f32, f32) {
+    (dx as f32, -(dy as f32))
+}
+
+#[cfg(feature = "widgets-canvas")]
+fn install_canvas_pointer_scroll(
+    area: &gtk::DrawingArea,
+    widget_id: WidgetId,
+    events: &Rc<RefCell<VecDeque<UiEvent>>>,
+    last_cursor: Rc<Cell<(f32, f32)>>,
+) {
+    use gtk::prelude::*;
+    let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
+    let scroll_events = Rc::clone(events);
+    scroll.connect_scroll(move |controller, dx, dy| {
+        let (x, y) = last_cursor.get();
+        let (delta_x, delta_y) = gtk_scroll_deltas(dx, dy);
+        let state = controller.current_event_state();
+        scroll_events.borrow_mut().push_back(UiEvent::PointerScroll {
+            widget_id,
+            x,
+            y,
+            delta_x,
+            delta_y,
+            ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
+            shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
+            alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
+        });
+        gtk::glib::Propagation::Stop
+    });
+    area.add_controller(scroll);
 }
 
 /// Cairo fallback cube for runs without a Vulkan renderer. Mirrors the
@@ -2762,6 +2810,753 @@ fn destroy_x11_child_window(x11_child: X11ChildWindow) {
             x11_child.window as c_ulong,
         );
         XFlush(x11_child.display as *mut c_void);
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+mod wayland_ffi {
+    use std::ffi::{c_char, c_int, c_void, CStr};
+
+    #[repr(C)]
+    pub(super) struct WlProxy {
+        _private: [u8; 0],
+    }
+
+    #[repr(C)]
+    pub(super) struct WlEventQueue {
+        _private: [u8; 0],
+    }
+
+    #[repr(C)]
+    pub(super) struct WlInterface {
+        pub name: *const c_char,
+        pub version: c_int,
+        pub method_count: c_int,
+        pub methods: *const c_void,
+        pub event_count: c_int,
+        pub events: *const c_void,
+    }
+
+    #[repr(C)]
+    pub(super) struct WlRegistryListener {
+        pub global: extern "C" fn(*mut c_void, *mut WlProxy, u32, *const c_char, u32),
+        pub global_remove: extern "C" fn(*mut c_void, *mut WlProxy, u32),
+    }
+
+    #[derive(Default)]
+    pub(super) struct RegistryGlobals {
+        pub compositor: Option<(u32, u32)>,
+        pub subcompositor: Option<(u32, u32)>,
+    }
+
+    pub(super) extern "C" fn on_registry_global(
+        data: *mut c_void,
+        _registry: *mut WlProxy,
+        name: u32,
+        interface: *const c_char,
+        version: u32,
+    ) {
+        if data.is_null() || interface.is_null() {
+            return;
+        }
+        // SAFETY: `data` points to the live stack `RegistryGlobals` for the duration of `wl_display_roundtrip_queue`, and `interface` is a NUL-terminated C string from libwayland-client.
+        unsafe {
+            let globals = &mut *(data as *mut RegistryGlobals);
+            match CStr::from_ptr(interface).to_bytes() {
+                b"wl_compositor" => globals.compositor = Some((name, version)),
+                b"wl_subcompositor" => globals.subcompositor = Some((name, version)),
+                _ => {}
+            }
+        }
+    }
+
+    pub(super) extern "C" fn on_registry_global_remove(
+        _data: *mut c_void,
+        _registry: *mut WlProxy,
+        _name: u32,
+    ) {
+    }
+
+    // Core Wayland protocol opcodes from wayland.xml.
+    pub(super) const WL_DISPLAY_GET_REGISTRY: u32 = 1;
+    pub(super) const WL_REGISTRY_BIND: u32 = 0;
+    pub(super) const WL_COMPOSITOR_CREATE_SURFACE: u32 = 0;
+    pub(super) const WL_COMPOSITOR_CREATE_REGION: u32 = 1;
+    pub(super) const WL_SUBCOMPOSITOR_DESTROY: u32 = 0;
+    pub(super) const WL_SUBCOMPOSITOR_GET_SUBSURFACE: u32 = 1;
+    pub(super) const WL_SUBSURFACE_DESTROY: u32 = 0;
+    pub(super) const WL_SUBSURFACE_SET_POSITION: u32 = 1;
+    pub(super) const WL_SUBSURFACE_SET_DESYNC: u32 = 5;
+    pub(super) const WL_SURFACE_DESTROY: u32 = 0;
+    pub(super) const WL_SURFACE_ATTACH: u32 = 1;
+    pub(super) const WL_SURFACE_SET_INPUT_REGION: u32 = 5;
+    pub(super) const WL_SURFACE_COMMIT: u32 = 6;
+    pub(super) const WL_REGION_DESTROY: u32 = 0;
+
+    #[link(name = "wayland-client")]
+    // SAFETY: Standard libwayland-client C ABI symbols; callers pass only live Wayland display/proxy pointers returned by GDK or libwayland-client.
+    unsafe extern "C" {
+        pub(super) static wl_registry_interface: WlInterface;
+        pub(super) static wl_compositor_interface: WlInterface;
+        pub(super) static wl_subcompositor_interface: WlInterface;
+        pub(super) static wl_surface_interface: WlInterface;
+        pub(super) static wl_subsurface_interface: WlInterface;
+        pub(super) static wl_region_interface: WlInterface;
+
+        pub(super) fn wl_display_create_queue(display: *mut c_void) -> *mut WlEventQueue;
+        pub(super) fn wl_display_roundtrip_queue(
+            display: *mut c_void,
+            queue: *mut WlEventQueue,
+        ) -> c_int;
+        pub(super) fn wl_display_flush(display: *mut c_void) -> c_int;
+        pub(super) fn wl_event_queue_destroy(queue: *mut WlEventQueue);
+
+        pub(super) fn wl_proxy_create_wrapper(proxy: *mut c_void) -> *mut WlProxy;
+        pub(super) fn wl_proxy_wrapper_destroy(proxy_wrapper: *mut WlProxy);
+        pub(super) fn wl_proxy_set_queue(proxy: *mut WlProxy, queue: *mut WlEventQueue);
+        pub(super) fn wl_proxy_add_listener(
+            proxy: *mut WlProxy,
+            implementation: *const WlRegistryListener,
+            data: *mut c_void,
+        ) -> c_int;
+        pub(super) fn wl_proxy_destroy(proxy: *mut WlProxy);
+        pub(super) fn wl_proxy_marshal(proxy: *mut WlProxy, opcode: u32, ...);
+        pub(super) fn wl_proxy_marshal_constructor(
+            proxy: *mut WlProxy,
+            opcode: u32,
+            interface: *const WlInterface,
+            ...
+        ) -> *mut WlProxy;
+        pub(super) fn wl_proxy_marshal_constructor_versioned(
+            proxy: *mut WlProxy,
+            opcode: u32,
+            interface: *const WlInterface,
+            version: u32,
+            ...
+        ) -> *mut WlProxy;
+    }
+}
+
+/// Creates a dedicated `wl_surface` + `wl_subsurface` child parented to the root
+/// GTK window's `wl_surface`, keeping Vulkan presentation isolated from GTK4's
+/// widget compositing without touching GTK's default Wayland event queue.
+#[cfg(feature = "widgets-canvas")]
+fn create_wayland_subsurface(
+    wl_display: *mut c_void,
+    parent_surface: *mut c_void,
+    x: c_int,
+    y: c_int,
+) -> GuiResult<WaylandSubsurface> {
+    use wayland_ffi::*;
+    if wl_display.is_null() || parent_surface.is_null() {
+        return Err(GuiError::Backend(
+            "Wayland native handles are not available yet".to_owned(),
+        ));
+    }
+
+    // SAFETY: `wl_display` and `parent_surface` are live pointers from GDK for the shown root window; a private event queue isolates the registry roundtrip from GTK's queue, bound proxies reset to the default queue before the queue is destroyed, and partial allocations are cleaned up in reverse order on error.
+    unsafe {
+        let queue = wl_display_create_queue(wl_display);
+        if queue.is_null() {
+            return Err(GuiError::Backend(
+                "Failed to create Wayland event queue for VulkanCanvas".to_owned(),
+            ));
+        }
+
+        let display_wrapper = wl_proxy_create_wrapper(wl_display);
+        if display_wrapper.is_null() {
+            wl_event_queue_destroy(queue);
+            return Err(GuiError::Backend(
+                "Failed to wrap Wayland display for VulkanCanvas".to_owned(),
+            ));
+        }
+        wl_proxy_set_queue(display_wrapper, queue);
+
+        let registry = wl_proxy_marshal_constructor(
+            display_wrapper,
+            WL_DISPLAY_GET_REGISTRY,
+            &wl_registry_interface,
+            std::ptr::null_mut::<c_void>(),
+        );
+        if registry.is_null() {
+            wl_proxy_wrapper_destroy(display_wrapper);
+            wl_event_queue_destroy(queue);
+            return Err(GuiError::Backend(
+                "Failed to obtain Wayland registry for VulkanCanvas".to_owned(),
+            ));
+        }
+
+        let mut globals = RegistryGlobals::default();
+        let listener = WlRegistryListener {
+            global: on_registry_global,
+            global_remove: on_registry_global_remove,
+        };
+        wl_proxy_add_listener(
+            registry,
+            &listener,
+            (&mut globals as *mut RegistryGlobals).cast::<c_void>(),
+        );
+        let roundtrip_ok = wl_display_roundtrip_queue(wl_display, queue) >= 0;
+
+        let bind_error = |msg: &str| {
+            wl_proxy_destroy(registry);
+            wl_proxy_wrapper_destroy(display_wrapper);
+            wl_event_queue_destroy(queue);
+            GuiError::Backend(msg.to_owned())
+        };
+
+        if !roundtrip_ok {
+            return Err(bind_error("Wayland registry roundtrip failed"));
+        }
+
+        let Some((comp_name, comp_ver)) = globals.compositor else {
+            return Err(bind_error("Wayland compositor missing wl_compositor global"));
+        };
+        let Some((subcomp_name, _subcomp_ver)) = globals.subcompositor else {
+            return Err(bind_error(
+                "Wayland compositor missing wl_subcompositor global",
+            ));
+        };
+
+        let bind_comp_ver = comp_ver.min(4).max(1);
+        let compositor = wl_proxy_marshal_constructor_versioned(
+            registry,
+            WL_REGISTRY_BIND,
+            &wl_compositor_interface,
+            bind_comp_ver,
+            comp_name,
+            wl_compositor_interface.name,
+            bind_comp_ver,
+            std::ptr::null_mut::<c_void>(),
+        );
+        let subcompositor = wl_proxy_marshal_constructor_versioned(
+            registry,
+            WL_REGISTRY_BIND,
+            &wl_subcompositor_interface,
+            1u32,
+            subcomp_name,
+            wl_subcompositor_interface.name,
+            1u32,
+            std::ptr::null_mut::<c_void>(),
+        );
+
+        // Detach bound globals from the private queue before destroying the queue.
+        if !compositor.is_null() {
+            wl_proxy_set_queue(compositor, std::ptr::null_mut());
+        }
+        if !subcompositor.is_null() {
+            wl_proxy_set_queue(subcompositor, std::ptr::null_mut());
+        }
+        wl_proxy_destroy(registry);
+        wl_proxy_wrapper_destroy(display_wrapper);
+        wl_event_queue_destroy(queue);
+
+        if compositor.is_null() || subcompositor.is_null() {
+            if !subcompositor.is_null() {
+                wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
+                wl_proxy_destroy(subcompositor);
+            }
+            if !compositor.is_null() {
+                wl_proxy_destroy(compositor);
+            }
+            return Err(GuiError::Backend(
+                "Failed to bind wl_compositor / wl_subcompositor".to_owned(),
+            ));
+        }
+
+        let child_surface = wl_proxy_marshal_constructor(
+            compositor,
+            WL_COMPOSITOR_CREATE_SURFACE,
+            &wl_surface_interface,
+            std::ptr::null_mut::<c_void>(),
+        );
+        if child_surface.is_null() {
+            wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
+            wl_proxy_destroy(subcompositor);
+            wl_proxy_destroy(compositor);
+            return Err(GuiError::Backend(
+                "Failed to create child wl_surface for VulkanCanvas".to_owned(),
+            ));
+        }
+
+        // Empty input region keeps pointer/scroll/click events flowing to GTK4's DrawingArea.
+        let empty_region = wl_proxy_marshal_constructor(
+            compositor,
+            WL_COMPOSITOR_CREATE_REGION,
+            &wl_region_interface,
+            std::ptr::null_mut::<c_void>(),
+        );
+        if !empty_region.is_null() {
+            wl_proxy_marshal(child_surface, WL_SURFACE_SET_INPUT_REGION, empty_region);
+            wl_proxy_marshal(empty_region, WL_REGION_DESTROY);
+            wl_proxy_destroy(empty_region);
+        }
+
+        let subsurface = wl_proxy_marshal_constructor(
+            subcompositor,
+            WL_SUBCOMPOSITOR_GET_SUBSURFACE,
+            &wl_subsurface_interface,
+            std::ptr::null_mut::<c_void>(),
+            child_surface,
+            parent_surface,
+        );
+        if subsurface.is_null() {
+            wl_proxy_marshal(child_surface, WL_SURFACE_DESTROY);
+            wl_proxy_destroy(child_surface);
+            wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
+            wl_proxy_destroy(subcompositor);
+            wl_proxy_destroy(compositor);
+            return Err(GuiError::Backend(
+                "Failed to create wl_subsurface for VulkanCanvas".to_owned(),
+            ));
+        }
+
+        // Desynchronized mode lets Vulkan swapchain commits present independently of GTK4 frames.
+        wl_proxy_marshal(subsurface, WL_SUBSURFACE_SET_DESYNC);
+        wl_proxy_marshal(subsurface, WL_SUBSURFACE_SET_POSITION, x, y);
+        wl_proxy_marshal(child_surface, WL_SURFACE_COMMIT);
+        wl_display_flush(wl_display);
+
+        Ok(WaylandSubsurface {
+            display: wl_display as usize,
+            compositor: compositor as usize,
+            subcompositor: subcompositor as usize,
+            surface: child_surface as usize,
+            subsurface: subsurface as usize,
+        })
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+fn move_wayland_subsurface(
+    area: &gtk::DrawingArea,
+    root_window: &gtk::Window,
+    sub: WaylandSubsurface,
+) -> GuiResult<()> {
+    let (x, y, _width, _height) = x11_canvas_geometry(area, root_window)?;
+    // SAFETY: `sub` holds live Wayland proxies created on `sub.display`; `set_position` updates the pending subsurface offset and `queue_draw` schedules GTK's parent commit so the compositor applies it.
+    unsafe {
+        wayland_ffi::wl_proxy_marshal(
+            sub.subsurface as *mut wayland_ffi::WlProxy,
+            wayland_ffi::WL_SUBSURFACE_SET_POSITION,
+            x,
+            y,
+        );
+        wayland_ffi::wl_display_flush(sub.display as *mut c_void);
+    }
+    area.queue_draw();
+    Ok(())
+}
+
+#[cfg(feature = "widgets-canvas")]
+fn hide_wayland_subsurface(sub: WaylandSubsurface) {
+    // SAFETY: `sub` holds live Wayland proxies created on `sub.display`; attaching a null buffer and committing detaches the surface content while the widget is unmapped (e.g., inactive tab) or showing the fallback cube.
+    unsafe {
+        let surface = sub.surface as *mut wayland_ffi::WlProxy;
+        wayland_ffi::wl_proxy_marshal(
+            surface,
+            wayland_ffi::WL_SURFACE_ATTACH,
+            std::ptr::null_mut::<c_void>(),
+            0 as c_int,
+            0 as c_int,
+        );
+        wayland_ffi::wl_proxy_marshal(surface, wayland_ffi::WL_SURFACE_COMMIT);
+        wayland_ffi::wl_display_flush(sub.display as *mut c_void);
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+fn destroy_wayland_subsurface(sub: WaylandSubsurface) {
+    // SAFETY: `sub` was removed from `canvas.wayland_subsurface` before calling this function, so each proxy is destroyed exactly once in strict reverse creation order; `wl_compositor` has no destroy request in the core protocol.
+    unsafe {
+        use wayland_ffi::*;
+        let subsurface = sub.subsurface as *mut WlProxy;
+        let surface = sub.surface as *mut WlProxy;
+        let subcompositor = sub.subcompositor as *mut WlProxy;
+        let compositor = sub.compositor as *mut WlProxy;
+        wl_proxy_marshal(subsurface, WL_SUBSURFACE_DESTROY);
+        wl_proxy_destroy(subsurface);
+        wl_proxy_marshal(surface, WL_SURFACE_DESTROY);
+        wl_proxy_destroy(surface);
+        wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
+        wl_proxy_destroy(subcompositor);
+        wl_proxy_destroy(compositor);
+        wl_display_flush(sub.display as *mut c_void);
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+mod wayland_ffi {
+    use std::ffi::{c_char, c_int, c_void, CStr};
+
+    #[repr(C)]
+    pub(super) struct WlProxy {
+        _private: [u8; 0],
+    }
+
+    #[repr(C)]
+    pub(super) struct WlEventQueue {
+        _private: [u8; 0],
+    }
+
+    #[repr(C)]
+    pub(super) struct WlInterface {
+        pub name: *const c_char,
+        pub version: c_int,
+        pub method_count: c_int,
+        pub methods: *const c_void,
+        pub event_count: c_int,
+        pub events: *const c_void,
+    }
+
+    #[repr(C)]
+    pub(super) struct WlRegistryListener {
+        pub global: extern "C" fn(*mut c_void, *mut WlProxy, u32, *const c_char, u32),
+        pub global_remove: extern "C" fn(*mut c_void, *mut WlProxy, u32),
+    }
+
+    #[derive(Default)]
+    pub(super) struct RegistryGlobals {
+        pub compositor: Option<(u32, u32)>,
+        pub subcompositor: Option<(u32, u32)>,
+    }
+
+    pub(super) extern "C" fn on_registry_global(
+        data: *mut c_void,
+        _registry: *mut WlProxy,
+        name: u32,
+        interface: *const c_char,
+        version: u32,
+    ) {
+        if data.is_null() || interface.is_null() {
+            return;
+        }
+        // SAFETY: `data` points to the live stack `RegistryGlobals` for the duration of `wl_display_roundtrip_queue`, and `interface` is a NUL-terminated C string from libwayland-client.
+        unsafe {
+            let globals = &mut *(data as *mut RegistryGlobals);
+            match CStr::from_ptr(interface).to_bytes() {
+                b"wl_compositor" => globals.compositor = Some((name, version)),
+                b"wl_subcompositor" => globals.subcompositor = Some((name, version)),
+                _ => {}
+            }
+        }
+    }
+
+    pub(super) extern "C" fn on_registry_global_remove(
+        _data: *mut c_void,
+        _registry: *mut WlProxy,
+        _name: u32,
+    ) {
+    }
+
+    // Core Wayland protocol opcodes from wayland.xml.
+    pub(super) const WL_DISPLAY_GET_REGISTRY: u32 = 1;
+    pub(super) const WL_REGISTRY_BIND: u32 = 0;
+    pub(super) const WL_COMPOSITOR_CREATE_SURFACE: u32 = 0;
+    pub(super) const WL_COMPOSITOR_CREATE_REGION: u32 = 1;
+    pub(super) const WL_SUBCOMPOSITOR_DESTROY: u32 = 0;
+    pub(super) const WL_SUBCOMPOSITOR_GET_SUBSURFACE: u32 = 1;
+    pub(super) const WL_SUBSURFACE_DESTROY: u32 = 0;
+    pub(super) const WL_SUBSURFACE_SET_POSITION: u32 = 1;
+    pub(super) const WL_SUBSURFACE_SET_DESYNC: u32 = 5;
+    pub(super) const WL_SURFACE_DESTROY: u32 = 0;
+    pub(super) const WL_SURFACE_ATTACH: u32 = 1;
+    pub(super) const WL_SURFACE_SET_INPUT_REGION: u32 = 5;
+    pub(super) const WL_SURFACE_COMMIT: u32 = 6;
+    pub(super) const WL_REGION_DESTROY: u32 = 0;
+
+    #[link(name = "wayland-client")]
+    // SAFETY: Standard libwayland-client C ABI symbols; callers pass only live Wayland display/proxy pointers returned by GDK or libwayland-client.
+    unsafe extern "C" {
+        pub(super) static wl_registry_interface: WlInterface;
+        pub(super) static wl_compositor_interface: WlInterface;
+        pub(super) static wl_subcompositor_interface: WlInterface;
+        pub(super) static wl_surface_interface: WlInterface;
+        pub(super) static wl_subsurface_interface: WlInterface;
+        pub(super) static wl_region_interface: WlInterface;
+
+        pub(super) fn wl_display_create_queue(display: *mut c_void) -> *mut WlEventQueue;
+        pub(super) fn wl_display_roundtrip_queue(
+            display: *mut c_void,
+            queue: *mut WlEventQueue,
+        ) -> c_int;
+        pub(super) fn wl_display_flush(display: *mut c_void) -> c_int;
+        pub(super) fn wl_event_queue_destroy(queue: *mut WlEventQueue);
+
+        pub(super) fn wl_proxy_create_wrapper(proxy: *mut c_void) -> *mut WlProxy;
+        pub(super) fn wl_proxy_wrapper_destroy(proxy_wrapper: *mut WlProxy);
+        pub(super) fn wl_proxy_set_queue(proxy: *mut WlProxy, queue: *mut WlEventQueue);
+        pub(super) fn wl_proxy_add_listener(
+            proxy: *mut WlProxy,
+            implementation: *const WlRegistryListener,
+            data: *mut c_void,
+        ) -> c_int;
+        pub(super) fn wl_proxy_destroy(proxy: *mut WlProxy);
+        pub(super) fn wl_proxy_marshal(proxy: *mut WlProxy, opcode: u32, ...);
+        pub(super) fn wl_proxy_marshal_constructor(
+            proxy: *mut WlProxy,
+            opcode: u32,
+            interface: *const WlInterface,
+            ...
+        ) -> *mut WlProxy;
+        pub(super) fn wl_proxy_marshal_constructor_versioned(
+            proxy: *mut WlProxy,
+            opcode: u32,
+            interface: *const WlInterface,
+            version: u32,
+            ...
+        ) -> *mut WlProxy;
+    }
+}
+
+/// Creates a dedicated `wl_surface` + `wl_subsurface` child parented to the root
+/// GTK window's `wl_surface`, keeping Vulkan presentation isolated from GTK4's
+/// widget compositing without touching GTK's default Wayland event queue.
+#[cfg(feature = "widgets-canvas")]
+fn create_wayland_subsurface(
+    wl_display: *mut c_void,
+    parent_surface: *mut c_void,
+    x: c_int,
+    y: c_int,
+) -> GuiResult<WaylandSubsurface> {
+    use wayland_ffi::*;
+    if wl_display.is_null() || parent_surface.is_null() {
+        return Err(GuiError::Backend(
+            "Wayland native handles are not available yet".to_owned(),
+        ));
+    }
+
+    // SAFETY: `wl_display` and `parent_surface` are live pointers returned by GDK for the shown root window.
+    // A private event queue + display wrapper isolates the registry roundtrip from GTK's event queue;
+    // every bound proxy is reset to the default queue before the private queue is destroyed, and any
+    // partially constructed proxies are cleaned up in reverse order on error.
+    unsafe {
+        let queue = wl_display_create_queue(wl_display);
+        if queue.is_null() {
+            return Err(GuiError::Backend(
+                "Failed to create Wayland event queue for VulkanCanvas".to_owned(),
+            ));
+        }
+
+        let display_wrapper = wl_proxy_create_wrapper(wl_display);
+        if display_wrapper.is_null() {
+            wl_event_queue_destroy(queue);
+            return Err(GuiError::Backend(
+                "Failed to wrap Wayland display for VulkanCanvas".to_owned(),
+            ));
+        }
+        wl_proxy_set_queue(display_wrapper, queue);
+
+        let registry = wl_proxy_marshal_constructor(
+            display_wrapper,
+            WL_DISPLAY_GET_REGISTRY,
+            &wl_registry_interface,
+            std::ptr::null_mut::<c_void>(),
+        );
+        if registry.is_null() {
+            wl_proxy_wrapper_destroy(display_wrapper);
+            wl_event_queue_destroy(queue);
+            return Err(GuiError::Backend(
+                "Failed to obtain Wayland registry for VulkanCanvas".to_owned(),
+            ));
+        }
+
+        let mut globals = RegistryGlobals::default();
+        let listener = WlRegistryListener {
+            global: on_registry_global,
+            global_remove: on_registry_global_remove,
+        };
+        wl_proxy_add_listener(
+            registry,
+            &listener,
+            (&mut globals as *mut RegistryGlobals).cast::<c_void>(),
+        );
+        let roundtrip_ok = wl_display_roundtrip_queue(wl_display, queue) >= 0;
+
+        let bind_error = |msg: &str| {
+            wl_proxy_destroy(registry);
+            wl_proxy_wrapper_destroy(display_wrapper);
+            wl_event_queue_destroy(queue);
+            GuiError::Backend(msg.to_owned())
+        };
+
+        if !roundtrip_ok {
+            return Err(bind_error("Wayland registry roundtrip failed"));
+        }
+
+        let Some((comp_name, comp_ver)) = globals.compositor else {
+            return Err(bind_error("Wayland compositor missing wl_compositor global"));
+        };
+        let Some((subcomp_name, _subcomp_ver)) = globals.subcompositor else {
+            return Err(bind_error(
+                "Wayland compositor missing wl_subcompositor global",
+            ));
+        };
+
+        let bind_comp_ver = comp_ver.min(4).max(1);
+        let compositor = wl_proxy_marshal_constructor_versioned(
+            registry,
+            WL_REGISTRY_BIND,
+            &wl_compositor_interface,
+            bind_comp_ver,
+            comp_name,
+            wl_compositor_interface.name,
+            bind_comp_ver,
+            std::ptr::null_mut::<c_void>(),
+        );
+        let subcompositor = wl_proxy_marshal_constructor_versioned(
+            registry,
+            WL_REGISTRY_BIND,
+            &wl_subcompositor_interface,
+            1u32,
+            subcomp_name,
+            wl_subcompositor_interface.name,
+            1u32,
+            std::ptr::null_mut::<c_void>(),
+        );
+
+        // Detach bound globals from the private queue before destroying the queue.
+        if !compositor.is_null() {
+            wl_proxy_set_queue(compositor, std::ptr::null_mut());
+        }
+        if !subcompositor.is_null() {
+            wl_proxy_set_queue(subcompositor, std::ptr::null_mut());
+        }
+        wl_proxy_destroy(registry);
+        wl_proxy_wrapper_destroy(display_wrapper);
+        wl_event_queue_destroy(queue);
+
+        if compositor.is_null() || subcompositor.is_null() {
+            if !subcompositor.is_null() {
+                wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
+                wl_proxy_destroy(subcompositor);
+            }
+            if !compositor.is_null() {
+                wl_proxy_destroy(compositor);
+            }
+            return Err(GuiError::Backend(
+                "Failed to bind wl_compositor / wl_subcompositor".to_owned(),
+            ));
+        }
+
+        let child_surface = wl_proxy_marshal_constructor(
+            compositor,
+            WL_COMPOSITOR_CREATE_SURFACE,
+            &wl_surface_interface,
+            std::ptr::null_mut::<c_void>(),
+        );
+        if child_surface.is_null() {
+            wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
+            wl_proxy_destroy(subcompositor);
+            wl_proxy_destroy(compositor);
+            return Err(GuiError::Backend(
+                "Failed to create child wl_surface for VulkanCanvas".to_owned(),
+            ));
+        }
+
+        // Empty input region keeps pointer/scroll/click events flowing to GTK4's DrawingArea.
+        let empty_region = wl_proxy_marshal_constructor(
+            compositor,
+            WL_COMPOSITOR_CREATE_REGION,
+            &wl_region_interface,
+            std::ptr::null_mut::<c_void>(),
+        );
+        if !empty_region.is_null() {
+            wl_proxy_marshal(child_surface, WL_SURFACE_SET_INPUT_REGION, empty_region);
+            wl_proxy_marshal(empty_region, WL_REGION_DESTROY);
+            wl_proxy_destroy(empty_region);
+        }
+
+        let subsurface = wl_proxy_marshal_constructor(
+            subcompositor,
+            WL_SUBCOMPOSITOR_GET_SUBSURFACE,
+            &wl_subsurface_interface,
+            std::ptr::null_mut::<c_void>(),
+            child_surface,
+            parent_surface,
+        );
+        if subsurface.is_null() {
+            wl_proxy_marshal(child_surface, WL_SURFACE_DESTROY);
+            wl_proxy_destroy(child_surface);
+            wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
+            wl_proxy_destroy(subcompositor);
+            wl_proxy_destroy(compositor);
+            return Err(GuiError::Backend(
+                "Failed to create wl_subsurface for VulkanCanvas".to_owned(),
+            ));
+        }
+
+        // Desynchronized mode lets Vulkan swapchain commits present independently of GTK4 frames.
+        wl_proxy_marshal(subsurface, WL_SUBSURFACE_SET_DESYNC);
+        wl_proxy_marshal(subsurface, WL_SUBSURFACE_SET_POSITION, x, y);
+        wl_proxy_marshal(child_surface, WL_SURFACE_COMMIT);
+        wl_display_flush(wl_display);
+
+        Ok(WaylandSubsurface {
+            display: wl_display as usize,
+            compositor: compositor as usize,
+            subcompositor: subcompositor as usize,
+            surface: child_surface as usize,
+            subsurface: subsurface as usize,
+        })
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+fn move_wayland_subsurface(
+    area: &gtk::DrawingArea,
+    root_window: &gtk::Window,
+    sub: WaylandSubsurface,
+) -> GuiResult<()> {
+    let (x, y, _width, _height) = x11_canvas_geometry(area, root_window)?;
+    // SAFETY: `sub` holds live Wayland proxies created on `sub.display`; `set_position` updates the pending subsurface offset and `queue_draw` schedules GTK's parent commit so the compositor applies it.
+    unsafe {
+        wayland_ffi::wl_proxy_marshal(
+            sub.subsurface as *mut wayland_ffi::WlProxy,
+            wayland_ffi::WL_SUBSURFACE_SET_POSITION,
+            x,
+            y,
+        );
+        wayland_ffi::wl_display_flush(sub.display as *mut c_void);
+    }
+    area.queue_draw();
+    Ok(())
+}
+
+#[cfg(feature = "widgets-canvas")]
+fn hide_wayland_subsurface(sub: WaylandSubsurface) {
+    // SAFETY: `sub` holds live Wayland proxies created on `sub.display`; attaching a null buffer and committing detaches the surface content while the widget is unmapped (e.g., inactive tab) or showing the fallback cube.
+    unsafe {
+        let surface = sub.surface as *mut wayland_ffi::WlProxy;
+        wayland_ffi::wl_proxy_marshal(
+            surface,
+            wayland_ffi::WL_SURFACE_ATTACH,
+            std::ptr::null_mut::<c_void>(),
+            0 as c_int,
+            0 as c_int,
+        );
+        wayland_ffi::wl_proxy_marshal(surface, wayland_ffi::WL_SURFACE_COMMIT);
+        wayland_ffi::wl_display_flush(sub.display as *mut c_void);
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+fn destroy_wayland_subsurface(sub: WaylandSubsurface) {
+    // SAFETY: `sub` was removed from `canvas.wayland_subsurface` before calling this function, so each proxy is destroyed exactly once in strict reverse creation order; `wl_compositor` has no destroy request in the core protocol.
+    unsafe {
+        use wayland_ffi::*;
+        let subsurface = sub.subsurface as *mut WlProxy;
+        let surface = sub.surface as *mut WlProxy;
+        let subcompositor = sub.subcompositor as *mut WlProxy;
+        let compositor = sub.compositor as *mut WlProxy;
+        wl_proxy_marshal(subsurface, WL_SUBSURFACE_DESTROY);
+        wl_proxy_destroy(subsurface);
+        wl_proxy_marshal(surface, WL_SURFACE_DESTROY);
+        wl_proxy_destroy(surface);
+        wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
+        wl_proxy_destroy(subcompositor);
+        wl_proxy_destroy(compositor);
+        wl_display_flush(sub.display as *mut c_void);
     }
 }
 
@@ -3619,6 +4414,9 @@ pub struct GtkBackend {
     completions: HashMap<WidgetId, text_completion::NativeCompletion>,
     canvas_scenes: HashMap<WidgetId, Rc<RefCell<Option<CanvasScene>>>>,
     canvas_surfaces: HashMap<WidgetId, Rc<RefCell<Option<CanvasSurface>>>>,
+    /// Reposition callbacks for active VulkanCanvas native surfaces (triggered after SplitPane moves).
+    #[cfg_attr(not(feature = "widgets-canvas"), allow(dead_code))]
+    vulkan_reposition_hooks: Rc<RefCell<HashMap<WidgetId, Rc<dyn Fn()>>>>,
     events: Rc<RefCell<VecDeque<UiEvent>>>,
     /// WebKit views hosted in containers (`webview` feature).
     #[cfg(feature = "webview")]
@@ -3809,6 +4607,7 @@ impl GtkBackend {
             completions: HashMap::new(),
             canvas_scenes: HashMap::new(),
             canvas_surfaces: HashMap::new(),
+            vulkan_reposition_hooks: Rc::new(RefCell::new(HashMap::new())),
             events,
             #[cfg(feature = "webview")]
             webviews: HashMap::new(),
@@ -6929,6 +7728,7 @@ impl Backend for GtkBackend {
                 let notify_applying = Rc::clone(&applying);
                 let notify_pointer_dragging = Rc::clone(&pointer_dragging);
                 let notify_key_moving = Rc::clone(&key_moving);
+                let notify_vulkan_hooks = Rc::clone(&self.vulkan_reposition_hooks);
                 paned.connect_position_notify(move |paned| {
                     let extent = match paned.orientation() {
                         gtk::Orientation::Horizontal => paned.width(),
@@ -6947,6 +7747,16 @@ impl Backend for GtkBackend {
                                 position: paned.position(),
                                 extent,
                             });
+                    }
+                    if !notify_vulkan_hooks.borrow().is_empty() {
+                        let hooks_cell = Rc::clone(&notify_vulkan_hooks);
+                        gtk::glib::idle_add_local_once(move || {
+                            let hooks: Vec<Rc<dyn Fn()>> =
+                                hooks_cell.borrow().values().cloned().collect();
+                            for hook in hooks {
+                                hook();
+                            }
+                        });
                     }
                 });
                 // Without an authored size a paned has a 1px natural extent
@@ -7608,9 +8418,13 @@ impl Backend for GtkBackend {
             }
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas => {
+                use gtk::prelude::*;
                 let canvas = gtk::DrawingArea::new();
                 let (width, height) = spec.size.unwrap_or((640, 360));
                 canvas.set_size_request(width, height);
+                let focusable = native_gui_core::focus::is_focusable(spec);
+                canvas.set_can_focus(focusable);
+                canvas.set_focusable(focusable);
                 let demo_cube = Rc::new(Cell::new(false));
                 let draw_flag = Rc::clone(&demo_cube);
                 canvas.set_draw_func(move |_, cr, width, height| {
@@ -7618,28 +8432,83 @@ impl Backend for GtkBackend {
                         paint_demo_cube(cr, f64::from(width), f64::from(height));
                     }
                 });
+
+                let click = gtk::GestureClick::new();
+                click.connect_pressed(move |gesture, _n_press, _x, _y| {
+                    if let Some(widget) = gesture.widget() {
+                        if widget.is_focusable() {
+                            let _ = widget.grab_focus();
+                        }
+                    }
+                });
+                canvas.add_controller(click);
+
+                let last_cursor = Rc::new(Cell::new((0.0_f32, 0.0_f32)));
+                let motion_cursor = Rc::clone(&last_cursor);
+                let motion = gtk::EventControllerMotion::new();
+                motion.connect_motion(move |_controller, x, y| {
+                    motion_cursor.set((x as f32, y as f32));
+                });
+                canvas.add_controller(motion);
+                install_canvas_pointer_scroll(&canvas, spec.id, &events, last_cursor);
+
                 let x11_child = Rc::new(RefCell::new(None));
-                let resize_child = Rc::clone(&x11_child);
-                canvas.connect_resize(move |area, _, _| {
-                    let Some(child_window) = *resize_child.borrow() else {
-                        return;
-                    };
-                    let Some(root) = area.root() else {
+                let wayland_subsurface = Rc::new(RefCell::new(None));
+
+                let reposition_area = canvas.clone();
+                let reposition_x11 = Rc::clone(&x11_child);
+                let reposition_wl = Rc::clone(&wayland_subsurface);
+                let reposition: Rc<dyn Fn()> = Rc::new(move || {
+                    let Some(root) = reposition_area.root() else {
                         return;
                     };
                     let Ok(root_window) = root.downcast::<gtk::Window>() else {
                         return;
                     };
-                    if let Err(error) =
-                        move_resize_x11_child_window(area, &root_window, child_window)
-                    {
-                        eprintln!("GTK Vulkan canvas resize failed: {error}");
+                    if let Some(child_window) = *reposition_x11.borrow() {
+                        if let Err(error) =
+                            move_resize_x11_child_window(&reposition_area, &root_window, child_window)
+                        {
+                            eprintln!("GTK Vulkan canvas resize failed: {error}");
+                        }
+                    }
+                    if let Some(sub) = *reposition_wl.borrow() {
+                        if let Err(error) =
+                            move_wayland_subsurface(&reposition_area, &root_window, sub)
+                        {
+                            eprintln!("GTK Wayland Vulkan canvas reposition failed: {error}");
+                        }
+                    }
+                });
+                self.vulkan_reposition_hooks
+                    .borrow_mut()
+                    .insert(spec.id, Rc::clone(&reposition));
+
+                let resize_hook = Rc::clone(&reposition);
+                canvas.connect_resize(move |_, _, _| {
+                    resize_hook();
+                });
+                let map_hook = Rc::clone(&reposition);
+                canvas.connect_map(move |_| {
+                    map_hook();
+                });
+                let unmap_wl = Rc::clone(&wayland_subsurface);
+                canvas.connect_unmap(move |_| {
+                    if let Some(sub) = *unmap_wl.borrow() {
+                        hide_wayland_subsurface(sub);
+                    }
+                });
+                let unrealize_wl = Rc::clone(&wayland_subsurface);
+                canvas.connect_unrealize(move |_| {
+                    if let Some(sub) = unrealize_wl.borrow_mut().take() {
+                        destroy_wayland_subsurface(sub);
                     }
                 });
 
                 NativeWidget::VulkanCanvas(NativeVulkanCanvas {
                     area: canvas,
                     x11_child,
+                    wayland_subsurface,
                     demo_cube,
                 })
             }
@@ -8245,9 +9114,12 @@ impl Backend for GtkBackend {
                 });
                 area.add_controller(pointer);
 
+                let last_cursor = Rc::new(Cell::new((0.0_f32, 0.0_f32)));
+                let motion_cursor = Rc::clone(&last_cursor);
                 let motion_events = Rc::clone(&events);
                 let motion = gtk::EventControllerMotion::new();
                 motion.connect_motion(move |_controller, x, y| {
+                    motion_cursor.set((x as f32, y as f32));
                     motion_events.borrow_mut().push_back(UiEvent::PointerMove {
                         widget_id,
                         x: x as f32,
@@ -8255,6 +9127,7 @@ impl Backend for GtkBackend {
                     });
                 });
                 area.add_controller(motion);
+                install_canvas_pointer_scroll(&area, widget_id, &events, last_cursor);
 
                 self.canvas_scenes.insert(spec.id, scene_cell);
                 self.canvas_surfaces.insert(spec.id, surface_cell);
@@ -8590,7 +9463,11 @@ impl Backend for GtkBackend {
         // controls use GTK's own context, so direct typing and IME
         // commits both report `Char` and `TextChanged` stays the value-level
         // signal.
-        if native_gui_core::focus::is_focusable(spec) {
+        #[cfg(feature = "widgets-canvas")]
+        let is_vulkan_canvas = spec.kind == WidgetKind::VulkanCanvas;
+        #[cfg(not(feature = "widgets-canvas"))]
+        let is_vulkan_canvas = false;
+        if native_gui_core::focus::is_focusable(spec) || is_vulkan_canvas {
             use gtk::prelude::*;
             let keys = gtk::EventControllerKey::new();
             // Report before the control's own handlers run: a text
@@ -11588,548 +12465,6 @@ impl Backend for GtkBackend {
             .unwrap_or(col.saturating_add(1));
         grid.area
             .set_content_width(data_grid_content_width_for(cols, &grid.col_widths.borrow()));
-        grid.area.queue_draw();
-        Ok(())
-    }
-
-    #[cfg(feature = "widgets-data")]
-    fn set_data_grid_frozen_panes(
-        &mut self,
-        widget_id: WidgetId,
-        rows: usize,
-        cols: usize,
-    ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        widget.ensure_property(WidgetProperty::DataGridFrozenPanes)?;
-
-        let NativeWidget::DataGrid(grid) = widget else {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"));
-        };
-
-        grid.frozen_rows.set(rows);
-        grid.frozen_cols.set(cols);
-        grid.area.queue_draw();
-
-        Ok(())
-    }
-
-    #[cfg(feature = "widgets-data")]
-    fn set_data_grid_selection(
-        &mut self,
-        widget_id: WidgetId,
-        selection: &[(usize, usize)],
-    ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        widget.ensure_property(WidgetProperty::DataGridSelection)?;
-
-        let NativeWidget::DataGrid(grid) = widget else {
-            return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
-        };
-
-        let mut set = std::collections::HashSet::new();
-        for &(r, c) in selection {
-            set.insert((r, c));
-        }
-        *grid.selection.borrow_mut() = set;
-        grid.selection_gesture
-            .borrow_mut()
-            .reset(&grid.selection.borrow());
-        grid.area.queue_draw();
-
-        Ok(())
-    }
-
-    #[cfg(feature = "widgets-data")]
-    fn set_tree_items(
-        &mut self,
-        widget_id: WidgetId,
-        items: &[native_gui_core::TreeItem],
-    ) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        widget.ensure_property(WidgetProperty::TreeItems)?;
-
-        if let NativeWidget::TreeView(NativeDataList { list, .. }) = widget {
-            let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
-            let drop_config = self
-                .row_drop_targets
-                .contains(&widget_id)
-                .then(|| (Rc::clone(&self.events), widget_id));
-            set_data_list_widget_items(list, &rows, &[], ThemeMode::Light, drop_config);
-            return Ok(());
-        }
-
-        Err(GuiError::UnsupportedWidget("set_tree_items"))
-    }
-
-    #[cfg(not(feature = "widgets-data"))]
-    fn set_data_grid_rows(
-        &mut self,
-        widget_id: WidgetId,
-        _rows: std::sync::Arc<Vec<Vec<String>>>,
-    ) -> GuiResult<()> {
-        self.unsupported_widget_for(widget_id, "set_data_grid_rows")
-    }
-
-    #[cfg(not(feature = "widgets-data"))]
-    fn set_data_grid_model(
-        &mut self,
-        widget_id: WidgetId,
-        _model: Box<dyn native_gui_core::widgets::DataGridModel>,
-    ) -> GuiResult<()> {
-        self.unsupported_widget_for(widget_id, "set_data_grid_model")
-    }
-
-    #[cfg(not(feature = "widgets-data"))]
-    fn set_data_grid_row_height(
-        &mut self,
-        widget_id: WidgetId,
-        _row: usize,
-        _height: i32,
-    ) -> GuiResult<()> {
-        self.unsupported_widget_for(widget_id, "set_data_grid_row_height")
-    }
-
-    #[cfg(not(feature = "widgets-data"))]
-    fn set_data_grid_col_width(
-        &mut self,
-        widget_id: WidgetId,
-        _col: usize,
-        _width: i32,
-    ) -> GuiResult<()> {
-        self.unsupported_widget_for(widget_id, "set_data_grid_col_width")
-    }
-
-    #[cfg(not(feature = "widgets-data"))]
-    fn set_data_grid_frozen_panes(
-        &mut self,
-        widget_id: WidgetId,
-        _rows: usize,
-        _cols: usize,
-    ) -> GuiResult<()> {
-        self.unsupported_widget_for(widget_id, "set_data_grid_frozen_panes")
-    }
-
-    #[cfg(not(feature = "widgets-data"))]
-    fn set_data_grid_selection(
-        &mut self,
-        widget_id: WidgetId,
-        _selection: &[(usize, usize)],
-    ) -> GuiResult<()> {
-        self.unsupported_widget_for(widget_id, "set_data_grid_selection")
-    }
-
-    #[cfg(not(feature = "widgets-data"))]
-    fn set_tree_items(
-        &mut self,
-        widget_id: WidgetId,
-        _items: &[native_gui_core::TreeItem],
-    ) -> GuiResult<()> {
-        self.unsupported_widget_for(widget_id, "set_tree_items")
-    }
-
-    fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
-        let child_native = self
-            .widgets
-            .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
-            .widget()
-            .clone();
-        self.widget_positions.insert(widget_id, (x, y));
-        if let Some(parent) = child_native.parent() {
-            if let Some(fixed) = parent.downcast_ref::<gtk::Fixed>() {
-                fixed.move_(&child_native, x as f64, y as f64);
-                self.refresh_fixed_content_extent(fixed);
-                return Ok(());
-            }
-            if let Some(content) = parent.downcast_ref::<gtk::Box>() {
-                if let Some(positioned_layer) = self.positioned_layer_for_content(content) {
-                    content.remove(&child_native);
-                    sync_overlay_content_targeting(content);
-                    child_native.set_margin_start(0);
-                    child_native.set_margin_top(0);
-                    positioned_layer.put(&child_native, x as f64, y as f64);
-                    self.refresh_fixed_content_extent(&positioned_layer);
-                } else if let Some(window_id) = self
-                    .window_hosts
-                    .iter()
-                    .find_map(|(id, host)| (host == content).then_some(*id))
-                {
-                    let fixed = &self.window_content_layers[&window_id];
-                    content.remove(&child_native);
-                    if fixed.parent().is_none() {
-                        content.append(fixed);
-                    }
-                    child_native.set_margin_start(0);
-                    child_native.set_margin_top(0);
-                    fixed.put(&child_native, x as f64, y as f64);
-                    self.refresh_fixed_content_extent(fixed);
-                }
-                return Ok(());
-            }
-        }
-
-        let widget = self
-            .widgets
-            .get(&widget_id)
-            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
-        apply_widget_position(widget, x, y);
-        Ok(())
-    }
-
-    fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        if self.widget_positions.contains_key(&widget_id) {
-            return Ok(());
-        }
-        let child_native = widget.widget().clone();
-        if let Some(parent) = child_native.parent() {
-            if let Ok(fixed) = parent.clone().downcast::<gtk::Fixed>() {
-                fixed.move_(&child_native, x as f64, y as f64);
-                self.refresh_fixed_content_extent(&fixed);
-                return Ok(());
-            }
-            // A container that pins app-positioned children in its
-            // fixed layer still has to place its *flow* children at the
-            // shared layout's computed position. Left in the flow overlay
-            // box, a stretched flow child (a `TextArea` panel with
-            // `flex_grow`) filled the whole overlay, painted its background
-            // over the positioned layer and swallowed every pointer pick
-            // meant for the controls underneath - `gui_keyboard` rendered
-            // only the top 57 px and could not be typed into. Only
-            // containers that already have a positioned layer are promoted;
-            // a pure flow container keeps its native box layout.
-            if let Ok(content) = parent.downcast::<gtk::Box>() {
-                if let Some(positioned_layer) = self.enabled_positioned_layer_for_content(&content)
-                {
-                    content.remove(&child_native);
-                    sync_overlay_content_targeting(&content);
-                    child_native.set_margin_start(0);
-                    child_native.set_margin_top(0);
-                    positioned_layer.put(&child_native, x as f64, y as f64);
-                    self.layout_placed.insert(widget_id);
-                    // A `GtkFixed` parent does not stretch a child, so the
-                    // computed rect has to become the child's request; the
-                    // box's expand flags would leave a wrapping `TextView`
-                    // at its 0 x N natural size.
-                    if let Some(&(width, height)) = self.layout_sizes.get(&widget_id) {
-                        apply_layout_request(&child_native, width, height);
-                    }
-                    self.refresh_fixed_content_extent(&positioned_layer);
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        apply_widget_background_color(widget, widget_id, color, &mut self.bg_providers)
-    }
-
-    fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
-        self.theme = Some(theme.clone());
-
-        let Some(display) = gtk::gdk::Display::default() else {
-            return Err(GuiError::Backend(
-                "No default GTK display available".to_owned(),
-            ));
-        };
-        let css = theme_css(theme);
-        // One provider for the whole theme: reloading it in place replaces
-        // the previous tokens instead of stacking providers per call.
-        match &self.theme_provider {
-            Some(provider) => provider.load_from_string(&css),
-            None => {
-                let provider = gtk::CssProvider::new();
-                provider.load_from_string(&css);
-                gtk::style_context_add_provider_for_display(
-                    &display,
-                    &provider,
-                    gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-                );
-                self.theme_provider = Some(provider);
-            }
-        }
-        Ok(())
-    }
-
-    fn set_theme_override(
-        &mut self,
-        widget_id: WidgetId,
-        theme_override: ThemeOverride,
-    ) -> GuiResult<()> {
-        if matches!(theme_override, ThemeOverride::Padding(_)) {
-            return Err(GuiError::UnsupportedCapability(
-                "theme override padding".to_owned(),
-            ));
-        }
-
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        let role = theme_override_role(theme_override);
-        let class = theme_override_class(widget_id, theme_override);
-        let css = theme_override_css(&class, theme_override);
-
-        // Reload existing provider in place if one is already active for
-        // this widget role, preventing unbounded provider accumulation on GdkDisplay.
-        if let Some(provider) = self.theme_override_providers.get(&(widget_id, role)) {
-            provider.load_from_string(&css);
-            widget.widget().add_css_class(&class);
-            #[cfg(feature = "widgets-text")]
-            if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
-                area.view.add_css_class(&class);
-            }
-            return Ok(());
-        }
-
-        let Some(display) = gtk::gdk::Display::default() else {
-            return Err(GuiError::Backend(
-                "No default GTK display available".to_owned(),
-            ));
-        };
-        let provider = gtk::CssProvider::new();
-        provider.load_from_string(&css);
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &provider,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
-        widget.widget().add_css_class(&class);
-        #[cfg(feature = "widgets-text")]
-        if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
-            area.view.add_css_class(&class);
-        }
-        self.theme_override_providers
-            .insert((widget_id, role), provider);
-        Ok(())
-    }
-
-    fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        // Unregister all active theme override providers from GdkDisplay
-        // and drop them instead of leaving them installed for the process lifetime.
-        if let Some(display) = gtk::gdk::Display::default() {
-            for role in ["bg", "fg", "pad", "font"] {
-                if let Some(provider) = self.theme_override_providers.remove(&(widget_id, role)) {
-                    gtk::style_context_remove_provider_for_display(&display, &provider);
-                }
-            }
-        } else {
-            for role in ["bg", "fg", "pad", "font"] {
-                self.theme_override_providers.remove(&(widget_id, role));
-            }
-        }
-
-        for role in ["bg", "fg", "pad", "font"] {
-            let class_name = format!("native-gui-ov-{role}-{}", widget_id.0);
-            widget.widget().remove_css_class(&class_name);
-            #[cfg(feature = "widgets-text")]
-            if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
-                area.view.remove_css_class(&class_name);
-            }
-        }
-        Ok(())
-    }
-
-    fn theme_capabilities(&self) -> ThemeCapabilities {
-        ThemeCapabilities::all()
-    }
-
-    fn system_theme_mode(&self) -> Option<ThemeMode> {
-        theme_mode_from_settings(&gtk::Settings::default()?)
-    }
-
-    fn system_high_contrast(&self) -> bool {
-        gtk::Settings::default()
-            .map(|s| is_high_contrast_from_settings(&s))
-            .unwrap_or(false)
-    }
-
-    fn art_capabilities(&self) -> ArtCapabilities {
-        // The icon theme serves both requested sizes; its recoloring follows
-        // the GTK theme, not the application's `ThemeMode`.
-        ArtCapabilities::native(true, false)
-    }
-
-    fn display_capabilities(&self) -> native_gui_core::DisplayCapabilities {
-        native_gui_core::DisplayCapabilities::all()
-    }
-
-    fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
-        GpuSurfaceCapabilities {
-            vulkan_surface: true,
-            metal_surface: false,
-            directx_surface: false,
-            raw_window_handle: false,
-            diagnostic_placeholder: false,
-            headless_emulation: false,
-        }
-    }
-
-    fn displays(&self) -> GuiResult<Vec<native_gui_core::DisplayInfo>> {
-        use gtk::gio::prelude::ListModelExt;
-
-        let Some(display) = gtk::gdk::Display::default() else {
-            return Err(GuiError::UnsupportedCapability(
-                "display_metrics".to_owned(),
-            ));
-        };
-        let monitors = display.monitors();
-        let mut displays: Vec<native_gui_core::DisplayInfo> = Vec::new();
-        for index in 0..monitors.n_items() {
-            let Some(monitor) = monitors
-                .item(index)
-                .and_then(|item| item.downcast::<gtk::gdk::Monitor>().ok())
-            else {
-                continue;
-            };
-            if monitor.is_valid() {
-                displays.push(display_info_for_monitor(&monitor, index as usize));
-            }
-        }
-        if displays.is_empty() {
-            return Err(GuiError::UnsupportedCapability(
-                "display_metrics".to_owned(),
-            ));
-        }
-        // GDK has no primary flag; when the layout does not place any monitor
-        // over the origin, the first enumerated monitor takes the role so a
-        // primary is always reported.
-        if !displays.iter().any(|display| display.primary) {
-            displays[0].primary = true;
-        }
-        // Deterministic order, mirroring Win32: primary first, then
-        // left-to-right, top-to-bottom.
-        displays.sort_by_key(|display| {
-            (
-                !display.primary,
-                display.bounds.x,
-                display.bounds.y,
-                display.id,
-            )
-        });
-        Ok(displays)
-    }
-
-    fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
-        let Some(display) = gtk::gdk::Display::default() else {
-            return Err(native_gui_core::artprov::unsupported_native_icon(
-                role,
-                size,
-                "no default GTK display",
-            ));
-        };
-        let theme = gtk::IconTheme::for_display(&display);
-        // Modern themes (Adwaita 46 and later) ship several legacy role
-        // names only as `-symbolic` variants, so the exact name is tried
-        // first and the symbolic rendition second. Both load through
-        // gdk-pixbuf; the SVG loader rasterizes symbolic art at the
-        // requested edge.
-        let symbolic = format!("{}-symbolic", role.xdg_name());
-        let path = match role {
-            IconRole::ThemeToggle => {
-                theme_icon_path(&theme, "weather-clear-night-symbolic", size.pixels())
-                    .or_else(|| theme_icon_path(&theme, "weather-clear-night", size.pixels()))
-                    .or_else(|| theme_icon_path(&theme, role.xdg_name(), size.pixels()))
-                    .or_else(|| theme_icon_path(&theme, &symbolic, size.pixels()))
-            }
-            _ => theme_icon_path(&theme, role.xdg_name(), size.pixels())
-                .or_else(|| theme_icon_path(&theme, &symbolic, size.pixels())),
-        };
-        let Some(path) = path else {
-            return Err(native_gui_core::artprov::unsupported_native_icon(
-                role,
-                size,
-                "icon theme has neither the role name nor its symbolic fallback",
-            ));
-        };
-        let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_file_at_size(
-            &path,
-            size.pixels() as i32,
-            size.pixels() as i32,
-        )
-        .map_err(|error| GuiError::Backend(format!("GTK icon load failed: {error}")))?;
-
-        let (width, height, pixels) = pixbuf_to_stock_raster(&pixbuf, size.pixels())?;
-        Ok(StockIcon {
-            role,
-            size,
-            mode: self
-                .theme
-                .as_ref()
-                .map(|theme| theme.mode)
-                .unwrap_or(ThemeMode::Light),
-            scale: 1,
-            source: IconSource::Native,
-            width,
-            height,
-            pixels,
-        })
-    }
-
-    fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        widget.ensure_property(WidgetProperty::AlertLevel)?;
-
-        #[cfg(feature = "widgets-containers")]
-        let is_alert_dialog = matches!(widget, NativeWidget::AlertDialog(_));
-        #[cfg(not(feature = "widgets-containers"))]
-        let is_alert_dialog = false;
-
-        if !is_alert_dialog {
-            return Err(GuiError::UnsupportedWidget("set_alert_level"));
-        }
-
-        self.alert_levels.borrow_mut().insert(widget_id, level);
-        Ok(())
-    }
-
-    fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        widget.ensure_property(WidgetProperty::ImageSource)?;
-        let _ = source;
-
-        #[cfg(feature = "widgets-media")]
-        if let NativeWidget::Image(image) = widget {
-            load_image_texture(image, source)?;
-            return Ok(());
-        }
-
-        Err(GuiError::UnsupportedWidget("set_image_source"))
-    }
-
-    fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
-        let Some(widget) = self.widgets.get(&widget_id) else {
-            return Err(GuiError::WidgetNotFound(widget_id.0));
-        };
-
-        widget.ensure_property(WidgetProperty::ImageFit)?;
         let _ = fit;
 
         #[cfg(feature = "widgets-media")]
@@ -12577,6 +12912,9 @@ impl Backend for GtkBackend {
                     XFlush(child.display as *mut c_void);
                 }
             }
+            if let Some(sub) = *canvas.wayland_subsurface.borrow() {
+                hide_wayland_subsurface(sub);
+            }
             canvas.area.queue_draw();
             Ok(())
         }
@@ -12641,9 +12979,26 @@ impl Backend for GtkBackend {
                     ));
                 }
 
+                if let Some(existing) = *canvas.wayland_subsurface.borrow() {
+                    move_wayland_subsurface(&canvas.area, &root_window, existing)?;
+                    return Ok(VulkanCanvasHandle::Wayland {
+                        surface: existing.surface,
+                        display: existing.display,
+                    });
+                }
+
+                let (x, y, _width, _height) = x11_canvas_geometry(&canvas.area, &root_window)?;
+                let child = create_wayland_subsurface(
+                    wl_display as *mut c_void,
+                    wl_surface as *mut c_void,
+                    x,
+                    y,
+                )?;
+                *canvas.wayland_subsurface.borrow_mut() = Some(child);
+
                 return Ok(VulkanCanvasHandle::Wayland {
-                    surface: wl_surface as usize,
-                    display: wl_display as usize,
+                    surface: child.surface,
+                    display: child.display,
                 });
             }
 
@@ -13065,13 +13420,17 @@ impl Backend for GtkBackend {
         }
         // Unregister all display CSS providers for this widget.
         self.remove_widget_css_providers(widget_id);
-        // Destroy X11 child window for Vulkan canvas if allocated.
+        // Destroy native child surfaces for Vulkan canvas if allocated.
         #[cfg(feature = "widgets-canvas")]
         if let Some(NativeWidget::VulkanCanvas(canvas)) = self.widgets.get(&widget_id) {
             if let Some(child) = canvas.x11_child.borrow_mut().take() {
                 destroy_x11_child_window(child);
             }
+            if let Some(sub) = canvas.wayland_subsurface.borrow_mut().take() {
+                destroy_wayland_subsurface(sub);
+            }
         }
+        self.vulkan_reposition_hooks.borrow_mut().remove(&widget_id);
         self.canvas_scenes.remove(&widget_id);
         self.canvas_surfaces.remove(&widget_id);
         self.color_dialog_data.borrow_mut().remove(&widget_id);
@@ -13125,9 +13484,11 @@ impl Backend for GtkBackend {
 
         use gtk::prelude::*;
         widget.widget().set_can_focus(focusable);
+        widget.widget().set_focusable(focusable);
         #[cfg(feature = "widgets-text")]
         if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
             area.view.set_can_focus(focusable);
+            area.view.set_focusable(focusable);
         }
         Ok(())
     }
@@ -14693,6 +15054,15 @@ mod tests {
             backend.draw_demo_cube(label),
             Err(GuiError::UnsupportedWidget("draw_demo_cube"))
         ));
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-canvas")]
+    fn gtk_scroll_deltas_normalize_vertical_sign() {
+        // GTK4 reports negative dy for scroll-up; contract uses positive delta_y for scroll-up.
+        assert_eq!(gtk_scroll_deltas(0.0, -1.0), (0.0, 1.0));
+        assert_eq!(gtk_scroll_deltas(0.0, 1.0), (0.0, -1.0));
+        assert_eq!(gtk_scroll_deltas(2.5, -0.5), (2.5, 0.5));
     }
 
     /// GTK evidence: programmatic focus lands on the native

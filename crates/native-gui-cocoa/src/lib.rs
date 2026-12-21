@@ -3433,6 +3433,142 @@ unsafe extern "C-unwind" fn canvas_pointer_input(this: id, command: Sel, event: 
     }
 }
 
+/// Normalizes AppKit `NSEvent` scrolling deltas to logical line/notch units.
+/// Precise (trackpad/pixel) deltas are scaled by 10 points per line; discrete
+/// wheel deltas are already in line units.
+#[cfg(feature = "widgets-canvas")]
+fn cocoa_scroll_deltas(dx: f64, dy: f64, precise: bool) -> (f32, f32) {
+    let scale = if precise { 10.0 } else { 1.0 };
+    ((dx / scale) as f32, (dy / scale) as f32)
+}
+
+#[cfg(feature = "widgets-canvas")]
+unsafe extern "C-unwind" fn canvas_scroll_wheel(this: id, _cmd: Sel, event: id) {
+    // SAFETY: AppKit invokes `scrollWheel:` on the main thread with live view and event objects.
+    unsafe {
+        let widget_id = WidgetId(*this.get_ivar("nativeGuiWidgetId"));
+        let window_point: NSPoint = msg_send![event, locationInWindow];
+        let point: NSPoint = msg_send![this, convertPoint: window_point, fromView: nil];
+        let dx: f64 = msg_send![event, scrollingDeltaX];
+        let dy: f64 = msg_send![event, scrollingDeltaY];
+        let precise: BOOL = msg_send![event, hasPreciseScrollingDeltas];
+        let (delta_x, delta_y) = cocoa_scroll_deltas(dx, dy, precise == YES);
+        let (ctrl, shift, alt) = event_modifiers(event);
+        push_bridged_event(UiEvent::PointerScroll {
+            widget_id,
+            x: point.x as f32,
+            y: point.y as f32,
+            delta_x,
+            delta_y,
+            ctrl,
+            shift,
+            alt,
+        });
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+unsafe extern "C-unwind" fn metal_canvas_accepts_first_responder(this: id, _cmd: Sel) -> BOOL {
+    // SAFETY: Registered exclusively on `NativeGuiMetalCanvasView`, which owns the `nativeGuiFocusable` ivar.
+    unsafe {
+        if *this.get_ivar::<u8>("nativeGuiFocusable") != 0 {
+            YES
+        } else {
+            NO
+        }
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+unsafe extern "C-unwind" fn metal_canvas_become_first_responder(this: id, _cmd: Sel) -> BOOL {
+    // SAFETY: AppKit invokes responder transitions on the main thread with the view alive.
+    unsafe {
+        let ok: BOOL = msg_send![super(this, class!(NSView)), becomeFirstResponder];
+        if ok == YES {
+            let widget_id = WidgetId(*this.get_ivar("nativeGuiWidgetId"));
+            push_bridged_event(UiEvent::FocusChanged {
+                widget_id,
+                focused: true,
+            });
+        }
+        ok
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+unsafe extern "C-unwind" fn metal_canvas_resign_first_responder(this: id, _cmd: Sel) -> BOOL {
+    // SAFETY: AppKit invokes responder transitions on the main thread with the view alive.
+    unsafe {
+        let ok: BOOL = msg_send![super(this, class!(NSView)), resignFirstResponder];
+        if ok == YES {
+            let widget_id = WidgetId(*this.get_ivar("nativeGuiWidgetId"));
+            push_bridged_event(UiEvent::FocusChanged {
+                widget_id,
+                focused: false,
+            });
+        }
+        ok
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+unsafe extern "C-unwind" fn metal_canvas_mouse_down(this: id, _cmd: Sel, event: id) {
+    // SAFETY: Registered on `NativeGuiMetalCanvasView`; AppKit calls `mouseDown:` on the main thread.
+    unsafe {
+        if *this.get_ivar::<u8>("nativeGuiFocusable") != 0 {
+            let window: id = msg_send![this, window];
+            if window != nil {
+                let _: BOOL = msg_send![window, makeFirstResponder: this];
+            }
+        } else {
+            let _: () = msg_send![super(this, class!(NSView)), mouseDown: event];
+        }
+    }
+}
+
+#[cfg(feature = "widgets-canvas")]
+fn metal_canvas_view_class() -> &'static Class {
+    if let Some(class) = class_get("NativeGuiMetalCanvasView") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NativeGuiMetalCanvasView", class!(NSView))
+        .expect("NativeGuiMetalCanvasView class registration");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
+    decl.add_ivar::<u8>("nativeGuiFocusable");
+    // SAFETY: AppKit stays on the main thread; selector ABIs match each registered callback.
+    unsafe {
+        decl.add_method(
+            sel!(acceptsFirstResponder),
+            metal_canvas_accepts_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
+        );
+        decl.add_method(
+            sel!(becomeFirstResponder),
+            metal_canvas_become_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
+        );
+        decl.add_method(
+            sel!(resignFirstResponder),
+            metal_canvas_resign_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
+        );
+        decl.add_method(
+            sel!(mouseDown:),
+            metal_canvas_mouse_down as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(keyDown:),
+            canvas_key_down as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(keyUp:),
+            canvas_key_up as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(scrollWheel:),
+            canvas_scroll_wheel as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
 #[cfg(feature = "widgets-canvas")]
 unsafe extern "C-unwind" fn canvas_view_did_move_to_window(this: id, _cmd: Sel) {
     // SAFETY: AppKit invokes this callback on the main thread with the canvas alive.
@@ -3664,6 +3800,10 @@ fn canvas_view_class() -> &'static Class {
         decl.add_method(
             sel!(mouseMoved:),
             canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(scrollWheel:),
+            canvas_scroll_wheel as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(viewDidMoveToWindow),
@@ -11927,8 +12067,13 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             }
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => {
-                let view: id = msg_send![class!(NSView), alloc];
+                let view: id = msg_send![metal_canvas_view_class(), alloc];
                 let view: id = msg_send![view, initWithFrame: rect];
+                (*view).set_ivar("nativeGuiWidgetId", spec.id.0);
+                (*view).set_ivar(
+                    "nativeGuiFocusable",
+                    u8::from(native_gui_core::focus::is_focusable(spec)),
+                );
                 let metal_layer: id = msg_send![class!(CAMetalLayer), layer];
                 let device: *mut std::ffi::c_void = MTLCreateSystemDefaultDevice();
                 if !device.is_null() {
@@ -16315,8 +16460,15 @@ impl Backend for MacosBackend {
         let entry = self.native(widget_id)?;
         let view = entry.view;
         let companion = entry.companion;
+        let kind = entry.kind;
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
+            #[cfg(feature = "widgets-canvas")]
+            if kind == WidgetKind::MetalCanvas {
+                (*view).set_ivar("nativeGuiFocusable", u8::from(focusable));
+                return Ok(());
+            }
+            let _ = kind;
             // `NSControl` opts out of keyboard focus through
             // `refusesFirstResponder`; `acceptsFirstResponder` derives from
             // it, which is what `set_focus` checks.
@@ -21099,5 +21251,13 @@ mod tests {
             assert!(before.2 >= 664);
             backend.remove(split).unwrap();
         }
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-canvas")]
+    fn cocoa_scroll_deltas_honor_precise_flag() {
+        assert_eq!(cocoa_scroll_deltas(0.0, 1.0, false), (0.0, 1.0));
+        assert_eq!(cocoa_scroll_deltas(-2.0, -1.0, false), (-2.0, -1.0));
+        assert_eq!(cocoa_scroll_deltas(15.0, -25.0, true), (1.5, -2.5));
     }
 }

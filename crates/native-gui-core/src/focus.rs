@@ -1972,6 +1972,18 @@ mod tests {
         assert!(is_focusable(&button));
         button.focusable = Some(false);
         assert!(!is_focusable(&button));
+
+        #[cfg(all(feature = "widgets-canvas", not(test_standalone)))]
+        {
+            for kind in [WidgetKind::VulkanCanvas, WidgetKind::MetalCanvas] {
+                let mut canvas = WidgetSpec::new(WidgetId(3), kind);
+                assert!(!is_focusable(&canvas), "{kind:?} defaults to non-focusable");
+                canvas.focusable = Some(true);
+                assert!(is_focusable(&canvas), "{kind:?} can opt into focus");
+                canvas.focusable = Some(false);
+                assert!(!is_focusable(&canvas), "{kind:?} can opt back out");
+            }
+        }
     }
 
     #[test]

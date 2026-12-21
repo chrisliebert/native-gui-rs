@@ -211,6 +211,7 @@ fn widget_id_of(event: &UiEvent) -> Option<WidgetId> {
         | UiEvent::PointerDown { widget_id, .. }
         | UiEvent::PointerMove { widget_id, .. }
         | UiEvent::PointerUp { widget_id, .. }
+        | UiEvent::PointerScroll { widget_id, .. }
         | UiEvent::KeyDown { widget_id, .. }
         | UiEvent::KeyUp { widget_id, .. }
         | UiEvent::Char { widget_id, .. }
@@ -657,6 +658,16 @@ mod tests {
                 x: 0.0,
                 y: 0.0,
                 button: 0,
+            },
+            UiEvent::PointerScroll {
+                widget_id: id,
+                x: 0.0,
+                y: 0.0,
+                delta_x: 0.0,
+                delta_y: 1.0,
+                ctrl: false,
+                shift: false,
+                alt: false,
             },
             UiEvent::KeyDown {
                 widget_id: id,

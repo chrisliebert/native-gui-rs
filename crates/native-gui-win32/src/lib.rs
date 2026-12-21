@@ -1553,6 +1553,66 @@ const WM_BRIDGED_TREE_TOGGLE: u32 = 0x8026;
 /// `window_proc`'s `WM_NOTIFY`; wParam carries the tree HWND.
 #[cfg(feature = "widgets-data")]
 const WM_BRIDGED_TREE_ACTIVATE: u32 = 0x8027;
+/// Canvas / VulkanCanvas mouse-wheel scroll (`WM_MOUSEWHEEL` / `WM_MOUSEHWHEEL`),
+/// bridged with client coordinates in `lParam` and packed delta/modifiers in `wParam`.
+const WM_BRIDGED_POINTER_SCROLL: u32 = 0x8028;
+
+const WHEEL_DELTA_UNITS: f32 = 120.0;
+const WM_MOUSEWHEEL_MSG: u32 = 0x020A;
+const WM_MOUSEHWHEEL_MSG: u32 = 0x020E;
+
+fn pack_bridged_scroll(
+    raw_delta: i16,
+    horizontal: bool,
+    ctrl: bool,
+    shift: bool,
+    alt: bool,
+) -> usize {
+    (raw_delta as u16 as usize)
+        | ((horizontal as usize) << 16)
+        | ((ctrl as usize) << 17)
+        | ((shift as usize) << 18)
+        | ((alt as usize) << 19)
+}
+
+fn unpack_bridged_scroll(wparam: usize) -> (f32, f32, bool, bool, bool) {
+    let raw = (wparam as u16) as i16 as f32 / WHEEL_DELTA_UNITS;
+    let horizontal = (wparam & (1 << 16)) != 0;
+    let ctrl = (wparam & (1 << 17)) != 0;
+    let shift = (wparam & (1 << 18)) != 0;
+    let alt = (wparam & (1 << 19)) != 0;
+    if horizontal {
+        (raw, 0.0, ctrl, shift, alt)
+    } else {
+        (0.0, raw, ctrl, shift, alt)
+    }
+}
+
+unsafe fn post_bridged_scroll(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) {
+    // SAFETY: hwnd is a live window on the UI thread; ScreenToClient writes only to the local POINT and PostMessageW copies scalar values.
+    unsafe {
+        let raw_delta = ((wparam.0 >> 16) as u16) as i16;
+        let horizontal = msg == WM_MOUSEHWHEEL_MSG;
+        let keys = (wparam.0 & 0xFFFF) as u32;
+        let ctrl = (keys & 0x0008) != 0; // MK_CONTROL
+        let shift = (keys & 0x0004) != 0; // MK_SHIFT
+        let alt = GetAsyncKeyState(0x12) < 0;
+        let mut pt = POINT {
+            x: (lparam.0 as u32 & 0xFFFF) as u16 as i16 as i32,
+            y: ((lparam.0 as u32 >> 16) & 0xFFFF) as u16 as i16 as i32,
+        };
+        let _ = ScreenToClient(hwnd, &mut pt);
+        let client_lparam =
+            LPARAM(((pt.x as u16) as usize | (((pt.y as u16) as usize) << 16)) as isize);
+        let packed = pack_bridged_scroll(raw_delta, horizontal, ctrl, shift, alt);
+        let _ = PostMessageW(
+            Some(hwnd),
+            WM_BRIDGED_POINTER_SCROLL,
+            WPARAM(packed),
+            client_lparam,
+        );
+    }
+}
 
 const WM_SETREDRAW: u32 = 0x000B;
 const EM_EXGETSEL: u32 = 0x0434;
@@ -5883,6 +5943,13 @@ unsafe extern "system" fn window_proc(
             return LRESULT(0);
         }
 
+        if matches!(msg, WM_MOUSEWHEEL_MSG | WM_MOUSEHWHEEL_MSG)
+            && !GetPropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE")).0.is_null()
+        {
+            post_bridged_scroll(hwnd, msg, wparam, lparam);
+            return LRESULT(0);
+        }
+
         if msg == WM_KEYDOWN {
             // Raw key input is bridged for every widget the backend owns
             // (keyboard generalized the Canvas-only events); the pump
@@ -6315,6 +6382,8 @@ unsafe extern "system" fn window_proc(
                 // The demo-cube flag carries no allocation of its own.
                 let _ = RemovePropW(hwnd, w!("NATIVE_GUI_DEMO_CUBE"));
             }
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FOCUSABLE"));
             clear_list_row_icons_prop(hwnd);
             // Release the toolbar tooltip table attached by `apply_toolbar_items`.
             let tips_prop = GetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_TIPS"));
@@ -6668,6 +6737,9 @@ unsafe extern "system" fn control_subclass_proc(
         const WM_MOUSEMOVE: u32 = 0x0200;
         const WM_LBUTTONDOWN: u32 = 0x0201;
         const WM_LBUTTONUP: u32 = 0x0202;
+        const WM_RBUTTONDOWN: u32 = 0x0204;
+        const WM_MBUTTONDOWN: u32 = 0x0207;
+        const WM_NCHITTEST: u32 = 0x0084;
         const WM_CAPTURECHANGED: u32 = 0x0215;
         const VK_ESCAPE: usize = 0x1B;
 
@@ -6966,7 +7038,26 @@ unsafe extern "system" fn control_subclass_proc(
         ) {
             return LRESULT(0);
         }
+        if msg == WM_NCHITTEST && !GetPropW(hwnd, w!("NATIVE_GUI_FOCUSABLE")).0.is_null() {
+            // Standard STATIC controls return HTTRANSPARENT without SS_NOTIFY,
+            // which sends clicks through to the parent window. Return HTCLIENT
+            // so opted-in GPU canvases receive click-to-focus and wheel input.
+            return LRESULT(1);
+        }
+        if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN)
+            && !GetPropW(hwnd, w!("NATIVE_GUI_FOCUSABLE")).0.is_null()
+        {
+            let _ = SetFocus(Some(hwnd));
+        }
+        if matches!(msg, WM_MOUSEWHEEL_MSG | WM_MOUSEHWHEEL_MSG)
+            && !GetPropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE")).0.is_null()
+        {
+            post_bridged_scroll(hwnd, msg, wparam, lparam);
+            return LRESULT(0);
+        }
         if msg == WM_DESTROY {
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FOCUSABLE"));
             drop_uia_provider(hwnd);
             drop_a11y_snapshot(hwnd);
             drop_ime_result(hwnd);
@@ -10431,6 +10522,14 @@ impl Backend for Win32Backend {
                 if style & WS_CHILD.0 != 0 && style & WS_TABSTOP.0 == 0 {
                     SetWindowLongW(hwnd, GWL_STYLE, (style | WS_TABSTOP.0) as i32);
                 }
+                #[cfg(feature = "widgets-canvas")]
+                if spec.kind == WidgetKind::VulkanCanvas {
+                    let _ = SetPropW(hwnd, w!("NATIVE_GUI_FOCUSABLE"), Some(HANDLE(hwnd.0)));
+                }
+            }
+            #[cfg(feature = "widgets-canvas")]
+            if matches!(spec.kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
+                let _ = SetPropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE"), Some(HANDLE(hwnd.0)));
             }
 
             if defer_initial_text {
@@ -16013,6 +16112,18 @@ impl Backend for Win32Backend {
             };
             if updated != style {
                 SetWindowLongW(widget.hwnd, GWL_STYLE, updated as i32);
+            }
+            #[cfg(feature = "widgets-canvas")]
+            if widget.kind == WidgetKind::VulkanCanvas {
+                if focusable {
+                    let _ = SetPropW(
+                        widget.hwnd,
+                        w!("NATIVE_GUI_FOCUSABLE"),
+                        Some(HANDLE(widget.hwnd.0)),
+                    );
+                } else {
+                    let _ = RemovePropW(widget.hwnd, w!("NATIVE_GUI_FOCUSABLE"));
+                }
             }
         }
         Ok(())
@@ -21712,6 +21823,31 @@ impl Win32Backend {
                         button: msg.wParam.0 as u8,
                     },
                     _ => UiEvent::PointerMove { widget_id, x, y },
+                });
+            }
+
+            if msg.message == WM_BRIDGED_POINTER_SCROLL {
+                let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
+                let _ = &native;
+                #[cfg(feature = "widgets-canvas")]
+                let is_canvas = matches!(native.kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas);
+                #[cfg(not(feature = "widgets-canvas"))]
+                let is_canvas = false;
+                if !is_canvas {
+                    return None;
+                }
+                let x = (msg.lParam.0 as u32 & 0xFFFF) as i16 as f32;
+                let y = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i16 as f32;
+                let (delta_x, delta_y, ctrl, shift, alt) = unpack_bridged_scroll(msg.wParam.0);
+                return Some(UiEvent::PointerScroll {
+                    widget_id,
+                    x,
+                    y,
+                    delta_x,
+                    delta_y,
+                    ctrl,
+                    shift,
+                    alt,
                 });
             }
 
@@ -39721,6 +39857,190 @@ mod tests {
             actions_r.bottom <= root_r.bottom,
             "actions ({actions_r:?}) pushed past root bottom ({root_r:?})"
         );
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn win32_pointer_scroll_packs_and_unpacks_vertical_horizontal_and_modifiers() {
+        let packed_v = pack_bridged_scroll(120, false, true, false, true);
+        assert_eq!(unpack_bridged_scroll(packed_v), (0.0, 1.0, true, false, true));
+
+        let packed_v_neg = pack_bridged_scroll(-240, false, false, true, false);
+        assert_eq!(
+            unpack_bridged_scroll(packed_v_neg),
+            (0.0, -2.0, false, true, false)
+        );
+
+        let packed_h = pack_bridged_scroll(60, true, true, true, false);
+        assert_eq!(unpack_bridged_scroll(packed_h), (0.5, 0.0, true, true, false));
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-canvas")]
+    fn win32_canvas_and_vulkan_canvas_wheel_bridge_emits_pointer_scroll() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiPointerScrollSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Scroll")).expect("window");
+        ui.set_size(window, 480, 360).expect("size");
+        let canvas = ui.create(WidgetKind::Canvas, None).expect("canvas");
+        let vk = ui.create(WidgetKind::VulkanCanvas, None).expect("vk");
+        ui.attach(window, canvas).expect("attach canvas");
+        ui.attach(window, vk).expect("attach vk");
+        ui.set_size(canvas, 200, 150).expect("size canvas");
+        ui.set_size(vk, 200, 150).expect("size vk");
+        ui.show(window).expect("show");
+
+        for target in [canvas, vk] {
+            let hwnd = ui.backend().widgets.get(&target).expect("widget").hwnd;
+            let mut screen_pt = POINT { x: 40, y: 25 };
+            // SAFETY: Live child HWND on UI thread; ClientToScreen populates screen_pt.
+            unsafe {
+                let _ = windows::Win32::Graphics::Gdi::ClientToScreen(hwnd, &mut screen_pt);
+                let lparam = LPARAM(
+                    ((screen_pt.x as u16) as usize | (((screen_pt.y as u16) as usize) << 16))
+                        as isize,
+                );
+                let wparam_v = WPARAM((((120i16 as u16) as usize) << 16) | 0x0008); // +1 notch, MK_CONTROL
+                let _ = SendMessageW(hwnd, WM_MOUSEWHEEL_MSG, Some(wparam_v), Some(lparam));
+                let wparam_h = WPARAM(((-120i16 as u16) as usize) << 16 | 0x0004); // -1 horizontal, MK_SHIFT
+                let _ = SendMessageW(hwnd, WM_MOUSEHWHEEL_MSG, Some(wparam_h), Some(lparam));
+            }
+
+            let mut scrolls = Vec::new();
+            let scale = ui.backend().widget_scale_factor(target).max(0.01) as f32;
+            for _ in 0..64 {
+                if let Some(ev) = ui.poll_event().expect("poll") {
+                    if let UiEvent::PointerScroll { widget_id, .. } = ev {
+                        if widget_id == target {
+                            scrolls.push(ev);
+                        }
+                    }
+                }
+            }
+            assert_eq!(scrolls.len(), 2, "expected vertical + horizontal scroll for {target:?}");
+            match &scrolls[0] {
+                UiEvent::PointerScroll {
+                    x,
+                    y,
+                    delta_x,
+                    delta_y,
+                    ctrl,
+                    shift,
+                    ..
+                } => {
+                    assert!((*x - 40.0 / scale).abs() < 1.0, "x={x} scale={scale}");
+                    assert!((*y - 25.0 / scale).abs() < 1.0, "y={y} scale={scale}");
+                    assert_eq!((*delta_x, *delta_y), (0.0, 1.0));
+                    assert!(*ctrl && !*shift);
+                }
+                other => panic!("unexpected event: {other:?}"),
+            }
+            match &scrolls[1] {
+                UiEvent::PointerScroll {
+                    delta_x,
+                    delta_y,
+                    ctrl,
+                    shift,
+                    ..
+                } => {
+                    assert_eq!((*delta_x, *delta_y), (-1.0, 0.0));
+                    assert!(!*ctrl && *shift);
+                }
+                other => panic!("unexpected event: {other:?}"),
+            }
+        }
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    #[cfg(all(feature = "widgets-canvas", feature = "widgets-text"))]
+    fn win32_vulkan_canvas_opt_in_focus_transfers_on_click_and_delivers_keys() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiVkFocusSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("VkFocus")).expect("window");
+        ui.set_size(window, 480, 360).expect("size");
+        let input = ui.create(WidgetKind::TextInput, Some("hello")).expect("input");
+        let vk = ui.create(WidgetKind::VulkanCanvas, None).expect("vk");
+        ui.attach(window, input).expect("attach input");
+        ui.attach(window, vk).expect("attach vk");
+        ui.show(window).expect("show");
+
+        let vk_hwnd = ui.backend().widgets.get(&vk).expect("vk").hwnd;
+        let input_hwnd = ui.backend().widgets.get(&input).expect("input").hwnd;
+
+        // Default VulkanCanvas is non-focusable.
+        assert_eq!(ui.is_focusable(vk), Some(false));
+        // SAFETY: Querying style/prop on live HWND on the UI thread.
+        unsafe {
+            let style = GetWindowLongW(vk_hwnd, GWL_STYLE) as u32;
+            assert_eq!(style & WS_TABSTOP.0, 0);
+            assert!(GetPropW(vk_hwnd, w!("NATIVE_GUI_FOCUSABLE")).0.is_null());
+        }
+
+        // Opt in to focus.
+        ui.set_focusable(vk, true).expect("set_focusable");
+        assert_eq!(ui.is_focusable(vk), Some(true));
+        // SAFETY: Querying style/prop/NCHITTEST on live HWND on the UI thread.
+        unsafe {
+            let style = GetWindowLongW(vk_hwnd, GWL_STYLE) as u32;
+            assert_ne!(style & WS_TABSTOP.0, 0);
+            assert!(!GetPropW(vk_hwnd, w!("NATIVE_GUI_FOCUSABLE")).0.is_null());
+            let hit = SendMessageW(vk_hwnd, 0x0084 /* WM_NCHITTEST */, None, None);
+            assert_eq!(hit.0, 1, "opted-in VulkanCanvas must return HTCLIENT");
+
+            // Clicking the opted-in canvas transfers focus to it.
+            const TEST_WM_LBUTTONDOWN: u32 = 0x0201;
+            const TEST_WM_KEYDOWN: u32 = 0x0100;
+            const TEST_WM_KEYUP: u32 = 0x0101;
+            let _ = SetFocus(Some(input_hwnd));
+            let _ = SendMessageW(
+                vk_hwnd,
+                TEST_WM_LBUTTONDOWN,
+                Some(WPARAM(1)),
+                Some(LPARAM(0x000A_000A)),
+            );
+            assert_eq!(GetFocus(), vk_hwnd, "click should focus opted-in VulkanCanvas");
+
+            // Pressing a key while focused delivers KeyDown/KeyUp with the canvas WidgetId.
+            let _ = SendMessageW(
+                vk_hwnd,
+                TEST_WM_KEYDOWN,
+                Some(WPARAM(b'G' as usize)),
+                Some(LPARAM(0)),
+            );
+            let _ = SendMessageW(
+                vk_hwnd,
+                TEST_WM_KEYUP,
+                Some(WPARAM(b'G' as usize)),
+                Some(LPARAM(0)),
+            );
+        }
+
+        let mut got_focus_in = false;
+        let mut got_key_down = false;
+        let mut got_key_up = false;
+        for _ in 0..64 {
+            if let Some(ev) = ui.poll_event().expect("poll") {
+                match ev {
+                    UiEvent::FocusChanged {
+                        widget_id,
+                        focused: true,
+                    } if widget_id == vk => got_focus_in = true,
+                    UiEvent::KeyDown { widget_id, .. } if widget_id == vk => got_key_down = true,
+                    UiEvent::KeyUp { widget_id, .. } if widget_id == vk => got_key_up = true,
+                    _ => {}
+                }
+            }
+        }
+        assert!(got_focus_in, "expected FocusChanged(true) on VulkanCanvas");
+        assert!(got_key_down, "expected KeyDown on focused VulkanCanvas");
+        assert!(got_key_up, "expected KeyUp on focused VulkanCanvas");
 
         ui.remove(window).ok();
     }

@@ -375,6 +375,28 @@ pub enum UiEvent {
         y: f32,
         button: u8,
     },
+    /// Mouse-wheel or trackpad scroll input on a canvas widget.
+    ///
+    /// Coordinate contract: `x` and `y` are **logical** (96-DPI) coordinates
+    /// matching [`UiEvent::PointerDown`]; [`crate::Ui`] divides physical
+    /// pixels by [`crate::Backend::widget_scale_factor`] before dispatch.
+    ///
+    /// Delta contract: `delta_x` and `delta_y` are expressed in logical
+    /// **line/notch** units (a single standard mouse-wheel detent is `1.0`).
+    /// Positive `delta_y` scrolls **up** (wheel forward / zoom in); positive
+    /// `delta_x` scrolls **right** (horizontal tilt / swipe right). Backends
+    /// normalize native units (Win32 `WHEEL_DELTA = 120`, GTK4 negated `dy`,
+    /// AppKit precise point deltas, DOM wheel `deltaMode`) to this convention.
+    PointerScroll {
+        widget_id: WidgetId,
+        x: f32,
+        y: f32,
+        delta_x: f32,
+        delta_y: f32,
+        ctrl: bool,
+        shift: bool,
+        alt: bool,
+    },
     /// Raw keyboard input on a focusable widget. `key` is the
     /// backend's logical key name for the pressed key and is not layout-
     /// committed text: use [`UiEvent::Char`] for text input.
