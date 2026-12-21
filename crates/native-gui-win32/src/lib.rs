@@ -5215,6 +5215,33 @@ impl Win32Backend {
         self.reflow_from(container_id)
     }
 
+    /// Marks every container from `widget_id`'s parent up to an enclosing
+    /// `Tabs` page as needing reflow so `layout_tab_pages` will re-lay out the
+    /// page after `Ui::compute_layout` writes a descendant size (issue #101).
+    #[cfg(feature = "widgets-containers")]
+    fn mark_enclosing_tab_page_dirty(&mut self, widget_id: WidgetId) {
+        if self.tab_pages.is_empty() {
+            return;
+        }
+        let mut chain = Vec::new();
+        let mut cursor = self.widget_parents.get(&widget_id).copied();
+        let mut hops = 0;
+        while let Some(ancestor) = cursor {
+            chain.push(ancestor);
+            if self.is_tab_page(ancestor) {
+                for id in chain {
+                    self.laid_out_containers.remove(&id);
+                }
+                return;
+            }
+            hops += 1;
+            if hops > 256 {
+                return;
+            }
+            cursor = self.widget_parents.get(&ancestor).copied();
+        }
+    }
+
     /// Re-runs automatic layout from the top-level ancestor of `widget_id`
     /// (covers `add_child`, `show`, explicit overrides, and native resizes).
     fn reflow_from(&mut self, widget_id: WidgetId) -> GuiResult<()> {
@@ -13330,6 +13357,8 @@ impl Backend for Win32Backend {
         #[cfg(feature = "widgets-containers")]
         if widget.kind == WidgetKind::Tabs {
             let _ = self.layout_tab_pages(widget_id);
+        } else if widget.kind != WidgetKind::Window {
+            self.mark_enclosing_tab_page_dirty(widget_id);
         }
         if invalidate_caches {
             self.invalidate_flow_caches(widget_id);
@@ -40356,6 +40385,150 @@ mod tests {
             t_build.as_secs_f64() * 1000.0,
             t_show.as_secs_f64() * 1000.0,
             (t_init + t_build + t_show).as_secs_f64() * 1000.0,
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Issue #101: Children inside `WidgetKind::Tabs` pages must stay within
+    /// the final tab page width/height after `SplitPane` layout.
+    #[test]
+    #[cfg(all(
+        feature = "widgets-containers",
+        feature = "widgets-text",
+        feature = "widgets-choice",
+        feature = "widgets-canvas"
+    ))]
+    fn issue_101_tabs_page_children_fit_within_split_pane_width() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiIssue101TabsOverflow").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 101"))
+            .expect("window");
+        ui.set_size(window, 1280, 720).expect("window size");
+
+        let split = ui
+            .create_with(WidgetKind::SplitPane, |s| s.split_ratio = Some(70))
+            .expect("split");
+        let left = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("left");
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        ui.attach(window, split).expect("attach split");
+        ui.attach(split, left).expect("attach left");
+        ui.attach(split, tabs).expect("attach tabs");
+
+        // Page 0: Transform row
+        let p_transform = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("p_transform");
+        let pos_row = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .expect("pos_row");
+        let lbl_pos = ui.create(WidgetKind::Label, Some("Pos")).expect("lbl_pos");
+        let ex = ui.create(WidgetKind::TextInput, Some("0")).expect("ex");
+        let ey = ui.create(WidgetKind::TextInput, Some("0")).expect("ey");
+        let ez = ui.create(WidgetKind::TextInput, Some("0")).expect("ez");
+        ui.attach(tabs, p_transform).expect("attach p_transform");
+        ui.attach(p_transform, pos_row).expect("attach pos_row");
+        ui.attach(pos_row, lbl_pos).expect("attach lbl_pos");
+        ui.attach(pos_row, ex).expect("attach ex");
+        ui.attach(pos_row, ey).expect("attach ey");
+        ui.attach(pos_row, ez).expect("attach ez");
+
+        // Page 1: UV canvas + controls row
+        let p_uv = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("p_uv");
+        let uv_canvas = ui.create(WidgetKind::Canvas, None).expect("uv_canvas");
+        let uv_row = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .expect("uv_row");
+        let btn_uv = ui.create(WidgetKind::Button, Some("Export")).expect("btn_uv");
+        ui.attach(tabs, p_uv).expect("attach p_uv");
+        ui.attach(p_uv, uv_canvas).expect("attach uv_canvas");
+        ui.attach(p_uv, uv_row).expect("attach uv_row");
+        ui.attach(uv_row, btn_uv).expect("attach btn_uv");
+
+        // Page 2: AI button row with flex_grow buttons
+        let p_ai = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("p_ai");
+        let ai_btn_row = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .expect("ai_btn_row");
+        let btn_3d = ui.create(WidgetKind::Button, Some("Generate 3D")).expect("btn_3d");
+        let btn_pbr = ui.create(WidgetKind::Button, Some("Generate PBR")).expect("btn_pbr");
+        ui.set_flex_grow(btn_3d, 1.0).expect("flex 3d");
+        ui.set_flex_grow(btn_pbr, 1.0).expect("flex pbr");
+        ui.attach(tabs, p_ai).expect("attach p_ai");
+        ui.attach(p_ai, ai_btn_row).expect("attach ai_btn_row");
+        ui.attach(ai_btn_row, btn_3d).expect("attach btn_3d");
+        ui.attach(ai_btn_row, btn_pbr).expect("attach btn_pbr");
+
+        ui.set_tab_items(
+            tabs,
+            &["Transform".to_owned(), "UV".to_owned(), "AI".to_owned()],
+        )
+        .expect("tab items");
+        ui.show(window).expect("show");
+
+        let rect_of = |id: WidgetId| -> (i32, i32, i32, i32) {
+            let hwnd = ui.backend().widgets.get(&id).expect("hwnd").hwnd;
+            let mut r = RECT::default();
+            // SAFETY: live HWND on UI thread.
+            unsafe {
+                let _ = GetWindowRect(hwnd, &mut r);
+            }
+            (r.left, r.top, r.right - r.left, r.bottom - r.top)
+        };
+
+        let tabs_r = rect_of(tabs);
+        let p0_r = rect_of(p_transform);
+        let pos_r = rect_of(pos_row);
+        let ez_r = rect_of(ez);
+        let uv_r = rect_of(uv_canvas);
+        let p_ai_r = rect_of(p_ai);
+        let ai_row_r = rect_of(ai_btn_row);
+        let btn_pbr_r = rect_of(btn_pbr);
+
+        eprintln!(
+            "issue_101 rects:\n  tabs={tabs_r:?}\n  p_transform={p0_r:?} pos_row={pos_r:?} ez={ez_r:?}\n  uv_canvas={uv_r:?}\n  p_ai={p_ai_r:?} ai_btn_row={ai_row_r:?} btn_pbr={btn_pbr_r:?}"
+        );
+
+        assert!(
+            pos_r.2 <= p0_r.2 + 2,
+            "pos_row width ({}) overflows tab page width ({})",
+            pos_r.2,
+            p0_r.2
+        );
+        assert!(
+            uv_r.2 <= p0_r.2 + 2,
+            "uv_canvas width ({}) overflows tab page width ({})",
+            uv_r.2,
+            p0_r.2
+        );
+        assert!(
+            ai_row_r.2 <= p_ai_r.2 + 2,
+            "ai_btn_row width ({}) overflows tab page width ({})",
+            ai_row_r.2,
+            p_ai_r.2
         );
 
         ui.remove(window).ok();
