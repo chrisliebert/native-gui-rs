@@ -310,7 +310,7 @@ fn compute_multi_line_flex_with_scroll(
     children: &[(LayoutNodeId, Style, Size<f32>)],
     content_origin: Point<f32>,
     scroll_main: bool,
-    scroll_cross: bool,
+    _scroll_cross: bool,
 ) -> GuiResult<Vec<(LayoutNodeId, LayoutRect)>> {
     if children.is_empty() {
         return Ok(Vec::new());
@@ -333,7 +333,7 @@ fn compute_multi_line_flex_with_scroll(
             &active,
             content_origin,
             scroll_main,
-            scroll_cross,
+            _scroll_cross,
         )?;
         let mut active_iter = active_placements.into_iter();
         let mut results = Vec::with_capacity(children.len());

@@ -157,6 +157,9 @@ fn run_contract_suite() {
     cocoa_text_input_single_line_scroll_contract(&mut ui);
     cocoa_tabs_pre_attach_labels_and_content_rect_fit_b1748(&mut ui);
     cocoa_scrolling_container_split_and_wrap_label_b1748(&mut ui);
+    cocoa_metal_canvas_opt_in_focus_contract_b1795(&mut ui);
+    cocoa_pointer_scroll_contract_b1794(&mut ui);
+    cocoa_wrap_scroll_and_label_parity_contract_b1793(&mut ui);
     #[cfg(feature = "e2e")]
     cocoa_interactive_event_loop_and_e2e_contract();
 }
@@ -4431,6 +4434,1072 @@ fn cocoa_scrolling_container_split_and_wrap_label_b1748(ui: &mut Ui<MacosBackend
     ui.remove(ewin).unwrap();
 
     eprintln!("PASS Cocoa scrolling container, SplitPane input, and wrapped Label contract");
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_metal_canvas_opt_in_focus_contract_b1795(ui: &mut Ui<MacosBackend>) {
+    use native_gui::ContainerDirection;
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2::{class, Encode, Encoding};
+
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+    // SAFETY: Matches Apple's 64-bit CGPoint ObjC encoding `{CGPoint=dd}`.
+    unsafe impl Encode for CGPoint {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGPoint", &[Encoding::Double, Encoding::Double]);
+    }
+
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    let window = ui
+        .create(WidgetKind::Window, Some("Metal Focus Contract"))
+        .expect("window");
+    ui.set_size(window, 600, 400).expect("window size");
+    let col = ui.create(WidgetKind::Container, None).expect("col");
+    ui.set_container_direction(col, ContainerDirection::Vertical)
+        .expect("dir");
+    ui.attach(window, col).expect("attach col");
+
+    let input = ui
+        .create(WidgetKind::TextInput, Some("abc"))
+        .expect("input");
+    ui.set_size(input, 300, 28).expect("input size");
+    ui.attach(col, input).expect("attach input");
+
+    let canvas = ui
+        .create(WidgetKind::MetalCanvas, None)
+        .expect("metal canvas");
+    ui.set_size(canvas, 400, 250).expect("canvas size");
+    ui.attach(col, canvas).expect("attach canvas");
+    ui.show(window).expect("show window");
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    // 1. Default MetalCanvas refuses focus.
+    assert!(
+        ui.focus(canvas).is_err(),
+        "default MetalCanvas must refuse focus"
+    );
+
+    let handle = ui.metal_canvas_handle(canvas).expect("metal handle");
+    let canvas_view = handle.ns_view as *mut AnyObject;
+    // SAFETY: Live AppKit window and MetalCanvas NSView on the main test thread.
+    unsafe {
+        let win: *mut AnyObject = msg_send![canvas_view, window];
+        assert!(!win.is_null(), "MetalCanvas must belong to window");
+        let win_num: isize = msg_send![win, windowNumber];
+        let accepts_default: Bool = msg_send![canvas_view, acceptsFirstResponder];
+        assert!(
+            !accepts_default.as_bool(),
+            "default MetalCanvas must report acceptsFirstResponder == NO"
+        );
+
+        let local_pt = CGPoint { x: 40.0, y: 40.0 };
+        let win_pt: CGPoint = msg_send![
+            canvas_view,
+            convertPoint: local_pt,
+            toView: std::ptr::null_mut::<AnyObject>()
+        ];
+        let nil_ctx: *mut AnyObject = std::ptr::null_mut();
+        let make_mouse = |event_type: u64| -> *mut AnyObject {
+            msg_send![
+                class!(NSEvent),
+                mouseEventWithType: event_type,
+                location: win_pt,
+                modifierFlags: 0u64,
+                timestamp: 1.0f64,
+                windowNumber: win_num,
+                context: nil_ctx,
+                eventNumber: 1i64,
+                clickCount: 1i64,
+                pressure: 1.0f32
+            ]
+        };
+
+        let left_down = make_mouse(1); // NSEventTypeLeftMouseDown
+        let _: () = msg_send![canvas_view, mouseDown: left_down];
+        let responder: *mut AnyObject = msg_send![win, firstResponder];
+        assert_ne!(
+            responder, canvas_view,
+            "default MetalCanvas must not become firstResponder on click"
+        );
+
+        // 2. Opt in via set_focusable(true), click to focus, and verify single FocusChanged + keys.
+        ui.set_focusable(canvas, true).expect("opt in focusable");
+        let accepts_opt_in: Bool = msg_send![canvas_view, acceptsFirstResponder];
+        assert!(
+            accepts_opt_in.as_bool(),
+            "opted-in MetalCanvas must report acceptsFirstResponder == YES"
+        );
+
+        let _: () = msg_send![canvas_view, mouseDown: left_down];
+        let responder: *mut AnyObject = msg_send![win, firstResponder];
+        assert_eq!(
+            responder, canvas_view,
+            "opted-in MetalCanvas must become firstResponder on left click"
+        );
+        let mut events = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll") {
+            events.push(ev);
+        }
+        assert_eq!(
+            events,
+            vec![UiEvent::FocusChanged {
+                widget_id: canvas,
+                focused: true,
+            }],
+            "click-to-focus must emit exactly one FocusChanged(true)"
+        );
+
+        // KeyDown / KeyUp on the focused canvas must target `canvas`.
+        let key_str: *mut AnyObject =
+            msg_send![class!(NSString), stringWithUTF8String: c"g".as_ptr().cast::<u8>()];
+        let key_down: *mut AnyObject = msg_send![
+            class!(NSEvent),
+            keyEventWithType: 10u64, // NSEventTypeKeyDown
+            location: CGPoint { x: 0.0, y: 0.0 },
+            modifierFlags: 0u64,
+            timestamp: 1.1f64,
+            windowNumber: win_num,
+            context: nil_ctx,
+            characters: key_str,
+            charactersIgnoringModifiers: key_str,
+            isARepeat: Bool::NO,
+            keyCode: 5u16
+        ];
+        let key_up: *mut AnyObject = msg_send![
+            class!(NSEvent),
+            keyEventWithType: 11u64, // NSEventTypeKeyUp
+            location: CGPoint { x: 0.0, y: 0.0 },
+            modifierFlags: 0u64,
+            timestamp: 1.2f64,
+            windowNumber: win_num,
+            context: nil_ctx,
+            characters: key_str,
+            charactersIgnoringModifiers: key_str,
+            isARepeat: Bool::NO,
+            keyCode: 5u16
+        ];
+        let _: () = msg_send![win, sendEvent: key_down];
+        let _: () = msg_send![win, sendEvent: key_up];
+        let mut key_events = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll keys") {
+            key_events.push(ev);
+        }
+        assert_eq!(
+            key_events,
+            vec![
+                UiEvent::KeyDown {
+                    widget_id: canvas,
+                    key: "g".to_owned(),
+                    ctrl: false,
+                    shift: false,
+                    alt: false,
+                },
+                UiEvent::Char {
+                    widget_id: canvas,
+                    text: "g".to_owned(),
+                },
+                UiEvent::KeyUp {
+                    widget_id: canvas,
+                    key: "g".to_owned(),
+                    ctrl: false,
+                    shift: false,
+                    alt: false,
+                },
+            ],
+            "focused MetalCanvas must receive KeyDown/Char/KeyUp"
+        );
+
+        // 3. Programmatic focus transitions must NOT duplicate FocusChanged.
+        ui.focus(input).expect("focus TextInput");
+        let mut to_input = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll to_input") {
+            to_input.push(ev);
+        }
+        assert_eq!(
+            to_input,
+            vec![
+                UiEvent::FocusChanged {
+                    widget_id: canvas,
+                    focused: false,
+                },
+                UiEvent::FocusChanged {
+                    widget_id: input,
+                    focused: true,
+                },
+            ],
+            "programmatic focus MetalCanvas -> TextInput must emit each FocusChanged once"
+        );
+
+        // Typing into TextInput must go to TextInput, not MetalCanvas.
+        let type_str: *mut AnyObject =
+            msg_send![class!(NSString), stringWithUTF8String: c"z".as_ptr().cast::<u8>()];
+        let type_ev: *mut AnyObject = msg_send![
+            class!(NSEvent),
+            keyEventWithType: 10u64,
+            location: CGPoint { x: 0.0, y: 0.0 },
+            modifierFlags: 0u64,
+            timestamp: 1.3f64,
+            windowNumber: win_num,
+            context: nil_ctx,
+            characters: type_str,
+            charactersIgnoringModifiers: type_str,
+            isARepeat: Bool::NO,
+            keyCode: 6u16
+        ];
+        let _: () = msg_send![win, sendEvent: type_ev];
+        let mut text_events = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll text") {
+            text_events.push(ev);
+        }
+        assert!(
+            !text_events.iter().any(|ev| matches!(
+                ev,
+                UiEvent::KeyDown { widget_id, .. } | UiEvent::Char { widget_id, .. }
+                if *widget_id == canvas
+            )),
+            "TextInput typing must not deliver keys to MetalCanvas: {text_events:?}"
+        );
+
+        // Right-click on opted-in MetalCanvas must also focus it.
+        let right_down = make_mouse(3); // NSEventTypeRightMouseDown
+        let _: () = msg_send![canvas_view, rightMouseDown: right_down];
+        let responder: *mut AnyObject = msg_send![win, firstResponder];
+        assert_eq!(
+            responder, canvas_view,
+            "right-click on opted-in MetalCanvas must focus it"
+        );
+        let mut right_focus = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll right focus") {
+            right_focus.push(ev);
+        }
+        assert_eq!(
+            right_focus,
+            vec![UiEvent::FocusChanged {
+                widget_id: canvas,
+                focused: true,
+            }]
+        );
+
+        // Programmatic focus(window) must resign without duplicate FocusChanged(false).
+        ui.focus(window).expect("focus window");
+        let mut to_win = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll to_win") {
+            to_win.push(ev);
+        }
+        assert_eq!(
+            to_win,
+            vec![UiEvent::FocusChanged {
+                widget_id: canvas,
+                focused: false,
+            }],
+            "programmatic focus MetalCanvas -> Window must emit FocusChanged(false) once"
+        );
+
+        // Programmatic focus(canvas) from window must emit FocusChanged(true) for canvas once.
+        ui.focus(canvas).expect("focus MetalCanvas");
+        let mut to_canvas = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll to_canvas") {
+            to_canvas.push(ev);
+        }
+        assert_eq!(
+            to_canvas,
+            vec![
+                UiEvent::FocusChanged {
+                    widget_id: window,
+                    focused: false,
+                },
+                UiEvent::FocusChanged {
+                    widget_id: canvas,
+                    focused: true,
+                },
+            ],
+            "programmatic focus(MetalCanvas) must emit FocusChanged(true) once"
+        );
+        ui.focus(canvas).expect("idempotent focus MetalCanvas");
+        assert_eq!(
+            ui.poll_event().expect("poll idempotent"),
+            None,
+            "repeated focus(MetalCanvas) must not emit FocusChanged"
+        );
+
+        // 4. Opting back out while focused must resign first responder and emit FocusChanged(false).
+        ui.set_focusable(canvas, false).expect("opt out focusable");
+        let accepts_after: Bool = msg_send![canvas_view, acceptsFirstResponder];
+        assert!(
+            !accepts_after.as_bool(),
+            "opted-out MetalCanvas must report acceptsFirstResponder == NO"
+        );
+        let responder_after: *mut AnyObject = msg_send![win, firstResponder];
+        assert_ne!(
+            responder_after, canvas_view,
+            "opting out while focused must resign firstResponder"
+        );
+        let mut opt_out_events = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll opt_out") {
+            opt_out_events.push(ev);
+        }
+        assert_eq!(
+            opt_out_events,
+            vec![UiEvent::FocusChanged {
+                widget_id: canvas,
+                focused: false,
+            }],
+            "opting out while focused must emit FocusChanged(false)"
+        );
+        assert!(
+            ui.focus(canvas).is_err(),
+            "opted-out MetalCanvas must reject focus"
+        );
+    }
+
+    ui.remove(window).expect("remove window");
+    eprintln!("PASS Cocoa MetalCanvas opt-in focus contract (B-1795 / #96)");
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_pointer_scroll_contract_b1794(ui: &mut Ui<MacosBackend>) {
+    use native_gui::ContainerDirection;
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2::{class, Encode, Encoding};
+
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGSize {
+        width: f64,
+        height: f64,
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGRect {
+        origin: CGPoint,
+        size: CGSize,
+    }
+    // SAFETY: Matches Apple's 64-bit CGPoint/CGSize/CGRect ObjC encodings.
+    unsafe impl Encode for CGPoint {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGPoint", &[Encoding::Double, Encoding::Double]);
+    }
+    // SAFETY: Matches Apple's 64-bit CGSize ObjC encoding.
+    unsafe impl Encode for CGSize {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGSize", &[Encoding::Double, Encoding::Double]);
+    }
+    // SAFETY: Matches Apple's 64-bit CGRect ObjC encoding.
+    unsafe impl Encode for CGRect {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGRect", &[CGPoint::ENCODING, CGSize::ENCODING]);
+    }
+
+    #[repr(C)]
+    struct __CGEvent {
+        _private: [u8; 0],
+    }
+    // SAFETY: Matches CoreGraphics opaque `__CGEvent` pointer ObjC encoding `^{__CGEvent=}`.
+    unsafe impl objc2::RefEncode for __CGEvent {
+        const ENCODING_REF: Encoding = Encoding::Pointer(&Encoding::Struct("__CGEvent", &[]));
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGEventCreateScrollWheelEvent2(
+            source: *const std::ffi::c_void,
+            units: u32,
+            wheel_count: u32,
+            wheel1: i32,
+            wheel2: i32,
+            wheel3: i32,
+        ) -> *mut __CGEvent;
+        fn CGEventSetLocation(event: *mut __CGEvent, location: CGPoint);
+        fn CGEventSetFlags(event: *mut __CGEvent, flags: u64);
+        fn CFRelease(cf: *const std::ffi::c_void);
+    }
+
+    const K_CG_SCROLL_UNIT_PIXEL: u32 = 0;
+    const K_CG_SCROLL_UNIT_LINE: u32 = 1;
+    const K_CG_EVENT_FLAG_MASK_SHIFT: u64 = 1 << 17;
+    const K_CG_EVENT_FLAG_MASK_ALTERNATE: u64 = 1 << 19;
+    const K_CG_EVENT_FLAG_MASK_COMMAND: u64 = 1 << 20;
+
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    let window = ui
+        .create(WidgetKind::Window, Some("PointerScroll Contract"))
+        .expect("window");
+    ui.set_size(window, 600, 500).expect("window size");
+    let col = ui.create(WidgetKind::Container, None).expect("col");
+    ui.set_container_direction(col, ContainerDirection::Vertical)
+        .expect("dir");
+    ui.attach(window, col).expect("attach col");
+
+    let canvas = ui.create(WidgetKind::Canvas, None).expect("canvas");
+    ui.set_size(canvas, 400, 200).expect("canvas size");
+    ui.attach(col, canvas).expect("attach canvas");
+
+    let metal = ui.create(WidgetKind::MetalCanvas, None).expect("metal");
+    ui.set_size(metal, 400, 200).expect("metal size");
+    ui.attach(col, metal).expect("attach metal");
+
+    ui.show(window).expect("show window");
+    while ui.poll_event().ok().flatten().is_some() {}
+
+    let metal_handle = ui.metal_canvas_handle(metal).expect("metal handle");
+    let metal_view = metal_handle.ns_view as *mut AnyObject;
+    // SAFETY: Live AppKit window, views, and CoreGraphics scroll events on main thread.
+    unsafe {
+        let win: *mut AnyObject = msg_send![metal_view, window];
+        assert!(!win.is_null(), "MetalCanvas window");
+        let content_view: *mut AnyObject = msg_send![win, contentView];
+        let subviews: *mut AnyObject = msg_send![content_view, subviews];
+        let mut canvas_view: *mut AnyObject = std::ptr::null_mut();
+        unsafe fn find_canvas_view(
+            v: *mut AnyObject,
+            metal: *mut AnyObject,
+            out: &mut *mut AnyObject,
+        ) {
+            let subs: *mut AnyObject = msg_send![v, subviews];
+            let n: usize = msg_send![subs, count];
+            for i in 0..n {
+                let s: *mut AnyObject = msg_send![subs, objectAtIndex: i];
+                let accepts: Bool = msg_send![s, respondsToSelector: objc2::sel!(drawRect:)];
+                let flipped: Bool = msg_send![s, isFlipped];
+                if s != metal && accepts.as_bool() && flipped.as_bool() {
+                    let ivar_ok: Bool = msg_send![
+                        s,
+                        isKindOfClass: objc2::runtime::AnyClass::get(c"NativeGuiCanvasView").unwrap()
+                    ];
+                    if ivar_ok.as_bool() {
+                        *out = s;
+                        return;
+                    }
+                }
+                find_canvas_view(s, metal, out);
+                if !out.is_null() {
+                    return;
+                }
+            }
+        }
+        let _ = subviews;
+        find_canvas_view(content_view, metal_view, &mut canvas_view);
+        assert!(!canvas_view.is_null(), "NativeGuiCanvasView not found");
+
+        let canvas_flipped: Bool = msg_send![canvas_view, isFlipped];
+        let metal_flipped: Bool = msg_send![metal_view, isFlipped];
+        assert!(canvas_flipped.as_bool(), "Canvas must be flipped");
+        assert!(
+            metal_flipped.as_bool(),
+            "MetalCanvas must be flipped so PointerScroll.y matches Canvas"
+        );
+
+        let screens: *mut AnyObject = msg_send![class!(NSScreen), screens];
+        let main_screen: *mut AnyObject = msg_send![screens, objectAtIndex: 0usize];
+        let screen_frame: CGRect = msg_send![main_screen, frame];
+        let screen_h = screen_frame.size.height;
+
+        let make_scroll_event = |view: *mut AnyObject,
+                                 local_pt: CGPoint,
+                                 units: u32,
+                                 wheel1: i32,
+                                 wheel2: i32,
+                                 flags: u64|
+         -> *mut AnyObject {
+            let win_pt: CGPoint = msg_send![
+                view,
+                convertPoint: local_pt,
+                toView: std::ptr::null_mut::<AnyObject>()
+            ];
+            let cg_pt = CGPoint {
+                x: win_pt.x,
+                y: screen_h - win_pt.y,
+            };
+            let cg = CGEventCreateScrollWheelEvent2(std::ptr::null(), units, 2, wheel1, wheel2, 0);
+            assert!(!cg.is_null(), "CGEventCreateScrollWheelEvent2");
+            CGEventSetLocation(cg, cg_pt);
+            if flags != 0 {
+                CGEventSetFlags(cg, flags);
+            }
+            let ns_ev: *mut AnyObject = msg_send![class!(NSEvent), eventWithCGEvent: cg];
+            CFRelease(cg.cast());
+            assert!(!ns_ev.is_null(), "NSEvent eventWithCGEvent:");
+            ns_ev
+        };
+
+        // 1. Discrete line scroll on Canvas near top-left (30, 20): wheel up (+1) & right (-2) with Cmd (ctrl).
+        let ev1 = make_scroll_event(
+            canvas_view,
+            CGPoint { x: 30.0, y: 20.0 },
+            K_CG_SCROLL_UNIT_LINE,
+            1,
+            -2,
+            K_CG_EVENT_FLAG_MASK_COMMAND,
+        );
+        let _: () = msg_send![canvas_view, scrollWheel: ev1];
+        // Shift + vertical wheel down (-1) converts to horizontal scroll right in AppKit.
+        let ev1_shift = make_scroll_event(
+            canvas_view,
+            CGPoint { x: 30.0, y: 20.0 },
+            K_CG_SCROLL_UNIT_LINE,
+            -1,
+            0,
+            K_CG_EVENT_FLAG_MASK_SHIFT,
+        );
+        let _: () = msg_send![canvas_view, scrollWheel: ev1_shift];
+        let mut polled = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll canvas scroll") {
+            polled.push(ev);
+        }
+        assert_eq!(
+            polled.len(),
+            2,
+            "expected 2 Canvas PointerScroll: {polled:?}"
+        );
+        match (&polled[0], &polled[1]) {
+            (
+                UiEvent::PointerScroll {
+                    widget_id: id0,
+                    x: x0,
+                    y: y0,
+                    delta_x: dx0,
+                    delta_y: dy0,
+                    ctrl: c0,
+                    shift: s0,
+                    alt: a0,
+                },
+                UiEvent::PointerScroll {
+                    widget_id: id1,
+                    delta_x: dx1,
+                    delta_y: dy1,
+                    ctrl: c1,
+                    shift: s1,
+                    alt: a1,
+                    ..
+                },
+            ) => {
+                assert_eq!(*id0, canvas);
+                assert_eq!(*id1, canvas);
+                assert!(
+                    (x0 - 30.0).abs() <= 2.0 && (y0 - 20.0).abs() <= 2.0,
+                    "got ({x0}, {y0})"
+                );
+                assert_eq!((*dx0, *dy0), (2.0, 1.0));
+                assert!(
+                    *c0 && !*s0 && !*a0,
+                    "modifiers: ctrl={c0} shift={s0} alt={a0}"
+                );
+                assert_eq!((*dx1, *dy1), (1.0, 0.0));
+                assert!(
+                    !*c1 && *s1 && !*a1,
+                    "shift modifiers: ctrl={c1} shift={s1} alt={a1}"
+                );
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+
+        // 2. Precise trackpad scroll on MetalCanvas near top (35, 25) vs bottom (35, 175).
+        let ev2 = make_scroll_event(
+            metal_view,
+            CGPoint { x: 35.0, y: 25.0 },
+            K_CG_SCROLL_UNIT_PIXEL,
+            -25,
+            15,
+            K_CG_EVENT_FLAG_MASK_ALTERNATE,
+        );
+        let _: () = msg_send![metal_view, scrollWheel: ev2];
+        let ev3 = make_scroll_event(
+            metal_view,
+            CGPoint { x: 35.0, y: 175.0 },
+            K_CG_SCROLL_UNIT_PIXEL,
+            10,
+            0,
+            0,
+        );
+        let _: () = msg_send![metal_view, scrollWheel: ev3];
+        // Zero-delta phase-end event must be ignored.
+        let ev_zero = make_scroll_event(
+            metal_view,
+            CGPoint { x: 35.0, y: 25.0 },
+            K_CG_SCROLL_UNIT_PIXEL,
+            0,
+            0,
+            0,
+        );
+        let _: () = msg_send![metal_view, scrollWheel: ev_zero];
+
+        let mut metal_events = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll metal scroll") {
+            metal_events.push(ev);
+        }
+        assert_eq!(
+            metal_events.len(),
+            2,
+            "zero-delta scroll must be skipped; got {metal_events:?}"
+        );
+        match (metal_events[0].clone(), metal_events[1].clone()) {
+            (
+                UiEvent::PointerScroll {
+                    widget_id: id0,
+                    x: x0,
+                    y: y0,
+                    delta_x: dx0,
+                    delta_y: dy0,
+                    ctrl: c0,
+                    shift: s0,
+                    alt: a0,
+                },
+                UiEvent::PointerScroll {
+                    widget_id: id1,
+                    x: x1,
+                    y: y1,
+                    delta_x: dx1,
+                    delta_y: dy1,
+                    ..
+                },
+            ) => {
+                assert_eq!(id0, metal);
+                assert_eq!(id1, metal);
+                assert!(
+                    (x0 - 35.0).abs() <= 2.0 && (y0 - 25.0).abs() <= 2.0,
+                    "top ({x0}, {y0})"
+                );
+                assert!(
+                    (x1 - 35.0).abs() <= 2.0 && (y1 - 175.0).abs() <= 2.0,
+                    "bottom ({x1}, {y1})"
+                );
+                assert!(y0 < y1, "top-down y expected: y0={y0} y1={y1}");
+                assert_eq!((dx0, dy0), (-1.5, -2.5));
+                assert_eq!((dx1, dy1), (0.0, 1.0));
+                assert!(!c0 && !s0 && a0, "expected alt=true only");
+            }
+            other => panic!("unexpected events: {other:?}"),
+        }
+    }
+
+    ui.remove(window).expect("remove window");
+    eprintln!("PASS Cocoa PointerScroll contract on Canvas and MetalCanvas (B-1794 / #95)");
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_wrap_scroll_and_label_parity_contract_b1793(ui: &mut Ui<MacosBackend>) {
+    use native_gui::{ContainerDirection, ContainerWrap, LabelWrap};
+    use objc2::class;
+    use objc2::runtime::AnyObject;
+
+    // 1. Imperative auto-flow ContainerWrap::Wrap and WrapReverse grow container cross-axis & shift siblings.
+    for wrap_mode in [ContainerWrap::Wrap, ContainerWrap::WrapReverse] {
+        let win = ui
+            .create(WidgetKind::Window, Some("Imperative Wrap"))
+            .unwrap();
+        ui.set_size(win, 420, 360).unwrap();
+        let root = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .unwrap();
+        ui.set_container_padding(root, 12).unwrap();
+        ui.set_container_gap(root, 8).unwrap();
+        ui.attach(win, root).unwrap();
+
+        let bar = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(bar, ContainerDirection::Horizontal)
+            .unwrap();
+        ui.set_container_wrap(bar, wrap_mode).unwrap();
+        ui.set_container_padding(bar, 6).unwrap();
+        ui.set_container_gap(bar, 8).unwrap();
+        ui.attach(root, bar).unwrap();
+
+        let mut btns = Vec::new();
+        for i in 0..5 {
+            let b = ui
+                .create(WidgetKind::Button, Some(&format!("Action {i}")))
+                .unwrap();
+            ui.set_size(b, 110, 32).unwrap();
+            ui.attach(bar, b).unwrap();
+            btns.push(b);
+        }
+
+        let below = ui.create(WidgetKind::Button, Some("Below")).unwrap();
+        ui.attach(root, below).unwrap();
+        ui.show(win).unwrap();
+
+        let (_, bar_y, bar_w, bar_h) = ui.backend().native_frame(bar).unwrap();
+        let (_, below_y, _, _) = ui.backend().native_frame(below).unwrap();
+        let (_, b0_y, _, b0_h) = ui.backend().native_frame(btns[0]).unwrap();
+        let (_, b4_y, _, b4_h) = ui.backend().native_frame(btns[4]).unwrap();
+        assert!(bar_w <= 420, "bar width {bar_w}");
+        assert!(
+            (76..=110).contains(&bar_h),
+            "{wrap_mode:?} bar must size to 2 wrapped lines (76..=110), got {bar_h}"
+        );
+        if wrap_mode == ContainerWrap::Wrap {
+            assert!(b4_y >= b0_y + b0_h, "Wrap line 2 below line 1");
+        } else {
+            assert!(b0_y >= b4_y + b4_h, "WrapReverse line 0 below line 1");
+        }
+        assert!(
+            b0_y >= 0 && b0_y + b0_h <= bar_h && b4_y >= 0 && b4_y + b4_h <= bar_h,
+            "wrapped buttons must stay inside bar ({bar_h}): b0=({b0_y},{b0_h}) b4=({b4_y},{b4_h})"
+        );
+        assert!(
+            below_y >= bar_y + bar_h,
+            "sibling below ({below_y}) must not overlap {wrap_mode:?} bar ({bar_y}+{bar_h})"
+        );
+        ui.remove(win).unwrap();
+    }
+
+    // 2. Runtime set_label_wrap in imperative auto-flow wraps and shifts sibling below.
+    {
+        let win = ui
+            .create(WidgetKind::Window, Some("Runtime LabelWrap"))
+            .unwrap();
+        ui.set_size(win, 240, 300).unwrap();
+        let root = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .unwrap();
+        ui.set_container_padding(root, 12).unwrap();
+        ui.set_container_gap(root, 8).unwrap();
+        ui.attach(win, root).unwrap();
+
+        let lbl = ui
+            .create(
+                WidgetKind::Label,
+                Some("A long label string that must wrap onto multiple lines when wrapping is enabled at runtime."),
+            )
+            .unwrap();
+        ui.attach(root, lbl).unwrap();
+        let sib = ui.create(WidgetKind::Button, Some("After")).unwrap();
+        ui.attach(root, sib).unwrap();
+
+        let (_, _, _, h_before) = ui.backend().native_frame(lbl).unwrap();
+        ui.set_label_wrap(lbl, LabelWrap::Word).unwrap();
+        let (_, lbl_y, _, h_after) = ui.backend().native_frame(lbl).unwrap();
+        let (_, sib_y, _, _) = ui.backend().native_frame(sib).unwrap();
+        assert!(
+            h_after > h_before + 10,
+            "set_label_wrap(Word) must grow label height: before={h_before} after={h_after}"
+        );
+        assert!(
+            sib_y >= lbl_y + h_after,
+            "sibling ({sib_y}) must shift below wrapped label ({lbl_y}+{h_after})"
+        );
+        ui.remove(win).unwrap();
+    }
+
+    // 3. Issue #94 repro: Wrap toolbar + runtime set_text, nested scroll -> form -> row, wrapped footer, legacy scrollbar.
+    {
+        while ui.poll_event().ok().flatten().is_some() {}
+        let win = ui
+            .create(WidgetKind::Window, Some("Issue 94 Repro"))
+            .unwrap();
+        ui.set_size(win, 720, 520).unwrap();
+        let root = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .unwrap();
+        ui.set_container_padding(root, 12).unwrap();
+        ui.set_container_gap(root, 6).unwrap();
+        ui.attach(win, root).unwrap();
+
+        let toolbar = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .unwrap();
+        ui.set_container_wrap(toolbar, ContainerWrap::Wrap).unwrap();
+        ui.set_min_size(toolbar, 0, 40).unwrap();
+        ui.set_container_padding(toolbar, 6).unwrap();
+        ui.set_container_gap(toolbar, 8).unwrap();
+        ui.attach(root, toolbar).unwrap();
+
+        let tag = ui.create(WidgetKind::Label, Some("TAG")).unwrap();
+        let mode = ui.create_combo_box(&["Preset One", "Preset Two"]).unwrap();
+        let search = ui.create(WidgetKind::TextInput, None).unwrap();
+        ui.set_min_size(search, 280, 32).unwrap();
+        ui.set_flex_grow(search, 1.0).unwrap();
+        let status = ui.create(WidgetKind::Label, Some("OK")).unwrap();
+        ui.attach(toolbar, tag).unwrap();
+        ui.attach(toolbar, mode).unwrap();
+        ui.attach(toolbar, search).unwrap();
+        ui.attach(toolbar, status).unwrap();
+
+        let body = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .unwrap();
+        ui.set_flex_grow(body, 1.0).unwrap();
+        ui.set_container_gap(body, 8).unwrap();
+        ui.attach(root, body).unwrap();
+
+        let scroll = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .unwrap();
+        ui.set_container_scroll(scroll, true, false).unwrap();
+        ui.set_flex_grow(scroll, 1.0).unwrap();
+        ui.attach(body, scroll).unwrap();
+
+        let form = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .unwrap();
+        ui.set_container_gap(form, 8).unwrap();
+        ui.attach(scroll, form).unwrap();
+
+        let mut rows = Vec::new();
+        let mut inputs = Vec::new();
+        for i in 0..12 {
+            let row = ui
+                .create_with(WidgetKind::Container, |s| {
+                    s.container_direction = Some(ContainerDirection::Horizontal);
+                })
+                .unwrap();
+            ui.set_container_gap(row, 8).unwrap();
+            let lbl = ui
+                .create(WidgetKind::Label, Some(&format!("Field {i}")))
+                .unwrap();
+            let ctrl = if i % 2 == 0 {
+                ui.create_combo_box(&["Alpha", "Beta", "Gamma"]).unwrap()
+            } else {
+                ui.create(WidgetKind::TextInput, Some("value")).unwrap()
+            };
+            ui.attach(row, lbl).unwrap();
+            ui.attach(row, ctrl).unwrap();
+            ui.attach(form, row).unwrap();
+            rows.push(row);
+            inputs.push(ctrl);
+        }
+
+        let footer = ui
+            .create(
+                WidgetKind::Label,
+                Some("Wrapped footer notice line one that wraps cleanly across the narrow window.\nSecond line with descenders gjpqy stays unclipped."),
+            )
+            .unwrap();
+        ui.set_label_wrap(footer, LabelWrap::Word).unwrap();
+        ui.attach(body, footer).unwrap();
+
+        let actions = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .unwrap();
+        ui.set_container_gap(actions, 8).unwrap();
+        let cancel = ui.create(WidgetKind::Button, Some("Cancel")).unwrap();
+        let ok = ui.create(WidgetKind::Button, Some("OK")).unwrap();
+        ui.attach(actions, cancel).unwrap();
+        ui.attach(actions, ok).unwrap();
+        ui.attach(body, actions).unwrap();
+
+        ui.show(win).unwrap();
+
+        // Update status text after show so toolbar wraps onto 2 lines via flush_layout_roots.
+        ui.set_text(
+            status,
+            "Status updated with a long message that wraps toolbar onto a second line",
+        )
+        .unwrap();
+        while ui.poll_event().ok().flatten().is_some() {}
+
+        let (_, tb_y, tb_w, tb_h) = ui.backend().native_frame(toolbar).unwrap();
+        let (_, body_y, _, body_h) = ui.backend().native_frame(body).unwrap();
+        assert!(
+            tb_h >= 60,
+            "toolbar must wrap to >=60pt after set_text, got {tb_h} (w={tb_w})"
+        );
+        assert!(
+            body_y >= tb_y + tb_h,
+            "body ({body_y}) must not overlap wrapped toolbar ({tb_y}+{tb_h})"
+        );
+
+        let (_, scroll_y, scroll_w, scroll_h) = ui.backend().native_frame(scroll).unwrap();
+        let (_, form_y, form_w, form_h) = ui.backend().native_frame(form).unwrap();
+        assert!(
+            form_w <= scroll_w && form_w >= scroll_w - 24,
+            "form width {form_w} should match scroll width {scroll_w}"
+        );
+        assert!(
+            form_h > scroll_h,
+            "12 rows inside scroll must overflow viewport ({form_h} > {scroll_h})"
+        );
+        assert_eq!(form_y, 0);
+        for i in 0..rows.len() {
+            let (_, ry, _, rh) = ui.backend().native_frame(rows[i]).unwrap();
+            let (_, _, _, ih) = ui.backend().native_frame(inputs[i]).unwrap();
+            assert!(ih >= 24, "row {i} input/combo crushed to {ih}pt");
+            assert!(rh >= 24, "row {i} crushed to {rh}pt");
+            if i + 1 < rows.len() {
+                let (_, next_y, _, _) = ui.backend().native_frame(rows[i + 1]).unwrap();
+                assert!(
+                    next_y >= ry + rh,
+                    "row {} ({next_y}) overlaps row {i} ({ry}+{rh})",
+                    i + 1
+                );
+            }
+        }
+
+        let (_, footer_y, _, footer_h) = ui.backend().native_frame(footer).unwrap();
+        let (_, actions_y, _, actions_h) = ui.backend().native_frame(actions).unwrap();
+        assert!(
+            footer_h >= 32,
+            "wrapped 2-line footer must not clip to 1 line (20pt): {footer_h}"
+        );
+        assert!(
+            footer_y >= scroll_y + scroll_h,
+            "footer ({footer_y}) overlaps scroll ({scroll_y}+{scroll_h})"
+        );
+        assert!(
+            actions_y >= footer_y + footer_h,
+            "actions ({actions_y}) overlap footer ({footer_y}+{footer_h})"
+        );
+        assert!(
+            actions_y + actions_h <= body_h + 2,
+            "actions ({actions_y}+{actions_h}) pushed past body ({body_h})"
+        );
+
+        // Simulate System Settings "Show scroll bars: Always" (NSScrollerStyleLegacy = 0)
+        // on the scroll container and verify reflow keeps form within narrowed contentSize.
+        #[repr(C)]
+        #[derive(Copy, Clone, Debug)]
+        struct CGSize {
+            width: f64,
+            height: f64,
+        }
+        // SAFETY: Matches Apple's 64-bit CGSize ObjC encoding `{CGSize=dd}`.
+        unsafe impl objc2::Encode for CGSize {
+            const ENCODING: objc2::Encoding = objc2::Encoding::Struct(
+                "CGSize",
+                &[objc2::Encoding::Double, objc2::Encoding::Double],
+            );
+        }
+        // SAFETY: `contentView` contains the NSScrollView wrapping `form`'s documentView.
+        unsafe {
+            let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+            let wins: *mut AnyObject = msg_send![app, windows];
+            let count: usize = msg_send![wins, count];
+            let mut target_win: *mut AnyObject = std::ptr::null_mut();
+            for i in 0..count {
+                let w: *mut AnyObject = msg_send![wins, objectAtIndex: i];
+                let t: *mut AnyObject = msg_send![w, title];
+                if nsstring_to_string(t) == "Issue 94 Repro" {
+                    target_win = w;
+                    break;
+                }
+            }
+            assert!(!target_win.is_null(), "Issue 94 Repro window missing");
+            let cv: *mut AnyObject = msg_send![target_win, contentView];
+            unsafe fn find_scroll_view(v: *mut AnyObject) -> *mut AnyObject {
+                let is_sv: objc2::runtime::Bool = msg_send![v, isKindOfClass: class!(NSScrollView)];
+                if is_sv.as_bool() {
+                    return v;
+                }
+                let subs: *mut AnyObject = msg_send![v, subviews];
+                let n: usize = msg_send![subs, count];
+                for i in 0..n {
+                    let hit = find_scroll_view(msg_send![subs, objectAtIndex: i]);
+                    if !hit.is_null() {
+                        return hit;
+                    }
+                }
+                std::ptr::null_mut()
+            }
+            let sv = find_scroll_view(cv);
+            assert!(!sv.is_null(), "NSScrollView missing");
+            let _: () = msg_send![sv, setScrollerStyle: 0i64]; // NSScrollerStyleLegacy
+            let _: () = msg_send![sv, tile];
+        }
+        ui.compute_layout(win, 722.0, 520.0).unwrap();
+        let (_, _, legacy_scroll_w, _) = ui.backend().native_frame(scroll).unwrap();
+        let (_, _, legacy_form_w, _) = ui.backend().native_frame(form).unwrap();
+        let (_, _, legacy_row0_w, _) = ui.backend().native_frame(rows[0]).unwrap();
+        let legacy_content_w: i32 = unsafe {
+            let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+            let wins: *mut AnyObject = msg_send![app, windows];
+            let count: usize = msg_send![wins, count];
+            let mut target_win: *mut AnyObject = std::ptr::null_mut();
+            for i in 0..count {
+                let w: *mut AnyObject = msg_send![wins, objectAtIndex: i];
+                let t: *mut AnyObject = msg_send![w, title];
+                if nsstring_to_string(t) == "Issue 94 Repro" {
+                    target_win = w;
+                    break;
+                }
+            }
+            let cv: *mut AnyObject = msg_send![target_win, contentView];
+            unsafe fn find_sv(v: *mut AnyObject) -> *mut AnyObject {
+                let is_sv: objc2::runtime::Bool = msg_send![v, isKindOfClass: class!(NSScrollView)];
+                if is_sv.as_bool() {
+                    return v;
+                }
+                let subs: *mut AnyObject = msg_send![v, subviews];
+                let n: usize = msg_send![subs, count];
+                for i in 0..n {
+                    let hit = find_sv(msg_send![subs, objectAtIndex: i]);
+                    if !hit.is_null() {
+                        return hit;
+                    }
+                }
+                std::ptr::null_mut()
+            }
+            let sv = find_sv(cv);
+            let content_sz: CGSize = msg_send![sv, contentSize];
+            content_sz.width.round() as i32
+        };
+        assert!(
+            legacy_content_w < legacy_scroll_w,
+            "Legacy scroller must narrow contentSize ({legacy_content_w} < {legacy_scroll_w})"
+        );
+        assert!(
+            legacy_form_w <= legacy_content_w && legacy_row0_w <= legacy_content_w,
+            "form ({legacy_form_w}) and row0 ({legacy_row0_w}) must fit inside legacy NSScrollView contentSize ({legacy_content_w})"
+        );
+        ui.remove(win).unwrap();
+    }
+
+    // 4. SplitPane + set_text does not clobber explicit/laid-out SplitPane frames.
+    {
+        let win = ui
+            .create(WidgetKind::Window, Some("Split SetText"))
+            .unwrap();
+        ui.set_size(win, 700, 400).unwrap();
+        let split = ui
+            .create_with(WidgetKind::SplitPane, |s| s.split_ratio = Some(30))
+            .unwrap();
+        ui.set_container_direction(split, ContainerDirection::Horizontal)
+            .unwrap();
+        ui.attach(win, split).unwrap();
+        let left = ui.create(WidgetKind::Container, None).unwrap();
+        let right = ui.create(WidgetKind::Container, None).unwrap();
+        ui.attach(split, left).unwrap();
+        ui.attach(split, right).unwrap();
+        let lbl = ui.create(WidgetKind::Label, Some("Short")).unwrap();
+        ui.attach(left, lbl).unwrap();
+        ui.show(win).unwrap();
+
+        let left_before = ui.backend().native_frame(left).unwrap();
+        let right_before = ui.backend().native_frame(right).unwrap();
+        ui.set_text(
+            lbl,
+            "A much longer sidebar label that must not clobber SplitPane",
+        )
+        .unwrap();
+        assert_eq!(ui.backend().native_frame(left), Some(left_before));
+        assert_eq!(ui.backend().native_frame(right), Some(right_before));
+        ui.remove(win).unwrap();
+    }
+
+    eprintln!("PASS Cocoa wrap, scroll->form->row, and label parity contract (B-1793 / #94 / #90)");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

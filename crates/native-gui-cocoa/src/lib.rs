@@ -731,6 +731,7 @@ fn apply_min_floors(flow: &mut [FlowChild]) {
 /// when they are containers/collections without an explicit size, shrink
 /// proportionally when they overflow, and a lone growable child fills the
 /// parent.
+#[cfg(test)]
 fn plan_flow(
     children: &[FlowChild],
     params: FlowParams,
@@ -859,8 +860,11 @@ fn plan_flow_with_wrap(
         let mut cursor_x = padding;
         let mut cursor_y = top;
         let mut line_cross = 0;
-        let max_main = inner.map(|(w, h)| if horizontal { w } else { h }).unwrap_or(0);
-        let mut lines: Vec<(Vec<(WidgetId, i32, i32, i32, i32)>, i32)> = Vec::new();
+        let max_main = inner
+            .map(|(w, h)| if horizontal { w } else { h })
+            .unwrap_or(0);
+        type WrapLine = (Vec<(WidgetId, i32, i32, i32, i32)>, i32);
+        let mut lines: Vec<WrapLine> = Vec::new();
         let mut cur_line: Vec<(WidgetId, i32, i32, i32, i32)> = Vec::new();
         for child in &flow {
             if max_main > 0 {
@@ -890,24 +894,42 @@ fn plan_flow_with_wrap(
         if !cur_line.is_empty() {
             lines.push((cur_line, line_cross));
         }
-        let total_cross: i32 = lines.iter().map(|(_, c)| *c).sum::<i32>()
-            + gap * (lines.len() as i32 - 1).max(0);
+        let total_cross: i32 =
+            lines.iter().map(|(_, c)| *c).sum::<i32>() + gap * (lines.len() as i32 - 1).max(0);
         if wrap == ContainerWrap::WrapReverse {
             let mut cross_cursor = if horizontal { top } else { padding };
             let span = if horizontal {
-                inner.map(|(_, h)| h).unwrap_or(total_cross).max(total_cross)
+                inner
+                    .map(|(_, h)| h)
+                    .unwrap_or(total_cross)
+                    .max(total_cross)
             } else {
-                inner.map(|(w, _)| w).unwrap_or(total_cross).max(total_cross)
+                inner
+                    .map(|(w, _)| w)
+                    .unwrap_or(total_cross)
+                    .max(total_cross)
             };
             for (items, lc) in lines {
                 let line_pos = (if horizontal { top } else { padding }) + span
                     - (cross_cursor - if horizontal { top } else { padding })
                     - lc;
                 for (id, x, y, w, h) in items {
-                    let (fx, fy) = if horizontal { (x, line_pos) } else { (line_pos, y) };
+                    let (fx, fy) = if horizontal {
+                        (x, line_pos)
+                    } else {
+                        (line_pos, y)
+                    };
                     content_width = content_width.max(fx + w);
                     content_height = content_height.max(fy + h);
-                    placements.push((id, Frame { x: fx, y: fy, width: w, height: h }));
+                    placements.push((
+                        id,
+                        Frame {
+                            x: fx,
+                            y: fy,
+                            width: w,
+                            height: h,
+                        },
+                    ));
                 }
                 cross_cursor += lc + gap;
             }
@@ -916,7 +938,15 @@ fn plan_flow_with_wrap(
                 for (id, x, y, w, h) in items {
                     content_width = content_width.max(x + w);
                     content_height = content_height.max(y + h);
-                    placements.push((id, Frame { x, y, width: w, height: h }));
+                    placements.push((
+                        id,
+                        Frame {
+                            x,
+                            y,
+                            width: w,
+                            height: h,
+                        },
+                    ));
                 }
             }
         }
@@ -1168,6 +1198,32 @@ fn without_selection_echo<R>(apply: impl FnOnce() -> R) -> R {
 /// Whether a programmatic table selection change is in progress.
 fn selection_echo_suppressed() -> bool {
     SELECTION_ECHO_SUPPRESSED.with(|depth| depth.get() > 0)
+}
+
+#[cfg(feature = "widgets-canvas")]
+thread_local! {
+    /// Depth of programmatic `MacosBackend::set_focus` transitions in progress;
+    /// prevents `metal_canvas_{become,resign}_first_responder` from duplicating
+    /// `FocusChanged` events already emitted by `set_focus`.
+    static FOCUS_BRIDGE_SUPPRESSED: Cell<u32> = const { Cell::new(0) };
+}
+
+#[cfg(feature = "widgets-canvas")]
+fn without_focus_bridge_echo<R>(apply: impl FnOnce() -> R) -> R {
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            FOCUS_BRIDGE_SUPPRESSED.with(|depth| depth.set(depth.get().saturating_sub(1)));
+        }
+    }
+    FOCUS_BRIDGE_SUPPRESSED.with(|depth| depth.set(depth.get() + 1));
+    let _guard = Guard;
+    apply()
+}
+
+#[cfg(feature = "widgets-canvas")]
+fn focus_bridge_suppressed() -> bool {
+    FOCUS_BRIDGE_SUPPRESSED.with(|depth| depth.get() > 0)
 }
 
 thread_local! {
@@ -3436,23 +3492,35 @@ unsafe extern "C-unwind" fn canvas_pointer_input(this: id, command: Sel, event: 
 /// Normalizes AppKit `NSEvent` scrolling deltas to logical line/notch units.
 /// Precise (trackpad/pixel) deltas are scaled by 10 points per line; discrete
 /// wheel deltas are already in line units.
+///
+/// AppKit's `scrollingDeltaX` is negative for rightwards scrolling and positive
+/// for leftwards scrolling, whereas `UiEvent::PointerScroll` defines positive
+/// `delta_x` as scrolling right (matching Win32, GTK4, and Web), so `dx` is
+/// negated. AppKit already applies the user's macOS Natural Scrolling setting to
+/// `scrollingDeltaX`/`scrollingDeltaY`, so `dy` keeps AppKit's sign (+ = up).
 #[cfg(feature = "widgets-canvas")]
 fn cocoa_scroll_deltas(dx: f64, dy: f64, precise: bool) -> (f32, f32) {
     let scale = if precise { 10.0 } else { 1.0 };
-    ((dx / scale) as f32, (dy / scale) as f32)
+    let delta_x = if dx == 0.0 { 0.0 } else { (-dx / scale) as f32 };
+    let delta_y = if dy == 0.0 { 0.0 } else { (dy / scale) as f32 };
+    (delta_x, delta_y)
 }
 
 #[cfg(feature = "widgets-canvas")]
 unsafe extern "C-unwind" fn canvas_scroll_wheel(this: id, _cmd: Sel, event: id) {
     // SAFETY: AppKit invokes `scrollWheel:` on the main thread with live view and event objects.
     unsafe {
-        let widget_id = WidgetId(*this.get_ivar("nativeGuiWidgetId"));
-        let window_point: NSPoint = msg_send![event, locationInWindow];
-        let point: NSPoint = msg_send![this, convertPoint: window_point, fromView: nil];
         let dx: f64 = msg_send![event, scrollingDeltaX];
         let dy: f64 = msg_send![event, scrollingDeltaY];
         let precise: BOOL = msg_send![event, hasPreciseScrollingDeltas];
         let (delta_x, delta_y) = cocoa_scroll_deltas(dx, dy, precise == YES);
+        // AppKit sends zero-delta `scrollWheel:` events on phase end/cancel; skip them.
+        if delta_x == 0.0 && delta_y == 0.0 {
+            return;
+        }
+        let widget_id = WidgetId(*this.get_ivar("nativeGuiWidgetId"));
+        let window_point: NSPoint = msg_send![event, locationInWindow];
+        let point: NSPoint = msg_send![this, convertPoint: window_point, fromView: nil];
         let (ctrl, shift, alt) = event_modifiers(event);
         push_bridged_event(UiEvent::PointerScroll {
             widget_id,
@@ -3484,7 +3552,7 @@ unsafe extern "C-unwind" fn metal_canvas_become_first_responder(this: id, _cmd: 
     // SAFETY: AppKit invokes responder transitions on the main thread with the view alive.
     unsafe {
         let ok: BOOL = msg_send![super(this, class!(NSView)), becomeFirstResponder];
-        if ok == YES {
+        if ok == YES && !focus_bridge_suppressed() {
             let widget_id = WidgetId(*this.get_ivar("nativeGuiWidgetId"));
             push_bridged_event(UiEvent::FocusChanged {
                 widget_id,
@@ -3500,7 +3568,7 @@ unsafe extern "C-unwind" fn metal_canvas_resign_first_responder(this: id, _cmd: 
     // SAFETY: AppKit invokes responder transitions on the main thread with the view alive.
     unsafe {
         let ok: BOOL = msg_send![super(this, class!(NSView)), resignFirstResponder];
-        if ok == YES {
+        if ok == YES && !focus_bridge_suppressed() {
             let widget_id = WidgetId(*this.get_ivar("nativeGuiWidgetId"));
             push_bridged_event(UiEvent::FocusChanged {
                 widget_id,
@@ -3512,14 +3580,21 @@ unsafe extern "C-unwind" fn metal_canvas_resign_first_responder(this: id, _cmd: 
 }
 
 #[cfg(feature = "widgets-canvas")]
-unsafe extern "C-unwind" fn metal_canvas_mouse_down(this: id, _cmd: Sel, event: id) {
-    // SAFETY: Registered on `NativeGuiMetalCanvasView`; AppKit calls `mouseDown:` on the main thread.
+unsafe extern "C-unwind" fn metal_canvas_mouse_down(this: id, cmd: Sel, event: id) {
+    // SAFETY: Registered on `NativeGuiMetalCanvasView`; AppKit calls mouse-down handlers on the main thread.
     unsafe {
         if *this.get_ivar::<u8>("nativeGuiFocusable") != 0 {
             let window: id = msg_send![this, window];
             if window != nil {
-                let _: BOOL = msg_send![window, makeFirstResponder: this];
+                let current: id = msg_send![window, firstResponder];
+                if current != this {
+                    let _: BOOL = msg_send![window, makeFirstResponder: this];
+                }
             }
+        } else if cmd == sel!(rightMouseDown:) {
+            let _: () = msg_send![super(this, class!(NSView)), rightMouseDown: event];
+        } else if cmd == sel!(otherMouseDown:) {
+            let _: () = msg_send![super(this, class!(NSView)), otherMouseDown: event];
         } else {
             let _: () = msg_send![super(this, class!(NSView)), mouseDown: event];
         }
@@ -3538,6 +3613,10 @@ fn metal_canvas_view_class() -> &'static Class {
     // SAFETY: AppKit stays on the main thread; selector ABIs match each registered callback.
     unsafe {
         decl.add_method(
+            sel!(isFlipped),
+            canvas_is_flipped as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
+        );
+        decl.add_method(
             sel!(acceptsFirstResponder),
             metal_canvas_accepts_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
         );
@@ -3551,6 +3630,14 @@ fn metal_canvas_view_class() -> &'static Class {
         );
         decl.add_method(
             sel!(mouseDown:),
+            metal_canvas_mouse_down as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(rightMouseDown:),
+            metal_canvas_mouse_down as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(otherMouseDown:),
             metal_canvas_mouse_down as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
@@ -9825,6 +9912,46 @@ impl MacosBackend {
                     // A separator in a row is a vertical rule.
                     let (w, h) = self.preferred_size(child);
                     (h, w)
+                } else if !horizontal
+                    && entry.kind == WidgetKind::Label
+                    && !self.explicit_sizes.contains_key(&child)
+                {
+                    let (pref_w, pref_h) = self.preferred_size(child);
+                    let padding = self
+                        .container_paddings
+                        .get(&parent)
+                        .copied()
+                        .unwrap_or(0)
+                        .max(0);
+                    let inner_w = self
+                        .flow_available(parent)
+                        .map(|(w, _)| (w - 2 * padding).max(1));
+                    // SAFETY: AppKit stays on the main thread; entry.view is a live NSTextField Label.
+                    let wrapped = unsafe {
+                        let cell: id = msg_send![entry.view, cell];
+                        let wraps: BOOL = if cell != nil {
+                            msg_send![cell, wraps]
+                        } else {
+                            NO
+                        };
+                        if wraps == YES {
+                            inner_w.map(|avail_w| {
+                                let bounds = NSRect::new(
+                                    NSPoint::new(0.0, 0.0),
+                                    NSSize::new(f64::from(avail_w), 10000.0),
+                                );
+                                let fitted: NSSize = msg_send![cell, cellSizeForBounds: bounds];
+                                let default_h = default_size(WidgetKind::Label).1;
+                                (
+                                    (fitted.width.ceil() as i32).clamp(1, avail_w),
+                                    default_h.max(fitted.height.ceil() as i32),
+                                )
+                            })
+                        } else {
+                            None
+                        }
+                    };
+                    wrapped.unwrap_or((pref_w, pref_h))
                 } else {
                     self.preferred_size(child)
                 };
@@ -9897,7 +10024,19 @@ impl MacosBackend {
             if children.is_empty() {
                 return (0, 0);
             }
-            let (_, (width, height)) = plan_flow(&children, self.flow_params(widget_id), None);
+            let wrap = self
+                .container_wraps
+                .get(&widget_id)
+                .copied()
+                .unwrap_or(ContainerWrap::NoWrap);
+            let available = if matches!(wrap, ContainerWrap::Wrap | ContainerWrap::WrapReverse) {
+                self.flow_available(widget_id)
+                    .filter(|&(w, h)| w > 1 && h > 1)
+            } else {
+                None
+            };
+            let (_, (width, height)) =
+                plan_flow_with_wrap(&children, self.flow_params(widget_id), wrap, available);
             return (width.max(1), height.max(1));
         }
         self.leaf_size(entry)
@@ -9980,9 +10119,10 @@ impl MacosBackend {
 
     /// Lays out `parent`'s flow children inside its current box and
     /// re-applies every child frame (anchored children keep theirs).
-    fn reflow_children(&mut self, parent: WidgetId) {
+    /// Returns `true` if a wrapping container's cross-axis extent changed.
+    fn reflow_children(&mut self, parent: WidgetId) -> bool {
         let Some(available) = self.flow_available(parent) else {
-            return;
+            return false;
         };
         let children = self.flow_children(parent);
         let wrap = self
@@ -9990,8 +10130,9 @@ impl MacosBackend {
             .get(&parent)
             .copied()
             .unwrap_or(ContainerWrap::NoWrap);
-        let (placements, _) =
-            plan_flow_with_wrap(&children, self.flow_params(parent), wrap, Some(available));
+        let params = self.flow_params(parent);
+        let (placements, content_size) =
+            plan_flow_with_wrap(&children, params, wrap, Some(available));
         for (child, frame) in placements {
             if let Some(entry) = self.widgets.get_mut(&child) {
                 entry.frame = frame;
@@ -10011,6 +10152,21 @@ impl MacosBackend {
             self.apply_frame_inner(child.id, false);
         }
         if self.update_scroll_document_size(parent) {
+            if let Some(new_available) = self.flow_available(parent) {
+                if new_available != available {
+                    let (replacements, _) =
+                        plan_flow_with_wrap(&children, params, wrap, Some(new_available));
+                    for (child, frame) in replacements {
+                        if let Some(entry) = self.widgets.get_mut(&child) {
+                            entry.frame = frame;
+                        }
+                    }
+                    for child in &children {
+                        self.apply_frame_inner(child.id, false);
+                    }
+                    let _ = self.update_scroll_document_size(parent);
+                }
+            }
             // Unflipped `NSView` documents measure child `origin.y` from the
             // bottom edge of `documentView`, so growing or shrinking the
             // document shifts every child's flipped coordinate.
@@ -10018,6 +10174,37 @@ impl MacosBackend {
                 self.apply_frame_inner(child.id, false);
             }
         }
+        let mut wrapped_cross_changed = false;
+        let can_resize_wrap_cross =
+            matches!(wrap, ContainerWrap::Wrap | ContainerWrap::WrapReverse)
+                && !self.explicit_sizes.contains_key(&parent)
+                && !self.layout_managed.contains(&parent)
+                && self
+                    .widgets
+                    .get(&parent)
+                    .is_some_and(|e| e.kind != WidgetKind::Window && e.scroll_view.is_none());
+        if can_resize_wrap_cross {
+            let floor = self.min_sizes.get(&parent).copied().unwrap_or((0, 0));
+            if let Some(entry) = self.widgets.get_mut(&parent) {
+                if params.horizontal {
+                    let target_h = content_size.1.max(floor.1).max(1);
+                    if entry.frame.height != target_h {
+                        entry.frame.height = target_h;
+                        wrapped_cross_changed = true;
+                    }
+                } else {
+                    let target_w = content_size.0.max(floor.0).max(1);
+                    if entry.frame.width != target_w {
+                        entry.frame.width = target_w;
+                        wrapped_cross_changed = true;
+                    }
+                }
+            }
+            if wrapped_cross_changed {
+                self.apply_frame_inner(parent, false);
+            }
+        }
+        wrapped_cross_changed
     }
 
     /// Synchronizes an `NSSplitView` divider with its first visible pane's
@@ -10404,10 +10591,26 @@ impl MacosBackend {
             self.apply_frame_with_split_sync(widget_id, false, false);
             return;
         }
-        if self.layout_managed.contains(&widget_id) {
+        let is_scroll_container = self
+            .widgets
+            .get(&widget_id)
+            .is_some_and(|e| e.scroll_view.is_some() && (e.scroll_vertical || e.scroll_horizontal));
+        if self.layout_managed.contains(&widget_id) && !is_scroll_container {
             self.apply_frame_with_split_sync(widget_id, false, true);
         } else if is_flow_parent(kind) {
-            self.reflow_children(widget_id);
+            let wrapped_cross_changed = self.reflow_children(widget_id);
+            if wrapped_cross_changed {
+                if let Some(parent_id) = self.widgets.get(&widget_id).and_then(|e| e.parent) {
+                    if !self.layout_managed.contains(&parent_id)
+                        && self
+                            .widgets
+                            .get(&parent_id)
+                            .is_some_and(|e| is_flow_parent(e.kind))
+                    {
+                        let _ = self.reflow_children(parent_id);
+                    }
+                }
+            }
         } else {
             #[cfg(feature = "widgets-containers")]
             if kind == WidgetKind::SplitPane {
@@ -10466,6 +10669,7 @@ impl MacosBackend {
                     NSSize::new(width as f64, height as f64),
                 )
             ];
+            let _: () = msg_send![scroll_view, tile];
             let clip_view: id = msg_send![scroll_view, contentView];
             let bounds: NSRect = msg_send![clip_view, bounds];
             let max_x = (width as f64 - bounds.size.width).max(0.0);
@@ -13325,7 +13529,7 @@ impl native_gui_core::ui::TextMeasure for MacosBackend {
         if entry.kind != WidgetKind::Label {
             return None;
         }
-        let width_logical = known_dimensions.width.or_else(|| match available_space.width {
+        let width_logical = known_dimensions.width.or(match available_space.width {
             native_gui_core::layout::AvailableSpace::Definite(w) if w > 0.0 => Some(w),
             _ => None,
         })?;
@@ -13916,7 +14120,9 @@ impl Backend for MacosBackend {
                 _ => return Err(GuiError::UnsupportedWidget("set_text")),
             }
         }
-        if matches!(kind, WidgetKind::Label | WidgetKind::Button) {
+        if matches!(kind, WidgetKind::Label | WidgetKind::Button)
+            && !self.layout_managed.contains(&widget_id)
+        {
             self.reflow_from(widget_id);
         }
         Ok(())
@@ -14217,7 +14423,11 @@ impl Backend for MacosBackend {
                 }
             }
         }
-        self.apply_frame(widget_id);
+        if !self.layout_managed.contains(&widget_id) {
+            self.reflow_from(widget_id);
+        } else {
+            self.apply_frame(widget_id);
+        }
         Ok(())
     }
 
@@ -16383,6 +16593,10 @@ impl Backend for MacosBackend {
         unsafe {
             if entry.kind == WidgetKind::Window {
                 let previous: id = msg_send![view, firstResponder];
+                #[cfg(feature = "widgets-canvas")]
+                let _: BOOL =
+                    without_focus_bridge_echo(|| msg_send![view, makeFirstResponder: nil]);
+                #[cfg(not(feature = "widgets-canvas"))]
                 let _: BOOL = msg_send![view, makeFirstResponder: nil];
                 if previous != nil && previous != view {
                     let previous_widget = self
@@ -16430,6 +16644,10 @@ impl Backend for MacosBackend {
             }
             let previous: id = msg_send![window, firstResponder];
             let was_already_focused = matches_responder(entry, previous);
+            #[cfg(feature = "widgets-canvas")]
+            let changed: BOOL =
+                without_focus_bridge_echo(|| msg_send![window, makeFirstResponder: target_view]);
+            #[cfg(not(feature = "widgets-canvas"))]
             let changed: BOOL = msg_send![window, makeFirstResponder: target_view];
             if changed == NO {
                 return Err(GuiError::Backend(
@@ -16466,6 +16684,15 @@ impl Backend for MacosBackend {
             #[cfg(feature = "widgets-canvas")]
             if kind == WidgetKind::MetalCanvas {
                 (*view).set_ivar("nativeGuiFocusable", u8::from(focusable));
+                if !focusable {
+                    let window: id = msg_send![view, window];
+                    if window != nil {
+                        let current: id = msg_send![window, firstResponder];
+                        if current == view {
+                            let _: BOOL = msg_send![window, makeFirstResponder: nil];
+                        }
+                    }
+                }
                 return Ok(());
             }
             let _ = kind;
@@ -21257,7 +21484,8 @@ mod tests {
     #[cfg(feature = "widgets-canvas")]
     fn cocoa_scroll_deltas_honor_precise_flag() {
         assert_eq!(cocoa_scroll_deltas(0.0, 1.0, false), (0.0, 1.0));
-        assert_eq!(cocoa_scroll_deltas(-2.0, -1.0, false), (-2.0, -1.0));
-        assert_eq!(cocoa_scroll_deltas(15.0, -25.0, true), (1.5, -2.5));
+        // AppKit negative dx (scroll right) maps to positive delta_x.
+        assert_eq!(cocoa_scroll_deltas(-2.0, -1.0, false), (2.0, -1.0));
+        assert_eq!(cocoa_scroll_deltas(15.0, -25.0, true), (-1.5, -2.5));
     }
 }
