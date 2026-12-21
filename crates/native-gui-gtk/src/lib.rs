@@ -1983,11 +1983,92 @@ fn theme_mode_from_settings(settings: &gtk::Settings) -> Option<ThemeMode> {
     })
 }
 
+fn is_missing_icon_paintable(paintable: &gtk::IconPaintable) -> bool {
+    paintable.icon_name().as_deref().is_some_and(|name| {
+        matches!(
+            name.to_str(),
+            Some("image-missing" | "image-missing-symbolic")
+        )
+    })
+}
+
+/// Returns true only when `theme` backs `name` with a real file/resource icon
+/// rather than GTK's faint `image-missing` / `image-missing-symbolic` fallback.
+fn theme_has_usable_icon(theme: &gtk::IconTheme, name: &str, pixels: u32) -> bool {
+    if !theme.has_icon(name) {
+        return false;
+    }
+    let paintable = theme.lookup_icon(
+        name,
+        &[],
+        pixels as i32,
+        1,
+        gtk::TextDirection::None,
+        gtk::IconLookupFlags::empty(),
+    );
+    !is_missing_icon_paintable(&paintable) && paintable.file().is_some()
+}
+
+/// Ordered freedesktop icon candidates for `role`.
+///
+/// `Preferences` prefers `emblem-system` (the gear icon on Adwaita and
+/// freedesktop themes) before `preferences-system` (which Adwaita renders as a
+/// wrench and screwdriver, and minimal themes omit).
+fn gtk_icon_candidates<'a>(
+    role: IconRole,
+    symbolic: &'a str,
+    prefer_symbolic: bool,
+) -> Vec<&'a str> {
+    match role {
+        IconRole::ThemeToggle => {
+            if prefer_symbolic {
+                vec![
+                    "weather-clear-night-symbolic",
+                    "weather-clear-night",
+                    symbolic,
+                    role.xdg_name(),
+                ]
+            } else {
+                vec![
+                    "weather-clear-night-symbolic",
+                    "weather-clear-night",
+                    role.xdg_name(),
+                    symbolic,
+                ]
+            }
+        }
+        IconRole::Preferences => {
+            if prefer_symbolic {
+                vec![
+                    "emblem-system-symbolic",
+                    "emblem-system",
+                    symbolic,
+                    role.xdg_name(),
+                ]
+            } else {
+                vec![
+                    "emblem-system-symbolic",
+                    "emblem-system",
+                    role.xdg_name(),
+                    symbolic,
+                ]
+            }
+        }
+        _ => {
+            if prefer_symbolic {
+                vec![symbolic, role.xdg_name()]
+            } else {
+                vec![role.xdg_name(), symbolic]
+            }
+        }
+    }
+}
+
 /// Resolves one icon name to a file-backed theme hit.
 ///
 /// GTK answers a missing name with an `image-missing` fallback paintable, so
-/// a hit is only accepted when the paintables name is the requested one and
-/// the theme backs it with a file.
+/// a hit is only accepted when the paintable's name is not the missing
+/// placeholder and the theme backs it with a file.
 fn theme_icon_path(theme: &gtk::IconTheme, name: &str, pixels: u32) -> Option<std::path::PathBuf> {
     use gtk::gio::prelude::FileExt;
 
@@ -1999,7 +2080,7 @@ fn theme_icon_path(theme: &gtk::IconTheme, name: &str, pixels: u32) -> Option<st
         gtk::TextDirection::None,
         gtk::IconLookupFlags::empty(),
     );
-    if paintable.icon_name().as_deref() == Some(std::path::Path::new("image-missing")) {
+    if is_missing_icon_paintable(&paintable) {
         return None;
     }
     paintable.file().and_then(|file| file.path())
@@ -2647,6 +2728,7 @@ struct WaylandSubsurface {
     subcompositor: usize,
     surface: usize,
     subsurface: usize,
+    last_pos: Option<(c_int, c_int)>,
 }
 
 #[cfg(feature = "widgets-canvas")]
@@ -3123,17 +3205,42 @@ fn create_wayland_subsurface(
             subcompositor: subcompositor as usize,
             surface: child_surface as usize,
             subsurface: subsurface as usize,
+            last_pos: Some((x, y)),
         })
     }
+}
+
+/// Computes the `VulkanCanvas` origin and size in the backing root
+/// `wl_surface` coordinate space.
+///
+/// GTK4 client-side decorations/shadows offset the `GtkWindow` widget inside
+/// its `wl_surface`; `wl_subsurface.set_position` is relative to that
+/// `wl_surface`, so add `root_window.surface_transform()`.
+#[cfg(feature = "widgets-canvas")]
+fn wayland_canvas_geometry(
+    area: &gtk::DrawingArea,
+    root_window: &gtk::Window,
+) -> GuiResult<(c_int, c_int, c_uint, c_uint)> {
+    let (x, y, width, height) = x11_canvas_geometry(area, root_window)?;
+    let (tx, ty) = root_window.surface_transform();
+    Ok((
+        x + tx.round() as c_int,
+        y + ty.round() as c_int,
+        width,
+        height,
+    ))
 }
 
 #[cfg(feature = "widgets-canvas")]
 fn move_wayland_subsurface(
     area: &gtk::DrawingArea,
     root_window: &gtk::Window,
-    sub: WaylandSubsurface,
+    sub: &mut WaylandSubsurface,
 ) -> GuiResult<()> {
-    let (x, y, _width, _height) = x11_canvas_geometry(area, root_window)?;
+    let (x, y, _width, _height) = wayland_canvas_geometry(area, root_window)?;
+    if sub.last_pos == Some((x, y)) {
+        return Ok(());
+    }
     // SAFETY: `sub` holds live Wayland proxies created on `sub.display`; `set_position` updates the pending subsurface offset and `queue_draw` schedules GTK's parent commit so the compositor applies it.
     unsafe {
         wayland_ffi::wl_proxy_marshal(
@@ -3144,381 +3251,7 @@ fn move_wayland_subsurface(
         );
         wayland_ffi::wl_display_flush(sub.display as *mut c_void);
     }
-    area.queue_draw();
-    Ok(())
-}
-
-#[cfg(feature = "widgets-canvas")]
-fn hide_wayland_subsurface(sub: WaylandSubsurface) {
-    // SAFETY: `sub` holds live Wayland proxies created on `sub.display`; attaching a null buffer and committing detaches the surface content while the widget is unmapped (e.g., inactive tab) or showing the fallback cube.
-    unsafe {
-        let surface = sub.surface as *mut wayland_ffi::WlProxy;
-        wayland_ffi::wl_proxy_marshal(
-            surface,
-            wayland_ffi::WL_SURFACE_ATTACH,
-            std::ptr::null_mut::<c_void>(),
-            0 as c_int,
-            0 as c_int,
-        );
-        wayland_ffi::wl_proxy_marshal(surface, wayland_ffi::WL_SURFACE_COMMIT);
-        wayland_ffi::wl_display_flush(sub.display as *mut c_void);
-    }
-}
-
-#[cfg(feature = "widgets-canvas")]
-fn destroy_wayland_subsurface(sub: WaylandSubsurface) {
-    // SAFETY: `sub` was removed from `canvas.wayland_subsurface` before calling this function, so each proxy is destroyed exactly once in strict reverse creation order; `wl_compositor` has no destroy request in the core protocol.
-    unsafe {
-        use wayland_ffi::*;
-        let subsurface = sub.subsurface as *mut WlProxy;
-        let surface = sub.surface as *mut WlProxy;
-        let subcompositor = sub.subcompositor as *mut WlProxy;
-        let compositor = sub.compositor as *mut WlProxy;
-        wl_proxy_marshal(subsurface, WL_SUBSURFACE_DESTROY);
-        wl_proxy_destroy(subsurface);
-        wl_proxy_marshal(surface, WL_SURFACE_DESTROY);
-        wl_proxy_destroy(surface);
-        wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
-        wl_proxy_destroy(subcompositor);
-        wl_proxy_destroy(compositor);
-        wl_display_flush(sub.display as *mut c_void);
-    }
-}
-
-#[cfg(feature = "widgets-canvas")]
-mod wayland_ffi {
-    use std::ffi::{c_char, c_int, c_void, CStr};
-
-    #[repr(C)]
-    pub(super) struct WlProxy {
-        _private: [u8; 0],
-    }
-
-    #[repr(C)]
-    pub(super) struct WlEventQueue {
-        _private: [u8; 0],
-    }
-
-    #[repr(C)]
-    pub(super) struct WlInterface {
-        pub name: *const c_char,
-        pub version: c_int,
-        pub method_count: c_int,
-        pub methods: *const c_void,
-        pub event_count: c_int,
-        pub events: *const c_void,
-    }
-
-    #[repr(C)]
-    pub(super) struct WlRegistryListener {
-        pub global: extern "C" fn(*mut c_void, *mut WlProxy, u32, *const c_char, u32),
-        pub global_remove: extern "C" fn(*mut c_void, *mut WlProxy, u32),
-    }
-
-    #[derive(Default)]
-    pub(super) struct RegistryGlobals {
-        pub compositor: Option<(u32, u32)>,
-        pub subcompositor: Option<(u32, u32)>,
-    }
-
-    pub(super) extern "C" fn on_registry_global(
-        data: *mut c_void,
-        _registry: *mut WlProxy,
-        name: u32,
-        interface: *const c_char,
-        version: u32,
-    ) {
-        if data.is_null() || interface.is_null() {
-            return;
-        }
-        // SAFETY: `data` points to the live stack `RegistryGlobals` for the duration of `wl_display_roundtrip_queue`, and `interface` is a NUL-terminated C string from libwayland-client.
-        unsafe {
-            let globals = &mut *(data as *mut RegistryGlobals);
-            match CStr::from_ptr(interface).to_bytes() {
-                b"wl_compositor" => globals.compositor = Some((name, version)),
-                b"wl_subcompositor" => globals.subcompositor = Some((name, version)),
-                _ => {}
-            }
-        }
-    }
-
-    pub(super) extern "C" fn on_registry_global_remove(
-        _data: *mut c_void,
-        _registry: *mut WlProxy,
-        _name: u32,
-    ) {
-    }
-
-    // Core Wayland protocol opcodes from wayland.xml.
-    pub(super) const WL_DISPLAY_GET_REGISTRY: u32 = 1;
-    pub(super) const WL_REGISTRY_BIND: u32 = 0;
-    pub(super) const WL_COMPOSITOR_CREATE_SURFACE: u32 = 0;
-    pub(super) const WL_COMPOSITOR_CREATE_REGION: u32 = 1;
-    pub(super) const WL_SUBCOMPOSITOR_DESTROY: u32 = 0;
-    pub(super) const WL_SUBCOMPOSITOR_GET_SUBSURFACE: u32 = 1;
-    pub(super) const WL_SUBSURFACE_DESTROY: u32 = 0;
-    pub(super) const WL_SUBSURFACE_SET_POSITION: u32 = 1;
-    pub(super) const WL_SUBSURFACE_SET_DESYNC: u32 = 5;
-    pub(super) const WL_SURFACE_DESTROY: u32 = 0;
-    pub(super) const WL_SURFACE_ATTACH: u32 = 1;
-    pub(super) const WL_SURFACE_SET_INPUT_REGION: u32 = 5;
-    pub(super) const WL_SURFACE_COMMIT: u32 = 6;
-    pub(super) const WL_REGION_DESTROY: u32 = 0;
-
-    #[link(name = "wayland-client")]
-    // SAFETY: Standard libwayland-client C ABI symbols; callers pass only live Wayland display/proxy pointers returned by GDK or libwayland-client.
-    unsafe extern "C" {
-        pub(super) static wl_registry_interface: WlInterface;
-        pub(super) static wl_compositor_interface: WlInterface;
-        pub(super) static wl_subcompositor_interface: WlInterface;
-        pub(super) static wl_surface_interface: WlInterface;
-        pub(super) static wl_subsurface_interface: WlInterface;
-        pub(super) static wl_region_interface: WlInterface;
-
-        pub(super) fn wl_display_create_queue(display: *mut c_void) -> *mut WlEventQueue;
-        pub(super) fn wl_display_roundtrip_queue(
-            display: *mut c_void,
-            queue: *mut WlEventQueue,
-        ) -> c_int;
-        pub(super) fn wl_display_flush(display: *mut c_void) -> c_int;
-        pub(super) fn wl_event_queue_destroy(queue: *mut WlEventQueue);
-
-        pub(super) fn wl_proxy_create_wrapper(proxy: *mut c_void) -> *mut WlProxy;
-        pub(super) fn wl_proxy_wrapper_destroy(proxy_wrapper: *mut WlProxy);
-        pub(super) fn wl_proxy_set_queue(proxy: *mut WlProxy, queue: *mut WlEventQueue);
-        pub(super) fn wl_proxy_add_listener(
-            proxy: *mut WlProxy,
-            implementation: *const WlRegistryListener,
-            data: *mut c_void,
-        ) -> c_int;
-        pub(super) fn wl_proxy_destroy(proxy: *mut WlProxy);
-        pub(super) fn wl_proxy_marshal(proxy: *mut WlProxy, opcode: u32, ...);
-        pub(super) fn wl_proxy_marshal_constructor(
-            proxy: *mut WlProxy,
-            opcode: u32,
-            interface: *const WlInterface,
-            ...
-        ) -> *mut WlProxy;
-        pub(super) fn wl_proxy_marshal_constructor_versioned(
-            proxy: *mut WlProxy,
-            opcode: u32,
-            interface: *const WlInterface,
-            version: u32,
-            ...
-        ) -> *mut WlProxy;
-    }
-}
-
-/// Creates a dedicated `wl_surface` + `wl_subsurface` child parented to the root
-/// GTK window's `wl_surface`, keeping Vulkan presentation isolated from GTK4's
-/// widget compositing without touching GTK's default Wayland event queue.
-#[cfg(feature = "widgets-canvas")]
-fn create_wayland_subsurface(
-    wl_display: *mut c_void,
-    parent_surface: *mut c_void,
-    x: c_int,
-    y: c_int,
-) -> GuiResult<WaylandSubsurface> {
-    use wayland_ffi::*;
-    if wl_display.is_null() || parent_surface.is_null() {
-        return Err(GuiError::Backend(
-            "Wayland native handles are not available yet".to_owned(),
-        ));
-    }
-
-    // SAFETY: `wl_display` and `parent_surface` are live pointers returned by GDK for the shown root window.
-    // A private event queue + display wrapper isolates the registry roundtrip from GTK's event queue;
-    // every bound proxy is reset to the default queue before the private queue is destroyed, and any
-    // partially constructed proxies are cleaned up in reverse order on error.
-    unsafe {
-        let queue = wl_display_create_queue(wl_display);
-        if queue.is_null() {
-            return Err(GuiError::Backend(
-                "Failed to create Wayland event queue for VulkanCanvas".to_owned(),
-            ));
-        }
-
-        let display_wrapper = wl_proxy_create_wrapper(wl_display);
-        if display_wrapper.is_null() {
-            wl_event_queue_destroy(queue);
-            return Err(GuiError::Backend(
-                "Failed to wrap Wayland display for VulkanCanvas".to_owned(),
-            ));
-        }
-        wl_proxy_set_queue(display_wrapper, queue);
-
-        let registry = wl_proxy_marshal_constructor(
-            display_wrapper,
-            WL_DISPLAY_GET_REGISTRY,
-            &wl_registry_interface,
-            std::ptr::null_mut::<c_void>(),
-        );
-        if registry.is_null() {
-            wl_proxy_wrapper_destroy(display_wrapper);
-            wl_event_queue_destroy(queue);
-            return Err(GuiError::Backend(
-                "Failed to obtain Wayland registry for VulkanCanvas".to_owned(),
-            ));
-        }
-
-        let mut globals = RegistryGlobals::default();
-        let listener = WlRegistryListener {
-            global: on_registry_global,
-            global_remove: on_registry_global_remove,
-        };
-        wl_proxy_add_listener(
-            registry,
-            &listener,
-            (&mut globals as *mut RegistryGlobals).cast::<c_void>(),
-        );
-        let roundtrip_ok = wl_display_roundtrip_queue(wl_display, queue) >= 0;
-
-        let bind_error = |msg: &str| {
-            wl_proxy_destroy(registry);
-            wl_proxy_wrapper_destroy(display_wrapper);
-            wl_event_queue_destroy(queue);
-            GuiError::Backend(msg.to_owned())
-        };
-
-        if !roundtrip_ok {
-            return Err(bind_error("Wayland registry roundtrip failed"));
-        }
-
-        let Some((comp_name, comp_ver)) = globals.compositor else {
-            return Err(bind_error("Wayland compositor missing wl_compositor global"));
-        };
-        let Some((subcomp_name, _subcomp_ver)) = globals.subcompositor else {
-            return Err(bind_error(
-                "Wayland compositor missing wl_subcompositor global",
-            ));
-        };
-
-        let bind_comp_ver = comp_ver.min(4).max(1);
-        let compositor = wl_proxy_marshal_constructor_versioned(
-            registry,
-            WL_REGISTRY_BIND,
-            &wl_compositor_interface,
-            bind_comp_ver,
-            comp_name,
-            wl_compositor_interface.name,
-            bind_comp_ver,
-            std::ptr::null_mut::<c_void>(),
-        );
-        let subcompositor = wl_proxy_marshal_constructor_versioned(
-            registry,
-            WL_REGISTRY_BIND,
-            &wl_subcompositor_interface,
-            1u32,
-            subcomp_name,
-            wl_subcompositor_interface.name,
-            1u32,
-            std::ptr::null_mut::<c_void>(),
-        );
-
-        // Detach bound globals from the private queue before destroying the queue.
-        if !compositor.is_null() {
-            wl_proxy_set_queue(compositor, std::ptr::null_mut());
-        }
-        if !subcompositor.is_null() {
-            wl_proxy_set_queue(subcompositor, std::ptr::null_mut());
-        }
-        wl_proxy_destroy(registry);
-        wl_proxy_wrapper_destroy(display_wrapper);
-        wl_event_queue_destroy(queue);
-
-        if compositor.is_null() || subcompositor.is_null() {
-            if !subcompositor.is_null() {
-                wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
-                wl_proxy_destroy(subcompositor);
-            }
-            if !compositor.is_null() {
-                wl_proxy_destroy(compositor);
-            }
-            return Err(GuiError::Backend(
-                "Failed to bind wl_compositor / wl_subcompositor".to_owned(),
-            ));
-        }
-
-        let child_surface = wl_proxy_marshal_constructor(
-            compositor,
-            WL_COMPOSITOR_CREATE_SURFACE,
-            &wl_surface_interface,
-            std::ptr::null_mut::<c_void>(),
-        );
-        if child_surface.is_null() {
-            wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
-            wl_proxy_destroy(subcompositor);
-            wl_proxy_destroy(compositor);
-            return Err(GuiError::Backend(
-                "Failed to create child wl_surface for VulkanCanvas".to_owned(),
-            ));
-        }
-
-        // Empty input region keeps pointer/scroll/click events flowing to GTK4's DrawingArea.
-        let empty_region = wl_proxy_marshal_constructor(
-            compositor,
-            WL_COMPOSITOR_CREATE_REGION,
-            &wl_region_interface,
-            std::ptr::null_mut::<c_void>(),
-        );
-        if !empty_region.is_null() {
-            wl_proxy_marshal(child_surface, WL_SURFACE_SET_INPUT_REGION, empty_region);
-            wl_proxy_marshal(empty_region, WL_REGION_DESTROY);
-            wl_proxy_destroy(empty_region);
-        }
-
-        let subsurface = wl_proxy_marshal_constructor(
-            subcompositor,
-            WL_SUBCOMPOSITOR_GET_SUBSURFACE,
-            &wl_subsurface_interface,
-            std::ptr::null_mut::<c_void>(),
-            child_surface,
-            parent_surface,
-        );
-        if subsurface.is_null() {
-            wl_proxy_marshal(child_surface, WL_SURFACE_DESTROY);
-            wl_proxy_destroy(child_surface);
-            wl_proxy_marshal(subcompositor, WL_SUBCOMPOSITOR_DESTROY);
-            wl_proxy_destroy(subcompositor);
-            wl_proxy_destroy(compositor);
-            return Err(GuiError::Backend(
-                "Failed to create wl_subsurface for VulkanCanvas".to_owned(),
-            ));
-        }
-
-        // Desynchronized mode lets Vulkan swapchain commits present independently of GTK4 frames.
-        wl_proxy_marshal(subsurface, WL_SUBSURFACE_SET_DESYNC);
-        wl_proxy_marshal(subsurface, WL_SUBSURFACE_SET_POSITION, x, y);
-        wl_proxy_marshal(child_surface, WL_SURFACE_COMMIT);
-        wl_display_flush(wl_display);
-
-        Ok(WaylandSubsurface {
-            display: wl_display as usize,
-            compositor: compositor as usize,
-            subcompositor: subcompositor as usize,
-            surface: child_surface as usize,
-            subsurface: subsurface as usize,
-        })
-    }
-}
-
-#[cfg(feature = "widgets-canvas")]
-fn move_wayland_subsurface(
-    area: &gtk::DrawingArea,
-    root_window: &gtk::Window,
-    sub: WaylandSubsurface,
-) -> GuiResult<()> {
-    let (x, y, _width, _height) = x11_canvas_geometry(area, root_window)?;
-    // SAFETY: `sub` holds live Wayland proxies created on `sub.display`; `set_position` updates the pending subsurface offset and `queue_draw` schedules GTK's parent commit so the compositor applies it.
-    unsafe {
-        wayland_ffi::wl_proxy_marshal(
-            sub.subsurface as *mut wayland_ffi::WlProxy,
-            wayland_ffi::WL_SUBSURFACE_SET_POSITION,
-            x,
-            y,
-        );
-        wayland_ffi::wl_display_flush(sub.display as *mut c_void);
-    }
+    sub.last_pos = Some((x, y));
     area.queue_draw();
     Ok(())
 }
@@ -7092,27 +6825,22 @@ fn load_image_texture(picture: &gtk::Picture, source: &str) -> GuiResult<()> {
 /// `Pixbuf::from_mut_slice` panics on zero dimensions or an
 /// undersized raster, so a malformed art-provider raster becomes a typed
 /// error instead.
-fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> {
+fn toolbar_icon_image_for_theme(
+    role: IconRole,
+    mode: ThemeMode,
+    theme: Option<&gtk::IconTheme>,
+) -> GuiResult<gtk::Image> {
+    let pixels = IconSize::Small.pixels();
     // Prefer the desktop icon theme so tool art matches the rest of
     // the GTK desktop (symbolic first, per the GNOME HIG for toolbars; it also
-    // recolors with light/dark themes). The portable raster remains the
-    // fallback for displays whose theme lacks the role.
-    if let Some(display) = gtk::gdk::Display::default() {
-        let theme = gtk::IconTheme::for_display(&display);
+    // recolors with light/dark themes). Reject `image-missing` placeholders so
+    // roles absent from the active theme fall back to the portable raster.
+    if let Some(theme) = theme {
         let symbolic = format!("{}-symbolic", role.xdg_name());
-        let candidates: &[&str] = match role {
-            IconRole::ThemeToggle => &[
-                "weather-clear-night-symbolic",
-                "weather-clear-night",
-                symbolic.as_str(),
-                role.xdg_name(),
-            ],
-            _ => &[symbolic.as_str(), role.xdg_name()],
-        };
-        for name in candidates {
-            if theme.has_icon(name) {
+        for name in gtk_icon_candidates(role, &symbolic, true) {
+            if theme_has_usable_icon(theme, name, pixels) {
                 let image = gtk::Image::from_icon_name(name);
-                image.set_pixel_size(IconSize::Small.pixels() as i32);
+                image.set_pixel_size(pixels as i32);
                 return Ok(image);
             }
         }
@@ -7137,7 +6865,14 @@ fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> 
         (icon.width * 4) as i32,
     );
     let texture = gtk::gdk::Texture::for_pixbuf(&pixbuf);
-    Ok(gtk::Image::from_paintable(Some(&texture)))
+    let image = gtk::Image::from_paintable(Some(&texture));
+    image.set_pixel_size(pixels as i32);
+    Ok(image)
+}
+
+fn toolbar_icon_image(role: IconRole, mode: ThemeMode) -> GuiResult<gtk::Image> {
+    let theme = gtk::gdk::Display::default().map(|display| gtk::IconTheme::for_display(&display));
+    toolbar_icon_image_for_theme(role, mode, theme.as_ref())
 }
 
 /// Builds a compact trailing dropdown indicator widget for `ToolSpec::dropdown`.
@@ -8472,7 +8207,7 @@ impl Backend for GtkBackend {
                             eprintln!("GTK Vulkan canvas resize failed: {error}");
                         }
                     }
-                    if let Some(sub) = *reposition_wl.borrow() {
+                    if let Some(sub) = reposition_wl.borrow_mut().as_mut() {
                         if let Err(error) =
                             move_wayland_subsurface(&reposition_area, &root_window, sub)
                         {
@@ -12465,6 +12200,541 @@ impl Backend for GtkBackend {
             .unwrap_or(col.saturating_add(1));
         grid.area
             .set_content_width(data_grid_content_width_for(cols, &grid.col_widths.borrow()));
+        grid.area.queue_draw();
+        Ok(())
+    }
+
+    #[cfg(feature = "widgets-data")]
+    fn set_data_grid_frozen_panes(
+        &mut self,
+        widget_id: WidgetId,
+        rows: usize,
+        cols: usize,
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::DataGridFrozenPanes)?;
+
+        let NativeWidget::DataGrid(grid) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_frozen_panes"));
+        };
+
+        grid.frozen_rows.set(rows);
+        grid.frozen_cols.set(cols);
+        grid.area.queue_draw();
+
+        Ok(())
+    }
+
+    #[cfg(feature = "widgets-data")]
+    fn set_data_grid_selection(
+        &mut self,
+        widget_id: WidgetId,
+        selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::DataGridSelection)?;
+
+        let NativeWidget::DataGrid(grid) = widget else {
+            return Err(GuiError::UnsupportedWidget("set_data_grid_selection"));
+        };
+
+        let mut set = std::collections::HashSet::new();
+        for &(r, c) in selection {
+            set.insert((r, c));
+        }
+        *grid.selection.borrow_mut() = set;
+        grid.selection_gesture
+            .borrow_mut()
+            .reset(&grid.selection.borrow());
+        grid.area.queue_draw();
+
+        Ok(())
+    }
+
+    #[cfg(feature = "widgets-data")]
+    fn set_tree_items(
+        &mut self,
+        widget_id: WidgetId,
+        items: &[native_gui_core::TreeItem],
+    ) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::TreeItems)?;
+
+        if let NativeWidget::TreeView(NativeDataList { list, .. }) = widget {
+            let rows: Vec<String> = items.iter().flat_map(|item| item.indented_rows()).collect();
+            let drop_config = self
+                .row_drop_targets
+                .contains(&widget_id)
+                .then(|| (Rc::clone(&self.events), widget_id));
+            set_data_list_widget_items(list, &rows, &[], ThemeMode::Light, drop_config);
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_tree_items"))
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_rows(
+        &mut self,
+        widget_id: WidgetId,
+        _rows: std::sync::Arc<Vec<Vec<String>>>,
+    ) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_data_grid_rows")
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_model(
+        &mut self,
+        widget_id: WidgetId,
+        _model: Box<dyn native_gui_core::widgets::DataGridModel>,
+    ) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_data_grid_model")
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_row_height(
+        &mut self,
+        widget_id: WidgetId,
+        _row: usize,
+        _height: i32,
+    ) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_data_grid_row_height")
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_col_width(
+        &mut self,
+        widget_id: WidgetId,
+        _col: usize,
+        _width: i32,
+    ) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_data_grid_col_width")
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_frozen_panes(
+        &mut self,
+        widget_id: WidgetId,
+        _rows: usize,
+        _cols: usize,
+    ) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_data_grid_frozen_panes")
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_data_grid_selection(
+        &mut self,
+        widget_id: WidgetId,
+        _selection: &[(usize, usize)],
+    ) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_data_grid_selection")
+    }
+
+    #[cfg(not(feature = "widgets-data"))]
+    fn set_tree_items(
+        &mut self,
+        widget_id: WidgetId,
+        _items: &[native_gui_core::TreeItem],
+    ) -> GuiResult<()> {
+        self.unsupported_widget_for(widget_id, "set_tree_items")
+    }
+
+    fn set_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let child_native = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?
+            .widget()
+            .clone();
+        self.widget_positions.insert(widget_id, (x, y));
+        if let Some(parent) = child_native.parent() {
+            if let Some(fixed) = parent.downcast_ref::<gtk::Fixed>() {
+                fixed.move_(&child_native, x as f64, y as f64);
+                self.refresh_fixed_content_extent(fixed);
+                return Ok(());
+            }
+            if let Some(content) = parent.downcast_ref::<gtk::Box>() {
+                if let Some(positioned_layer) = self.positioned_layer_for_content(content) {
+                    content.remove(&child_native);
+                    sync_overlay_content_targeting(content);
+                    child_native.set_margin_start(0);
+                    child_native.set_margin_top(0);
+                    positioned_layer.put(&child_native, x as f64, y as f64);
+                    self.refresh_fixed_content_extent(&positioned_layer);
+                } else if let Some(window_id) = self
+                    .window_hosts
+                    .iter()
+                    .find_map(|(id, host)| (host == content).then_some(*id))
+                {
+                    let fixed = &self.window_content_layers[&window_id];
+                    content.remove(&child_native);
+                    if fixed.parent().is_none() {
+                        content.append(fixed);
+                    }
+                    child_native.set_margin_start(0);
+                    child_native.set_margin_top(0);
+                    fixed.put(&child_native, x as f64, y as f64);
+                    self.refresh_fixed_content_extent(fixed);
+                }
+                return Ok(());
+            }
+        }
+
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        apply_widget_position(widget, x, y);
+        Ok(())
+    }
+
+    fn set_layout_position(&mut self, widget_id: WidgetId, x: i32, y: i32) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        if self.widget_positions.contains_key(&widget_id) {
+            return Ok(());
+        }
+        let child_native = widget.widget().clone();
+        if let Some(parent) = child_native.parent() {
+            if let Ok(fixed) = parent.clone().downcast::<gtk::Fixed>() {
+                fixed.move_(&child_native, x as f64, y as f64);
+                self.refresh_fixed_content_extent(&fixed);
+                return Ok(());
+            }
+            // A container that pins app-positioned children in its
+            // fixed layer still has to place its *flow* children at the
+            // shared layout's computed position. Left in the flow overlay
+            // box, a stretched flow child (a `TextArea` panel with
+            // `flex_grow`) filled the whole overlay, painted its background
+            // over the positioned layer and swallowed every pointer pick
+            // meant for the controls underneath - `gui_keyboard` rendered
+            // only the top 57 px and could not be typed into. Only
+            // containers that already have a positioned layer are promoted;
+            // a pure flow container keeps its native box layout.
+            if let Ok(content) = parent.downcast::<gtk::Box>() {
+                if let Some(positioned_layer) = self.enabled_positioned_layer_for_content(&content)
+                {
+                    content.remove(&child_native);
+                    sync_overlay_content_targeting(&content);
+                    child_native.set_margin_start(0);
+                    child_native.set_margin_top(0);
+                    positioned_layer.put(&child_native, x as f64, y as f64);
+                    self.layout_placed.insert(widget_id);
+                    // A `GtkFixed` parent does not stretch a child, so the
+                    // computed rect has to become the child's request; the
+                    // box's expand flags would leave a wrapping `TextView`
+                    // at its 0 x N natural size.
+                    if let Some(&(width, height)) = self.layout_sizes.get(&widget_id) {
+                        apply_layout_request(&child_native, width, height);
+                    }
+                    self.refresh_fixed_content_extent(&positioned_layer);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn set_background_color(&mut self, widget_id: WidgetId, color: Color) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        apply_widget_background_color(widget, widget_id, color, &mut self.bg_providers)
+    }
+
+    fn set_theme(&mut self, theme: &Theme) -> GuiResult<()> {
+        self.theme = Some(theme.clone());
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::Backend(
+                "No default GTK display available".to_owned(),
+            ));
+        };
+        let css = theme_css(theme);
+        // One provider for the whole theme: reloading it in place replaces
+        // the previous tokens instead of stacking providers per call.
+        match &self.theme_provider {
+            Some(provider) => provider.load_from_string(&css),
+            None => {
+                let provider = gtk::CssProvider::new();
+                provider.load_from_string(&css);
+                gtk::style_context_add_provider_for_display(
+                    &display,
+                    &provider,
+                    gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+                );
+                self.theme_provider = Some(provider);
+            }
+        }
+        Ok(())
+    }
+
+    fn set_theme_override(
+        &mut self,
+        widget_id: WidgetId,
+        theme_override: ThemeOverride,
+    ) -> GuiResult<()> {
+        if matches!(theme_override, ThemeOverride::Padding(_)) {
+            return Err(GuiError::UnsupportedCapability(
+                "theme override padding".to_owned(),
+            ));
+        }
+
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        let role = theme_override_role(theme_override);
+        let class = theme_override_class(widget_id, theme_override);
+        let css = theme_override_css(&class, theme_override);
+
+        // Reload existing provider in place if one is already active for
+        // this widget role, preventing unbounded provider accumulation on GdkDisplay.
+        if let Some(provider) = self.theme_override_providers.get(&(widget_id, role)) {
+            provider.load_from_string(&css);
+            widget.widget().add_css_class(&class);
+            #[cfg(feature = "widgets-text")]
+            if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+                area.view.add_css_class(&class);
+            }
+            return Ok(());
+        }
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::Backend(
+                "No default GTK display available".to_owned(),
+            ));
+        };
+        let provider = gtk::CssProvider::new();
+        provider.load_from_string(&css);
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+        widget.widget().add_css_class(&class);
+        #[cfg(feature = "widgets-text")]
+        if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+            area.view.add_css_class(&class);
+        }
+        self.theme_override_providers
+            .insert((widget_id, role), provider);
+        Ok(())
+    }
+
+    fn clear_theme_overrides(&mut self, widget_id: WidgetId) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        // Unregister all active theme override providers from GdkDisplay
+        // and drop them instead of leaving them installed for the process lifetime.
+        if let Some(display) = gtk::gdk::Display::default() {
+            for role in ["bg", "fg", "pad", "font"] {
+                if let Some(provider) = self.theme_override_providers.remove(&(widget_id, role)) {
+                    gtk::style_context_remove_provider_for_display(&display, &provider);
+                }
+            }
+        } else {
+            for role in ["bg", "fg", "pad", "font"] {
+                self.theme_override_providers.remove(&(widget_id, role));
+            }
+        }
+
+        for role in ["bg", "fg", "pad", "font"] {
+            let class_name = format!("native-gui-ov-{role}-{}", widget_id.0);
+            widget.widget().remove_css_class(&class_name);
+            #[cfg(feature = "widgets-text")]
+            if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
+                area.view.remove_css_class(&class_name);
+            }
+        }
+        Ok(())
+    }
+
+    fn theme_capabilities(&self) -> ThemeCapabilities {
+        ThemeCapabilities::all()
+    }
+
+    fn system_theme_mode(&self) -> Option<ThemeMode> {
+        theme_mode_from_settings(&gtk::Settings::default()?)
+    }
+
+    fn system_high_contrast(&self) -> bool {
+        gtk::Settings::default()
+            .map(|s| is_high_contrast_from_settings(&s))
+            .unwrap_or(false)
+    }
+
+    fn art_capabilities(&self) -> ArtCapabilities {
+        // The icon theme serves both requested sizes; its recoloring follows
+        // the GTK theme, not the application's `ThemeMode`.
+        ArtCapabilities::native(true, false)
+    }
+
+    fn display_capabilities(&self) -> native_gui_core::DisplayCapabilities {
+        native_gui_core::DisplayCapabilities::all()
+    }
+
+    fn gpu_surface_capabilities(&self) -> GpuSurfaceCapabilities {
+        GpuSurfaceCapabilities {
+            vulkan_surface: true,
+            metal_surface: false,
+            directx_surface: false,
+            raw_window_handle: false,
+            diagnostic_placeholder: false,
+            headless_emulation: false,
+        }
+    }
+
+    fn displays(&self) -> GuiResult<Vec<native_gui_core::DisplayInfo>> {
+        use gtk::gio::prelude::ListModelExt;
+
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        };
+        let monitors = display.monitors();
+        let mut displays: Vec<native_gui_core::DisplayInfo> = Vec::new();
+        for index in 0..monitors.n_items() {
+            let Some(monitor) = monitors
+                .item(index)
+                .and_then(|item| item.downcast::<gtk::gdk::Monitor>().ok())
+            else {
+                continue;
+            };
+            if monitor.is_valid() {
+                displays.push(display_info_for_monitor(&monitor, index as usize));
+            }
+        }
+        if displays.is_empty() {
+            return Err(GuiError::UnsupportedCapability(
+                "display_metrics".to_owned(),
+            ));
+        }
+        // GDK has no primary flag; when the layout does not place any monitor
+        // over the origin, the first enumerated monitor takes the role so a
+        // primary is always reported.
+        if !displays.iter().any(|display| display.primary) {
+            displays[0].primary = true;
+        }
+        // Deterministic order, mirroring Win32: primary first, then
+        // left-to-right, top-to-bottom.
+        displays.sort_by_key(|display| {
+            (
+                !display.primary,
+                display.bounds.x,
+                display.bounds.y,
+                display.id,
+            )
+        });
+        Ok(displays)
+    }
+
+    fn native_stock_icon(&self, role: IconRole, size: IconSize) -> GuiResult<StockIcon> {
+        let Some(display) = gtk::gdk::Display::default() else {
+            return Err(native_gui_core::artprov::unsupported_native_icon(
+                role,
+                size,
+                "no default GTK display",
+            ));
+        };
+        let theme = gtk::IconTheme::for_display(&display);
+        // Modern themes (Adwaita 46 and later) ship several legacy role
+        // names only as `-symbolic` variants, so the exact name is tried
+        // first and the symbolic rendition second. Both load through
+        // gdk-pixbuf; the SVG loader rasterizes symbolic art at the
+        // requested edge.
+        let symbolic = format!("{}-symbolic", role.xdg_name());
+        let path = gtk_icon_candidates(role, &symbolic, false)
+            .into_iter()
+            .find_map(|name| theme_icon_path(&theme, name, size.pixels()));
+        let Some(path) = path else {
+            return Err(native_gui_core::artprov::unsupported_native_icon(
+                role,
+                size,
+                "icon theme has neither the role name nor its symbolic fallback",
+            ));
+        };
+        let pixbuf = gtk::gdk_pixbuf::Pixbuf::from_file_at_size(
+            &path,
+            size.pixels() as i32,
+            size.pixels() as i32,
+        )
+        .map_err(|error| GuiError::Backend(format!("GTK icon load failed: {error}")))?;
+
+        let (width, height, pixels) = pixbuf_to_stock_raster(&pixbuf, size.pixels())?;
+        Ok(StockIcon {
+            role,
+            size,
+            mode: self
+                .theme
+                .as_ref()
+                .map(|theme| theme.mode)
+                .unwrap_or(ThemeMode::Light),
+            scale: 1,
+            source: IconSource::Native,
+            width,
+            height,
+            pixels,
+        })
+    }
+
+    fn set_alert_level(&mut self, widget_id: WidgetId, level: AlertLevel) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::AlertLevel)?;
+
+        #[cfg(feature = "widgets-containers")]
+        let is_alert_dialog = matches!(widget, NativeWidget::AlertDialog(_));
+        #[cfg(not(feature = "widgets-containers"))]
+        let is_alert_dialog = false;
+
+        if !is_alert_dialog {
+            return Err(GuiError::UnsupportedWidget("set_alert_level"));
+        }
+
+        self.alert_levels.borrow_mut().insert(widget_id, level);
+        Ok(())
+    }
+
+    fn set_image_source(&mut self, widget_id: WidgetId, source: &str) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ImageSource)?;
+        let _ = source;
+
+        #[cfg(feature = "widgets-media")]
+        if let NativeWidget::Image(image) = widget {
+            load_image_texture(image, source)?;
+            return Ok(());
+        }
+
+        Err(GuiError::UnsupportedWidget("set_image_source"))
+    }
+
+    fn set_image_fit(&mut self, widget_id: WidgetId, fit: ImageFit) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+
+        widget.ensure_property(WidgetProperty::ImageFit)?;
         let _ = fit;
 
         #[cfg(feature = "widgets-media")]
@@ -12979,7 +13249,7 @@ impl Backend for GtkBackend {
                     ));
                 }
 
-                if let Some(existing) = *canvas.wayland_subsurface.borrow() {
+                if let Some(existing) = canvas.wayland_subsurface.borrow_mut().as_mut() {
                     move_wayland_subsurface(&canvas.area, &root_window, existing)?;
                     return Ok(VulkanCanvasHandle::Wayland {
                         surface: existing.surface,
@@ -12987,7 +13257,7 @@ impl Backend for GtkBackend {
                     });
                 }
 
-                let (x, y, _width, _height) = x11_canvas_geometry(&canvas.area, &root_window)?;
+                let (x, y, _width, _height) = wayland_canvas_geometry(&canvas.area, &root_window)?;
                 let child = create_wayland_subsurface(
                     wl_display as *mut c_void,
                     wl_surface as *mut c_void,
@@ -15065,6 +15335,230 @@ mod tests {
         assert_eq!(gtk_scroll_deltas(2.5, -0.5), (2.5, 0.5));
     }
 
+    /// Runtime Wayland evidence for #97: `VulkanCanvas` allocates a dedicated
+    /// `wl_surface` + `wl_subsurface` child rather than returning the root
+    /// window's `wl_surface`, repositions on `SplitPane` divider moves and
+    /// window resize, hides on tab switch (`unmap`), and tears down cleanly.
+    #[test]
+    #[cfg(feature = "widgets-canvas")]
+    fn wayland_vulkan_canvas_uses_isolated_subsurface() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let display = gtk::gdk::Display::default().expect("GTK display");
+        if display.downcast_ref::<gdk4_wayland::WaylandDisplay>().is_none() {
+            eprintln!("skipping Wayland subsurface test: active GDK backend is not Wayland");
+            return;
+        }
+
+        let win_id = WidgetId(9700);
+        let mut win_spec = WidgetSpec::new(win_id, WidgetKind::Window);
+        win_spec.text = Some("Wayland Subsurface #97".to_owned());
+        win_spec.size = Some((800, 600));
+        backend.create_widget(&win_spec).unwrap();
+
+        let root_box_id = WidgetId(9701);
+        let mut root_box_spec = WidgetSpec::new(root_box_id, WidgetKind::Container);
+        root_box_spec.parent = Some(win_id);
+        root_box_spec.container_direction = Some(ContainerDirection::Vertical);
+        backend.create_widget(&root_box_spec).unwrap();
+
+        let tb_id = create_toolbar(
+            &mut backend,
+            9702,
+            vec![ToolbarItem::Tool(
+                ToolSpec::new(ToolId(1), "Refresh").with_icon(IconRole::Refresh),
+            )],
+            ToolbarOrientation::Horizontal,
+        );
+        backend.add_child(root_box_id, tb_id).unwrap();
+
+        let split_id = WidgetId(9703);
+        let mut split_spec = WidgetSpec::new(split_id, WidgetKind::SplitPane);
+        split_spec.parent = Some(root_box_id);
+        split_spec.container_direction = Some(ContainerDirection::Horizontal);
+        backend.create_widget(&split_spec).unwrap();
+
+        let sidebar_id = create(&mut backend, 9704, WidgetKind::Label, Some("Sidebar"));
+        let tabs_id = WidgetId(9705);
+        let mut tabs_spec = WidgetSpec::new(tabs_id, WidgetKind::Tabs);
+        tabs_spec.parent = Some(split_id);
+        backend.create_widget(&tabs_spec).unwrap();
+
+        let canvas_id = WidgetId(9706);
+        let mut canvas_spec = WidgetSpec::new(canvas_id, WidgetKind::VulkanCanvas);
+        canvas_spec.size = Some((200, 200));
+        backend.create_widget(&canvas_spec).unwrap();
+        let other_tab_id = create(&mut backend, 9707, WidgetKind::Label, Some("Other Tab"));
+
+        backend.add_child(win_id, root_box_id).unwrap();
+        backend.add_child(root_box_id, split_id).unwrap();
+        backend.add_child(split_id, sidebar_id).unwrap();
+        backend.add_child(split_id, tabs_id).unwrap();
+        backend.add_child(tabs_id, canvas_id).unwrap();
+        backend.add_child(tabs_id, other_tab_id).unwrap();
+        backend
+            .set_tab_items(tabs_id, &["3D".to_owned(), "Notes".to_owned()])
+            .unwrap();
+        backend.set_selected_index(tabs_id, 0).unwrap();
+
+        let pump = |ms: u64| {
+            let ctx = gtk::glib::MainContext::default();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+            while std::time::Instant::now() < deadline {
+                ctx.iteration(false);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        };
+
+        let window = match backend.widgets.get(&win_id).unwrap() {
+            NativeWidget::Window(w) => w.clone(),
+            _ => panic!("expected window"),
+        };
+        let root_window: gtk::Window = window.clone().upcast();
+        let canvas_area = match backend.widgets.get(&canvas_id).unwrap() {
+            NativeWidget::VulkanCanvas(c) => c.area.clone(),
+            _ => panic!("expected VulkanCanvas"),
+        };
+        let paned = match backend.widgets.get(&split_id).unwrap() {
+            NativeWidget::SplitPane(p) => p.clone(),
+            _ => panic!("expected SplitPane"),
+        };
+
+        window.present();
+        let ctx = gtk::glib::MainContext::default();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
+        while std::time::Instant::now() < deadline {
+            ctx.iteration(false);
+            if window.surface().is_some() && canvas_area.width() > 0 && canvas_area.height() > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        pump(100);
+
+        let root_surface = window.surface().expect("root GTK surface");
+        let wayland_surface = root_surface
+            .clone()
+            .downcast::<gdk4_wayland::WaylandSurface>()
+            .expect("WaylandSurface");
+        // SAFETY: `wayland_surface` is a live GDK WaylandSurface; reading its pointer only compares addresses.
+        let root_wl_surface = unsafe {
+            gdk4_wayland::ffi::gdk_wayland_surface_get_wl_surface(wayland_surface.to_glib_none().0)
+        } as usize;
+        assert_ne!(root_wl_surface, 0);
+
+        let surf_tx = window.surface_transform();
+        let widget_geom_before =
+            x11_canvas_geometry(&canvas_area, &root_window).expect("widget geometry");
+        let geom_before =
+            wayland_canvas_geometry(&canvas_area, &root_window).expect("wayland geometry");
+        assert_eq!(geom_before.0, widget_geom_before.0 + surf_tx.0.round() as c_int);
+        assert_eq!(geom_before.1, widget_geom_before.1 + surf_tx.1.round() as c_int);
+        eprintln!(
+            "#97 surface_transform={surf_tx:?} widget_geom={widget_geom_before:?} wl_geom_before={geom_before:?} root_wl_surface=0x{root_wl_surface:x}"
+        );
+
+        let handle1 = backend.native_handle(canvas_id).expect("native_handle 1");
+        let (child_wl_surface, wl_display) = match handle1 {
+            VulkanCanvasHandle::Wayland { surface, display } => (surface, display),
+            other => panic!("expected Wayland handle, got {other:?}"),
+        };
+        assert_ne!(child_wl_surface, 0);
+        assert_ne!(wl_display, 0);
+        assert_ne!(
+            child_wl_surface, root_wl_surface,
+            "VulkanCanvas must return a dedicated child wl_surface, not the root window surface"
+        );
+        eprintln!(
+            "#97 child_wl_surface=0x{child_wl_surface:x} wl_display=0x{wl_display:x}"
+        );
+
+        // Second call must reuse the same child surface.
+        let handle2 = backend.native_handle(canvas_id).expect("native_handle 2");
+        assert_eq!(
+            handle2, handle1,
+            "repeated native_handle must reuse the same Wayland subsurface"
+        );
+
+        // Force SplitPane divider to shift (via start child minimum width) -> triggers vulkan_reposition_hooks.
+        backend.set_min_size(sidebar_id, 520, 0).unwrap();
+        let shifted = pump_until(&mut backend, |backend| {
+            let Some(NativeWidget::VulkanCanvas(c)) = backend.widgets.get(&canvas_id) else {
+                return false;
+            };
+            let pos = c.wayland_subsurface.borrow().and_then(|s| s.last_pos);
+            pos.is_some_and(|(x, _)| x > geom_before.0 + 50)
+        });
+        let geom_after_split =
+            wayland_canvas_geometry(&canvas_area, &root_window).expect("after split");
+        let stored_pos = match backend.widgets.get(&canvas_id).unwrap() {
+            NativeWidget::VulkanCanvas(c) => c.wayland_subsurface.borrow().unwrap().last_pos,
+            _ => panic!("expected VulkanCanvas"),
+        };
+        eprintln!(
+            "#97 after SplitPane shift (paned_pos={}, paned_w={}): wl_geom={geom_after_split:?} stored_pos={stored_pos:?}",
+            paned.position(),
+            paned.width(),
+        );
+        assert!(
+            shifted,
+            "SplitPane shift should move Wayland subsurface X from {} (got {stored_pos:?})",
+            geom_before.0
+        );
+        assert_eq!(
+            stored_pos,
+            Some((geom_after_split.0, geom_after_split.1)),
+            "subsurface position cache should match new Wayland canvas origin"
+        );
+
+        // Resize window -> triggers connect_resize / SplitPane ratio -> move_wayland_subsurface.
+        backend.set_size(win_id, 980, 700).unwrap();
+        window.set_default_size(980, 700);
+        pump(200);
+        let geom_after_resize =
+            wayland_canvas_geometry(&canvas_area, &root_window).expect("after resize");
+        let stored_after_resize = match backend.widgets.get(&canvas_id).unwrap() {
+            NativeWidget::VulkanCanvas(c) => c.wayland_subsurface.borrow().unwrap().last_pos,
+            _ => panic!("expected VulkanCanvas"),
+        };
+        eprintln!(
+            "#97 after resize: wl_geom={geom_after_resize:?} stored_pos={stored_after_resize:?}"
+        );
+
+        // Switch away from VulkanCanvas tab -> triggers unmap -> hide_wayland_subsurface.
+        backend.set_selected_index(tabs_id, 1).unwrap();
+        pump(100);
+        assert!(
+            !canvas_area.is_mapped(),
+            "canvas should be unmapped when another tab is active"
+        );
+
+        // Switch back to VulkanCanvas tab -> triggers map -> move_wayland_subsurface.
+        backend.set_selected_index(tabs_id, 0).unwrap();
+        pump(100);
+        assert!(
+            canvas_area.is_mapped(),
+            "canvas should be mapped again when its tab is re-selected"
+        );
+
+        // Calling draw_demo_cube hides the subsurface cleanly.
+        backend.draw_demo_cube(canvas_id).expect("draw_demo_cube");
+        pump(50);
+
+        // Clean teardown: remove widget then close window; flush display to surface any protocol errors.
+        backend.remove(canvas_id).expect("remove canvas");
+        window.close();
+        pump(100);
+
+        // SAFETY: `wl_display` is still owned by GDK for the live test process; roundtrip surfaces any asynchronous Wayland protocol error sent by the compositor.
+        let rt = unsafe {
+            let err = wayland_ffi::wl_display_flush(wl_display as *mut c_void);
+            err
+        };
+        assert!(rt >= 0, "wl_display_flush failed after teardown: {rt}");
+    }
+
     /// GTK evidence: programmatic focus lands on the native
     /// widget and is reported as `UiEvent::FocusChanged`, and moving focus to
     /// a sibling reports the loss before the gain - mirroring the Win32
@@ -16722,6 +17216,163 @@ mod tests {
             );
         }
         assert_eq!(buttons[2].tooltip_text(), None);
+    }
+
+    /// Regression test for #91: `IconRole::Preferences` must paint a visible
+    /// gear glyph at comparable ink weight to `IconRole::Refresh` (never a
+    /// faint `image-missing` placeholder), and must fall back to the built-in
+    /// art-provider gear when the icon theme lacks the role.
+    #[test]
+    fn preferences_toolbar_icon_matches_refresh_ink_and_falls_back_to_gear() {
+        use gtk::prelude::*;
+
+        let mut backend = backend();
+        let win_id = WidgetId(9100);
+        let mut win_spec = WidgetSpec::new(win_id, WidgetKind::Window);
+        win_spec.text = Some("Icon Test".to_owned());
+        win_spec.size = Some((320, 120));
+        backend.create_widget(&win_spec).unwrap();
+        let items = vec![
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(1), "Refresh")
+                    .with_icon(IconRole::Refresh)
+                    .with_display(ToolDisplay::IconOnly),
+            ),
+            ToolbarItem::Tool(
+                ToolSpec::new(ToolId(2), "Settings")
+                    .with_icon(IconRole::Preferences)
+                    .with_display(ToolDisplay::IconOnly),
+            ),
+        ];
+        let tb_id = create_toolbar(&mut backend, 9101, items, ToolbarOrientation::Horizontal);
+        let NativeWidget::Window(window) = backend.widgets.get(&win_id).unwrap() else {
+            panic!("expected window");
+        };
+        let NativeWidget::Toolbar(toolbar) = backend.widgets.get(&tb_id).unwrap() else {
+            panic!("expected toolbar");
+        };
+        window.set_child(Some(&toolbar.root));
+        window.present();
+        let ctx = gtk::glib::MainContext::default();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
+        while std::time::Instant::now() < deadline {
+            ctx.iteration(false);
+            if toolbar.root.width() > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        // Give icon paintables a few extra idle cycles to settle before snapshotting.
+        for _ in 0..10 {
+            ctx.iteration(false);
+        }
+
+        let children = toolbar_children(toolbar);
+        let buttons: Vec<&gtk::ToggleButton> = children
+            .iter()
+            .filter_map(|w| w.downcast_ref::<gtk::ToggleButton>())
+            .collect();
+        assert_eq!(buttons.len(), 2);
+
+        let refresh_img = buttons[0]
+            .child()
+            .and_then(|c| c.downcast::<gtk::Image>().ok())
+            .expect("refresh icon image");
+        let prefs_img = buttons[1]
+            .child()
+            .and_then(|c| c.downcast::<gtk::Image>().ok())
+            .expect("preferences icon image");
+
+        if let Some(name) = prefs_img.icon_name() {
+            assert_ne!(name, "image-missing");
+            assert_ne!(name, "image-missing-symbolic");
+            assert_eq!(
+                name, "emblem-system-symbolic",
+                "expected gear icon on Adwaita/freedesktop theme, got {name}"
+            );
+        }
+
+        let ink_alpha_sum = |img: &gtk::Image| -> (usize, u64) {
+            let (w, h, rgba) =
+                capture_gtk_widget_rgba(img.upcast_ref::<gtk::Widget>()).expect("capture icon");
+            assert!(w > 0 && h > 0);
+            let mut opaque_pixels = 0usize;
+            let mut alpha_sum = 0u64;
+            for px in rgba.chunks_exact(4) {
+                let a = u64::from(px[3]);
+                if a > 32 {
+                    opaque_pixels += 1;
+                }
+                alpha_sum += a;
+            }
+            (opaque_pixels, alpha_sum)
+        };
+
+        let (refresh_px, refresh_alpha) = ink_alpha_sum(&refresh_img);
+        let (prefs_px, prefs_alpha) = ink_alpha_sum(&prefs_img);
+        eprintln!(
+            "#91 ink check: refresh=({refresh_px} px, alpha={refresh_alpha}) prefs=({prefs_px} px, alpha={prefs_alpha})"
+        );
+        assert!(refresh_px > 20, "refresh icon should have visible ink");
+        assert!(
+            prefs_px >= refresh_px / 2 && prefs_alpha >= refresh_alpha / 2,
+            "preferences icon too faint vs refresh: prefs=({prefs_px}, {prefs_alpha}) refresh=({refresh_px}, {refresh_alpha})"
+        );
+
+        // Missing-theme lookup must reject missing names and `image-missing`.
+        let empty_theme = gtk::IconTheme::new();
+        empty_theme.set_search_path(&[]);
+        empty_theme.set_theme_name(Some("does-not-exist-ng-test"));
+        assert!(!theme_has_usable_icon(&empty_theme, "preferences-system-symbolic", 16));
+        assert!(!theme_has_usable_icon(&empty_theme, "image-missing", 16));
+        assert!(!theme_has_usable_icon(&empty_theme, "image-missing-symbolic", 16));
+        assert!(!theme_has_usable_icon(&empty_theme, "definitely-missing-ng-icon", 16));
+
+        // When no usable theme is available, `toolbar_icon_image_for_theme`
+        // must paint the built-in art-provider gear raster.
+        let fallback_img =
+            toolbar_icon_image_for_theme(IconRole::Preferences, ThemeMode::Light, None)
+                .expect("fallback gear image");
+        assert!(
+            fallback_img.icon_name().is_none(),
+            "no-theme fallback should use portable paintable, not icon name"
+        );
+        assert!(fallback_img.paintable().is_some());
+        let (fb_px, fb_alpha) = {
+            buttons[1].set_child(Some(&fallback_img));
+            let fb_deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
+            while std::time::Instant::now() < fb_deadline {
+                ctx.iteration(false);
+                if fallback_img.width() > 0 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            for _ in 0..10 {
+                ctx.iteration(false);
+            }
+            eprintln!(
+                "#91 fallback size={}x{} paintable={:?}",
+                fallback_img.width(),
+                fallback_img.height(),
+                fallback_img.paintable().map(|p| (p.intrinsic_width(), p.intrinsic_height()))
+            );
+            ink_alpha_sum(&fallback_img)
+        };
+        eprintln!("#91 fallback gear ink check: ({fb_px} px, alpha={fb_alpha})");
+        assert!(
+            fb_px >= refresh_px / 2 && fb_alpha >= refresh_alpha / 2,
+            "fallback gear too faint vs refresh: fallback=({fb_px}, {fb_alpha}) refresh=({refresh_px}, {refresh_alpha})"
+        );
+
+        // `native_stock_icon` must also resolve `IconRole::Preferences` cleanly.
+        let native_prefs = backend
+            .native_stock_icon(IconRole::Preferences, IconSize::Large)
+            .expect("native Preferences icon");
+        assert_eq!(native_prefs.source, IconSource::Native);
+        assert!(native_prefs.has_visible_pixels());
+
+        window.close();
     }
 
     #[test]
