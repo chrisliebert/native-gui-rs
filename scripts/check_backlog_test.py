@@ -277,6 +277,55 @@ class CheckBacklogTests(unittest.TestCase):
             self.assertEqual(code, 1)
             self.assertIn("archive:", out.getvalue())
 
+    def test_extracts_github_issues_and_ignores_false_prefixes(self) -> None:
+        text = (
+            HEADER
+            + row("B-001", source="GitHub #94, #90 (review)")
+            + "\n"
+            + row(
+                "B-002",
+                source="intake",
+                notes="Linked to https://github.com/org/repo/issues/95 and GH: #96, #97. Ignore PR #92 and line #5.",
+            )
+            + "\n"
+            + row("B-003", source="PR #92 follow-up", notes="see #88 note only")
+            + "\n"
+            + row("B-004", source="intake", item="Issues #100 and #101")
+            + "\n"
+        )
+        _, report = check_backlog.check(text)
+        self.assertEqual(report["issues"], [])
+        self.assertEqual(
+            report["github_issues"],
+            {
+                "B-001": [90, 94],
+                "B-002": [95, 96, 97],
+                "B-004": [100, 101],
+            },
+        )
+
+    def test_github_issue_filter_lists_matching_rows(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            backlog = self._write_tree(tmp, ARCHIVE_HEADER)
+            backlog.write_text(
+                HEADER
+                + row("B-001", source="GH: #95")
+                + "\n"
+                + row("B-002", source="GH: #96, #95")
+                + "\n"
+                + row("B-003", source="GH: #97")
+                + "\n",
+                encoding="utf-8",
+            )
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = check_backlog.main(["--file", str(backlog), "--github-issue", "95", "--json"])
+            self.assertEqual(code, 0)
+            import json
+
+            data = json.loads(out.getvalue())
+            self.assertEqual(data["rows"], ["B-001", "B-002"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

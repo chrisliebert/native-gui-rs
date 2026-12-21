@@ -43,7 +43,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from planning_dir import planning_dir
+from planning_dir import resolve_planning_dir
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BACKLOG = Path("backlog.md")
@@ -210,12 +210,14 @@ def main() -> int:
     parser.add_argument("--keep-recent", type=int, default=DEFAULT_KEEP_RECENT,
                         help=f"completed rows to leave active (default {DEFAULT_KEEP_RECENT})")
     parser.add_argument("--dry-run", action="store_true", help="print the plan, write nothing")
+    parser.add_argument("--no-prompt", action="store_true",
+                        help="do not prompt interactively when NATIVE_GUI_PLANNING_DIR is unset")
     parser.add_argument("--self-test", action="store_true", help="run fixtures in a temp directory")
     args = parser.parse_args()
 
     if args.self_test:
         return run_self_test()
-    return run((args.repo or planning_dir()).resolve(), args.keep_recent, args.dry_run)
+    return run((args.repo or resolve_planning_dir(prompt=not args.no_prompt)).resolve(), args.keep_recent, args.dry_run)
 
 
 if __name__ == "__main__":

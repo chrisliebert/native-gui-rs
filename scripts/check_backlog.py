@@ -54,10 +54,21 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from planning_dir import backlog_path
+from planning_dir import resolve_backlog_path
 
 ROW_RE = re.compile(r"^\|\s*(B-\d{3,})\s*\|")
 ID_RE = re.compile(r"B-\d{3,}")
+GH_URL_RE = re.compile(r"https?://github\.com/[^/\s]+/[^/\s]+/issues/(\d+)(?!\d)")
+GH_EXPLICIT_LIST_RE = re.compile(
+    r"(?i)\b(?:gh|github|issues?)\b[:\s]+"
+    r"(#\d+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+|\s*[/&]\s*)#\d+)*)"
+)
+GH_HASH_NUM_RE = re.compile(r"(?<![\w/#&-])#(\d{1,6})(?![\w])")
+GH_FALSE_PREFIX_RE = re.compile(
+    r"(?i)(?:\bpr|\bpull|\bcommit|\bline|\brow|\bstep|\bphase|\bcomment"
+    r"|\bsection|\bitem|\bfig|\bfigure|\bchapter|\bch\.?|\btable|\bpart"
+    r"|\bnote|\bcase|\bpass|\brun|\bcheck|\brule)\s*$"
+)
 CLAIMED_AT_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?")
 EXPECTED_CELLS = 8
 PRIORITIES = {"P0", "P1", "P2", "P3"}
@@ -148,6 +159,34 @@ def split_row_cells(line: str) -> list[str]:
     return cells
 
 
+def extract_github_issues(cells: list[str]) -> list[int]:
+    """Extract sorted, unique GitHub issue numbers linked from an 8-cell row.
+
+    Matches full GitHub issue URLs and explicit ``GH`` / ``GitHub`` / ``issue(s)``
+    lists across all cells, plus standalone ``#N`` tokens in the ``Source`` cell
+    (skipping false prefixes such as ``PR #N`` or ``line #N``).
+    """
+    found: set[int] = set()
+    for idx, text in enumerate(cells):
+        for match in GH_URL_RE.finditer(text):
+            number = int(match.group(1))
+            if number > 0:
+                found.add(number)
+        for match in GH_EXPLICIT_LIST_RE.finditer(text):
+            for num_str in re.findall(r"#(\d{1,6})(?!\d)", match.group(1)):
+                number = int(num_str)
+                if number > 0:
+                    found.add(number)
+        if idx == 3:
+            for match in GH_HASH_NUM_RE.finditer(text):
+                prefix = text[max(0, match.start() - 16) : match.start()]
+                if not GH_FALSE_PREFIX_RE.search(prefix):
+                    number = int(match.group(1))
+                    if number > 0:
+                        found.add(number)
+    return sorted(found)
+
+
 def escape_raw_pipes(line: str) -> str:
     """Escape pipes that cannot be structural separators.
 
@@ -199,6 +238,7 @@ def check(
     done_rows = 0
     fixes: list[str] = []
     seen: dict[str, int] = {}
+    github_issues: dict[str, list[int]] = {}
     out_lines: list[str] = []
     row_numbers: list[int] = []
     references: dict[str, list[int]] = {}
@@ -277,6 +317,9 @@ def check(
             )
         else:
             seen[row_id] = number
+        linked = extract_github_issues(cells)
+        if linked:
+            github_issues[row_id] = linked
 
         out_lines.append(line)
 
@@ -328,6 +371,7 @@ def check(
 
     report = {
         "rows": len(seen),
+        "github_issues": github_issues,
         "issues": issues,
         "warnings": warnings,
         "fixes": fixes,
@@ -477,6 +521,13 @@ def print_report(report: dict, *, stream) -> None:
             f"{archive['gated']} gated), {len(archive['issues'])} issue(s)",
             file=stream,
         )
+    linked = report.get("github_issues") or {}
+    if linked:
+        unique_issues = sorted({num for nums in linked.values() for num in nums})
+        print(
+            f"  github issues: {len(linked)} row(s) linked to {len(unique_issues)} issue(s)",
+            file=stream,
+        )
     for fix in report["fixes"]:
         print(f"  fixed: {fix}", file=stream)
     for issue in report["issues"]:
@@ -514,9 +565,20 @@ def main(argv: list[str] | None = None) -> int:
         help="check only the archived rows (docs/backlog-archive.md next to "
         "--file): every row must be `done` or the explicit gate marker `gated`",
     )
+    parser.add_argument(
+        "--github-issue",
+        type=int,
+        default=None,
+        help="list only backlog rows linked to this GitHub issue number",
+    )
+    parser.add_argument(
+        "--no-prompt",
+        action="store_true",
+        help="do not prompt interactively when NATIVE_GUI_PLANNING_DIR is unset",
+    )
     args = parser.parse_args(argv)
 
-    path = args.file or backlog_path()
+    path = args.file or resolve_backlog_path(prompt=not args.no_prompt)
     if args.file is None and not path.is_file():
         print(f"skipped: {path} not found (set NATIVE_GUI_PLANNING_DIR or place planning docs in ../native-gui-docs)")
         return 0
@@ -545,6 +607,18 @@ def main(argv: list[str] | None = None) -> int:
     archived = load_archived_ids(path) if path.name == "backlog.md" else set()
     fixed_text, report = check(text, apply_fix=args.fix, archived_ids=archived)
     report["file"] = str(path)
+    if args.github_issue is not None:
+        matched = sorted(
+            row_id for row_id, nums in report["github_issues"].items() if args.github_issue in nums
+        )
+        if args.json:
+            print(json.dumps({"github_issue": args.github_issue, "rows": matched}, indent=2))
+        else:
+            if matched:
+                print(f"GitHub issue #{args.github_issue}: {', '.join(matched)}")
+            else:
+                print(f"GitHub issue #{args.github_issue}: (no linked backlog rows)")
+        return 0
     # The archive is completed history, so it is checked alongside the backlog it
     # belongs to: every parked row keeps the explicit `gated` marker (B-985).
     if path.name == "backlog.md" and archive_path.is_file():

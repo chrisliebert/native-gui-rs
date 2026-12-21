@@ -68,6 +68,6 @@
 - Prefer typed APIs where the stack supports them.
 
 ## Verification Contract
-- The repository root `AGENTS.md` and [`docs/guides/agent-verification-contract.md`](../docs/guides/agent-verification-contract.md) apply to every change. In short: use the owning test target, never weaken expected values to pass, inspect visuals at actual size, claim only the platforms you ran, and set `done` only when the row's acceptance criteria hold.
+- The repository root `AGENTS.md` and [`docs/guides/agent-verification-contract.md`](../docs/guides/agent-verification-contract.md) apply to every change. In short: use the owning test target, never weaken expected values to pass, inspect visuals at actual size, claim only the platforms you ran, and set `done` only when the row's acceptance criteria hold. If a task needs the planning directory and `NATIVE_GUI_PLANNING_DIR` is unset, prompt the user for it; when a backlog item linked to GitHub issue(s) is resolved on a branch other than `main`, comment on each linked issue with the platform verification matrix (`python scripts/report_issue_resolution.py`).
 
 See `.xgrok/BEST_PRACTICES.md` and `.xgrok/SECURITY.md`.

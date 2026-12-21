@@ -18,9 +18,10 @@ All status, visual-evidence, and closing claims follow [`docs/guides/agent-verif
 The backlog is not in this repository. `scripts/planning_dir.py` resolves it in this order:
 
 1. `NATIVE_GUI_PLANNING_DIR` when that variable is set
-2. otherwise `<parent-of-this-repo>/native-gui-docs`
+2. interactive prompt on a TTY (or ask the user directly in an interactive agent session) when unset
+3. `<parent-of-this-repo>/native-gui-docs` fallback for non-interactive/CI runs
 
-`python scripts/check_backlog.py` skips when that folder is missing. Before filing rows, point the variable at the planning checkout or place `native-gui-docs` at the sibling path above. Confirm with `python scripts/check_backlog.py` (a skip line means the folder was not found).
+`python scripts/check_backlog.py` skips in non-interactive runs when that folder is missing. Before filing rows, confirm `NATIVE_GUI_PLANNING_DIR` is set (ask the user for the path once if unset in an interactive session), and link any matching GitHub issues in `Source` as `GH: #N`. Confirm with `python scripts/check_backlog.py --no-prompt` (a skip line means the folder was not found).
 
 To check whether a code change breaks example screenshots without rewriting the blessed gallery:
 

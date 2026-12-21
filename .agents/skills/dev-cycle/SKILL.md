@@ -72,7 +72,7 @@ The cycle's durable state lives in `$NATIVE_GUI_PLANNING_DIR/backlog.md` as a `#
 
 1. **Host + matrix (`screenshot-review`).** Load `screenshot-review` Part A; detect the OS and run every locally runnable cell (Mock `L0`–`L2` everywhere; native cells for this host; macOS cross-target `--target aarch64-apple-darwin` check when Cocoa or shared traits are in scope). A red baseline is fixed or filed **before** review — otherwise every later phase inherits noise.
 2. **Repo state.** `git --no-pager status --short` and `git --no-pager log --oneline -5`. Note uncommitted work from sibling sessions; never stash, reset, revert, restore, or clean it (see *Git discipline*).
-3. **Backlog health.** `python scripts/check_backlog.py` must report 0 issues. Record open/claimed counts and the highest `B-` id. If rows are `claimed` by a live sibling wave, **do not start a parallel cycle** — join or wait (see `dispatch-wave` Step 4). Claims older than 24 h are flagged by the checker; release them with a note only when the owner is clearly gone.
+3. **Backlog health.** If `NATIVE_GUI_PLANNING_DIR` is not set in the environment, **prompt the user for the planning directory path** before running checks or filing rows. Then run `python scripts/check_backlog.py` (must report 0 issues). Record open/claimed counts, linked GitHub issues, and the highest `B-` id. If rows are `claimed` by a live sibling wave, **do not start a parallel cycle** — join or wait (see `dispatch-wave` Step 4). Claims older than 24 h are flagged by the checker; release them with a note only when the owner is clearly gone.
 4. **Core security & hygiene baseline (`security-audit-core`).** Run `python scripts/check_all.py` (or individually `check_corruption.py`, `check_content_shrink.py`, `check_mojibake.py`, `check_claims.py`, `check_example_coverage.py`, `check_safety_comments.py`, `check_skill_parity.py`, `check_agent_guidance.py`, `update_screenshot_gallery.py --verify`). A corruption or shrink finding is a **P0** — repair it (see *Corruption guard and repair*) before review. Pre-existing failures become backlog rows, not silent fixes.
 5. **Stale processes.** No running example binaries or capture scripts (`pgrep -fl "capture_|gui_"` on Unix; `scripts/check_stale_target_processes.ps1` on Windows). Leftover windows contaminate captures.
 6. Write the cycle section with inputs and `Phase 0 done`.
@@ -189,7 +189,8 @@ Every wave must leave the tree green before the next one starts.
 - **Per-row acceptance** ([`docs/guides/agent-verification-contract.md`](../../../docs/guides/agent-verification-contract.md)):
   - every row closed in the wave ran its owning target (`cargo test -p native-gui-examples --examples` when examples changed);
   - the wave diff changes no asserted value, snapshot, baseline or threshold unless the row asked for it (`git diff -- '*test*' '*mock_*' docs/screenshots/baselines`);
-  - rows whose acceptance needs another platform or a picture are left `code fixed, visual pending` or split, not closed.
+  - rows whose acceptance needs another platform or a picture are left `code fixed, visual pending` or split, not closed;
+  - if the branch is not `main` and a closed row has linked GitHub issue(s), each issue has a resolution comment with the platform verification matrix (`python scripts/report_issue_resolution.py --backlog-id <B-xxx> ... --post`) and its URL recorded in `Notes / Result`.
   A violation reopens the row as P0 for the next wave.
 - A regression introduced by the wave becomes a **P0 row** at the head of the next wave; never paper over it by reverting another lane's work.
 

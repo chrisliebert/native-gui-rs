@@ -224,13 +224,14 @@ impl Server {
             },
             {
                 "name": "backlog_query",
-                "description": "Queries docs/backlog.md rows by id, status, and priority. Read-only.",
+                "description": "Queries backlog.md rows by id, status, priority, and linked GitHub issue. Read-only. If NATIVE_GUI_PLANNING_DIR is unset and backlog.md is missing, prompt the user for the planning directory path.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "id": { "type": "string", "description": "Exact row id, for example B-280." },
                         "status": { "type": "string", "enum": ["open", "claimed", "done"] },
                         "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+                        "github_issue": { "type": "integer", "minimum": 1, "description": "Filter to rows linked to this GitHub issue number." },
                         "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
                     },
                     "additionalProperties": false,
@@ -238,7 +239,7 @@ impl Server {
             },
             {
                 "name": "backlog_validate",
-                "description": "Structural checks over docs/backlog.md: cell count, id shape, duplicate ids, priority/status vocabulary, and claimants on claimed rows. Read-only.",
+                "description": "Structural checks over backlog.md: cell count, id shape, duplicate ids, priority/status vocabulary, claimants on claimed rows, and GitHub issue link summary. Read-only.",
                 "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
             },
             {
@@ -258,7 +259,7 @@ impl Server {
             },
             {
                 "name": "backlog_update",
-                "description": "Updates status, claimant, plan, or notes on one row with the same lock and verify-after-write protocol.",
+                "description": "Updates status, claimant, plan, notes, or linked GitHub issues on one row with the same lock and verify-after-write protocol. Returns github_issue_follow_up when marking a linked row done on a branch other than main.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -268,6 +269,7 @@ impl Server {
                         "plan": { "type": "string" },
                         "notes": { "type": "string", "description": "Replaces the Notes column." },
                         "append_notes": { "type": "string", "description": "Appends to the Notes column after a space." },
+                        "github_issues": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "GitHub issue numbers to merge into Source as GH: #N." },
                     },
                     "required": ["id"],
                     "additionalProperties": false,
@@ -286,6 +288,7 @@ impl Server {
                         "notes": { "type": "string" },
                         "status": { "type": "string", "enum": ["open", "claimed", "done"], "description": "Defaults to open." },
                         "claimed_by": { "type": "string", "description": "Required when status is claimed." },
+                        "github_issues": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "description": "GitHub issue numbers to record in Source as GH: #N." },
                     },
                     "required": ["priority", "item", "source"],
                     "additionalProperties": false,

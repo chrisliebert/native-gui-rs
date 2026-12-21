@@ -111,6 +111,7 @@ Verification of external print CSS, layout invariants, and PDF rendering must be
   - `not run (<reason>)`
   - `hypothesis`
 - Reopen rather than edit history. Append dated notes and keep earlier claims.
+- **GitHub issue links & non-`main` branch resolution.** Record linked GitHub issue numbers in the row's `Source` column as `GH: #N` (or full URL; MCP `backlog_append` / `backlog_update` accept `github_issues`, `backlog_query` accepts `github_issue`, and `scripts/check_backlog.py` accepts `--github-issue`). When a backlog item linked to one or more GitHub issues is resolved on a branch other than `main`, post a comment on each linked GitHub issue with the branch, commit, summary, and platform verification matrix using `python scripts/report_issue_resolution.py --backlog-id <B-xxx> --platform ... --post`, and record the comment URL(s) in `Notes / Result`. (`backlog_update` returns `github_issue_follow_up` automatically when marking a linked row `done` off `main`.)
 
 ## 9. Repository State and Other People's Work
 
@@ -144,4 +145,5 @@ Every completion report, row result or PR body includes:
 - **Visual evidence:** before and after files, lane, capture date, source commit, and whether the frame was viewed at actual size. Otherwise `code fixed, visual pending`.
 - **External docs (when applicable):** page/link diff or verification notes.
 - **Flaky or residual:** anything that failed once, was skipped, or stays open, with its row ID.
+- **GitHub issues (when linked & off `main`):** each linked issue number, the comment URL posted, and the platform verification matrix summary.
 - **Repo state:** base commit, commits from `main` taken in, and confirmation that no unrelated work was touched.

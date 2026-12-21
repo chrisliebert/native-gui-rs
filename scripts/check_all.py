@@ -31,6 +31,13 @@ from pathlib import Path
 CHECKS: tuple[tuple[str, str, tuple[str, ...], str], ...] = (
     ("backlog", "check_backlog.py", (), "Backlog table hygiene"),
     ("backlog_self_test", "check_backlog_test.py", (), "Backlog checker fixtures"),
+    ("planning_dir_self_test", "planning_dir.py", ("--self-test",), "Planning dir resolver fixtures"),
+    (
+        "report_issue_resolution_self_test",
+        "report_issue_resolution.py",
+        ("--self-test",),
+        "GitHub issue resolution reporter fixtures",
+    ),
     ("mojibake", "check_mojibake.py", (), "Documentation encoding"),
     ("mojibake_self_test", "check_mojibake.py", ("--self-test",), "Mojibake fixtures"),
     ("claims", "check_claims.py", (), "Claim-to-evidence ledger"),
