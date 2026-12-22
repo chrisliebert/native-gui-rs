@@ -177,7 +177,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyIcon, DestroyWindow, DispatchMessageW, DrawMenuBar, GetClassNameW, GetClientRect,
     GetIconInfo, GetMenu, GetMessageW, GetParent, GetPropW, GetSystemMetrics, GetWindow,
     GetWindowLongPtrW, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
-    IsWindowVisible, LoadCursorW, LoadImageW, MessageBoxW, PeekMessageW, PostMessageW,
+    IsIconic, IsWindowVisible, LoadCursorW, LoadImageW, MessageBoxW, PeekMessageW, PostMessageW,
     PostQuitMessage, PostThreadMessageW, RegisterClassW, RemovePropW, SendMessageW, SetCursor,
     SetMenu, SetParent, SetPropW, SetWindowLongPtrW, SetWindowLongW, SetWindowPos, SetWindowTextW,
     ShowWindow, SystemParametersInfoW, TrackPopupMenu, TranslateMessage, WindowFromPoint, BM_CLICK,
@@ -3087,7 +3087,7 @@ impl Win32Backend {
             #[cfg(feature = "widgets-text")]
             WidgetKind::RichText => (320, 160),
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::VulkanCanvas => (640, 480),
+            WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas => (640, 480),
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox => (160, 28),
             #[cfg(feature = "widgets-choice")]
@@ -10407,7 +10407,7 @@ impl Backend for Win32Backend {
                     )
                 }
                 #[cfg(feature = "widgets-canvas")]
-                WidgetKind::VulkanCanvas => (
+                WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas => (
                     w!("STATIC"),
                     WS_CHILD | WS_VISIBLE | WS_BORDER,
                     self.parent_hwnd(spec.parent)?,
@@ -10639,16 +10639,19 @@ impl Backend for Win32Backend {
                     SetWindowLongW(hwnd, GWL_STYLE, (style | WS_TABSTOP.0) as i32);
                 }
                 #[cfg(feature = "widgets-canvas")]
-                if spec.kind == WidgetKind::VulkanCanvas {
+                if matches!(spec.kind, WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas) {
                     let _ = SetPropW(hwnd, w!("NATIVE_GUI_FOCUSABLE"), Some(HANDLE(hwnd.0)));
                 }
             }
             #[cfg(feature = "widgets-canvas")]
-            if matches!(spec.kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
+            if matches!(
+                spec.kind,
+                WidgetKind::Canvas | WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas
+            ) {
                 let _ = SetPropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE"), Some(HANDLE(hwnd.0)));
             }
             #[cfg(feature = "widgets-canvas")]
-            if spec.kind == WidgetKind::VulkanCanvas {
+            if matches!(spec.kind, WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas) {
                 let _ = SetPropW(hwnd, w!("NATIVE_GUI_POINTER_BRIDGE"), Some(HANDLE(hwnd.0)));
             }
 
@@ -15264,6 +15267,91 @@ impl Backend for Win32Backend {
         Ok((widget.hwnd.0 as usize, self.hinstance.0 as usize))
     }
 
+    fn native_canvas_window_handle(
+        &self,
+        widget_id: WidgetId,
+    ) -> GuiResult<native_gui_core::window_handle::NativeWindowHandle> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        #[cfg(feature = "widgets-canvas")]
+        let is_gpu_canvas = matches!(widget.kind, WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas);
+        #[cfg(not(feature = "widgets-canvas"))]
+        let is_gpu_canvas = false;
+        if !is_gpu_canvas {
+            return Err(GuiError::UnsupportedWidget("native_canvas_window_handle"));
+        }
+        if widget.hwnd.0.is_null() {
+            return Err(GuiError::Backend("canvas HWND is not available".to_owned()));
+        }
+        Ok(native_gui_core::window_handle::NativeWindowHandle::Win32 {
+            hwnd: widget.hwnd.0 as usize,
+            hinstance: self.hinstance.0 as usize,
+        })
+    }
+
+    fn widget_client_extent(&self, widget_id: WidgetId) -> Option<(f32, f32, u32, u32)> {
+        let widget = self.widgets.get(&widget_id)?;
+        if widget.hwnd.0.is_null() {
+            return Some((0.0, 0.0, 0, 0));
+        }
+        let mut root_id = widget_id;
+        let mut hops = 0usize;
+        while let Some(&parent) = self.widget_parents.get(&root_id) {
+            root_id = parent;
+            hops += 1;
+            if hops > 256 {
+                break;
+            }
+        }
+        let root_hwnd = self
+            .widgets
+            .get(&root_id)
+            .map(|w| w.hwnd)
+            .unwrap_or(widget.hwnd);
+        // SAFETY: `widget.hwnd` and `root_hwnd` are live UI-thread HWNDs.
+        unsafe {
+            if IsIconic(root_hwnd).as_bool() || IsIconic(widget.hwnd).as_bool() {
+                return Some((0.0, 0.0, 0, 0));
+            }
+            let mut rect = RECT::default();
+            if GetClientRect(widget.hwnd, &mut rect).is_err() {
+                return Some((0.0, 0.0, 0, 0));
+            }
+            let pw = (rect.right - rect.left).max(0) as u32;
+            let ph = (rect.bottom - rect.top).max(0) as u32;
+            if pw == 0 || ph == 0 {
+                return Some((0.0, 0.0, 0, 0));
+            }
+            let scale = self.widget_scale_factor(widget_id).max(0.5) as f32;
+            Some((pw as f32 / scale, ph as f32 / scale, pw, ph))
+        }
+    }
+
+    fn split_pane_divider_thickness(&self, _widget_id: WidgetId) -> i32 {
+        AUTO_LAYOUT_GAP
+    }
+
+    fn set_split_ratio(&mut self, widget_id: WidgetId, ratio: u8) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        #[cfg(feature = "widgets-containers")]
+        {
+            widget.ensure_property(WidgetProperty::SplitRatio)?;
+            self.split_ratios.insert(widget_id, ratio.min(100));
+            if self.widgets.contains_key(&widget_id) {
+                self.reflow_children(widget_id)?;
+            }
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-containers"))]
+        {
+            let _ = (widget, ratio);
+            Err(GuiError::UnsupportedWidget("set_split_ratio"))
+        }
+    }
+
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
         let Some(parent_widget) = self.widgets.get(&parent) else {
             return Err(GuiError::WidgetNotFound(parent.0));
@@ -16272,7 +16360,7 @@ impl Backend for Win32Backend {
                 SetWindowLongW(widget.hwnd, GWL_STYLE, updated as i32);
             }
             #[cfg(feature = "widgets-canvas")]
-            if widget.kind == WidgetKind::VulkanCanvas {
+            if matches!(widget.kind, WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas) {
                 if focusable {
                     let _ = SetPropW(
                         widget.hwnd,
@@ -21981,7 +22069,10 @@ impl Win32Backend {
                 let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
                 let _ = &native;
                 #[cfg(feature = "widgets-canvas")]
-                let is_canvas = matches!(native.kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas);
+                let is_canvas = matches!(
+                    native.kind,
+                    WidgetKind::Canvas | WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas
+                );
                 #[cfg(not(feature = "widgets-canvas"))]
                 let is_canvas = {
                     let _ = native;
@@ -22013,7 +22104,10 @@ impl Win32Backend {
                 let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
                 let _ = &native;
                 #[cfg(feature = "widgets-canvas")]
-                let is_canvas = matches!(native.kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas);
+                let is_canvas = matches!(
+                    native.kind,
+                    WidgetKind::Canvas | WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas
+                );
                 #[cfg(not(feature = "widgets-canvas"))]
                 let is_canvas = false;
                 if !is_canvas {
@@ -22106,7 +22200,7 @@ impl Win32Backend {
                         });
                     }
                 }
-                let event_key = format!("U+{key_code:04X}");
+                let event_key = native_gui_core::win32_virtual_key_name(key_code);
                 return Some(if msg.message == WM_BRIDGED_KEY_DOWN {
                     UiEvent::KeyDown {
                         widget_id,
@@ -22700,7 +22794,7 @@ impl Win32Backend {
                     Some(UiEvent::ValueChanged { widget_id, value })
                 }
                 #[cfg(feature = "widgets-canvas")]
-                WidgetKind::VulkanCanvas => None,
+                WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas => None,
                 #[cfg(feature = "widgets-choice")]
                 WidgetKind::ComboBox if notification_code == CBN_SELCHANGE => {
                     const CB_GETCURSEL: u32 = 0x0147;

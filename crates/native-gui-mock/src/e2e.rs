@@ -1551,7 +1551,7 @@ impl<B: E2eBackend, H> Driver<B, H> {
             #[cfg(feature = "widgets-data")]
             WidgetKind::ListView | WidgetKind::TreeView | WidgetKind::DataGrid => (220, 160),
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::Canvas | WidgetKind::VulkanCanvas => (300, 200),
+            WidgetKind::Canvas | WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas => (300, 200),
             _ => (100, 30),
         }
     }

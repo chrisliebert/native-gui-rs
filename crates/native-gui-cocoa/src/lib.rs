@@ -598,7 +598,7 @@ fn default_size(kind: WidgetKind) -> (i32, i32) {
         #[cfg(feature = "widgets-containers")]
         WidgetKind::AlertDialog => (180, 40),
         #[cfg(feature = "widgets-canvas")]
-        WidgetKind::Canvas => (320, 240),
+        WidgetKind::Canvas | WidgetKind::MetalCanvas | WidgetKind::GpuCanvas => (320, 240),
         _ => (200, 24),
     }
 }
@@ -3861,10 +3861,12 @@ unsafe extern "C-unwind" fn canvas_key_down(this: id, _cmd: Sel, event: id) {
         let characters: id = msg_send![event, characters];
         let text = nsstring_to_string(characters);
         let key_name: id = msg_send![event, charactersIgnoringModifiers];
+        let raw_key = nsstring_to_string(key_name);
+        let key_code: u16 = msg_send![event, keyCode];
         let (ctrl, shift, alt) = event_modifiers(event);
         push_bridged_event(UiEvent::KeyDown {
             widget_id: WidgetId(widget_id),
-            key: nsstring_to_string(key_name),
+            key: native_gui_core::cocoa_key_name(&raw_key, key_code),
             ctrl,
             shift,
             alt,
@@ -3885,10 +3887,12 @@ unsafe extern "C-unwind" fn canvas_key_up(this: id, _cmd: Sel, event: id) {
     unsafe {
         let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
         let key_name: id = msg_send![event, charactersIgnoringModifiers];
+        let raw_key = nsstring_to_string(key_name);
+        let key_code: u16 = msg_send![event, keyCode];
         let (ctrl, shift, alt) = event_modifiers(event);
         push_bridged_event(UiEvent::KeyUp {
             widget_id: WidgetId(widget_id),
-            key: nsstring_to_string(key_name),
+            key: native_gui_core::cocoa_key_name(&raw_key, key_code),
             ctrl,
             shift,
             alt,
@@ -10911,7 +10915,7 @@ impl MacosBackend {
                     let origin = NSPoint::new(origin.x, origin.y + center_inset);
                     let _: () = msg_send![view, setFrameOrigin: origin];
                     #[cfg(feature = "widgets-canvas")]
-                    if kind == WidgetKind::MetalCanvas {
+                    if matches!(kind, WidgetKind::MetalCanvas | WidgetKind::GpuCanvas) {
                         let layer: id = msg_send![view, layer];
                         if layer != nil {
                             let window: id = msg_send![view, window];
@@ -12362,7 +12366,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                 return Err(GuiError::UnsupportedCapability("vulkan_surface".to_owned()));
             }
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::MetalCanvas => {
+            WidgetKind::MetalCanvas | WidgetKind::GpuCanvas => {
                 let view: id = msg_send![metal_canvas_view_class(), alloc];
                 let view: id = msg_send![view, initWithFrame: rect];
                 (*view).set_ivar("nativeGuiWidgetId", spec.id.0);
@@ -16233,8 +16237,14 @@ impl Backend for MacosBackend {
         {
             let kind = self.kind_of(widget_id)?;
             ensure_property(kind, WidgetProperty::DrawDemoCube)?;
-            if kind == WidgetKind::MetalCanvas {
-                let handle = self.metal_canvas_handle(widget_id)?;
+            if matches!(kind, WidgetKind::MetalCanvas | WidgetKind::GpuCanvas) {
+                let handle = METAL_CANVAS_HANDLES.with(|handles| {
+                    handles
+                        .borrow()
+                        .get(&widget_id.0)
+                        .copied()
+                        .ok_or(GuiError::WidgetNotFound(widget_id.0))
+                })?;
                 if handle.ca_metal_layer != 0 && handle.mtl_device != 0 {
                     // SAFETY: AppKit and Metal stay on the main thread; receivers are live and selector ABIs match.
                     unsafe {
@@ -16388,6 +16398,112 @@ impl Backend for MacosBackend {
             let _ = widget_id;
             Err(GuiError::UnsupportedWidget("get_metal_canvas_handle"))
         }
+    }
+
+    fn native_canvas_window_handle(
+        &self,
+        widget_id: WidgetId,
+    ) -> GuiResult<native_gui_core::window_handle::NativeWindowHandle> {
+        #[cfg(feature = "widgets-canvas")]
+        {
+            let kind = self.kind_of(widget_id)?;
+            if !matches!(kind, WidgetKind::MetalCanvas | WidgetKind::GpuCanvas) {
+                return Err(GuiError::UnsupportedWidget("native_canvas_window_handle"));
+            }
+            let ns_view = METAL_CANVAS_HANDLES.with(|handles| {
+                handles
+                    .borrow()
+                    .get(&widget_id.0)
+                    .map(|h| h.ns_view)
+                    .ok_or(GuiError::WidgetNotFound(widget_id.0))
+            })?;
+            if ns_view == 0 {
+                return Err(GuiError::Backend(
+                    "Metal canvas NSView is not available yet".to_owned(),
+                ));
+            }
+            Ok(native_gui_core::window_handle::NativeWindowHandle::AppKit { ns_view })
+        }
+        #[cfg(not(feature = "widgets-canvas"))]
+        {
+            let _ = widget_id;
+            Err(GuiError::UnsupportedCapability(
+                "native_canvas_window_handle".to_owned(),
+            ))
+        }
+    }
+
+    fn widget_client_extent(&self, widget_id: WidgetId) -> Option<(f32, f32, u32, u32)> {
+        let entry = self.widgets.get(&widget_id)?;
+        if entry.view == nil {
+            return None;
+        }
+        // SAFETY: AppKit calls stay on the main thread and `entry.view` is live.
+        unsafe {
+            let window: id = if entry.kind == WidgetKind::Window {
+                entry.view
+            } else {
+                msg_send![entry.view, window]
+            };
+            if window == nil {
+                return None;
+            }
+            let miniaturized: BOOL = msg_send![window, isMiniaturized];
+            if miniaturized == YES {
+                return Some((0.0, 0.0, 0, 0));
+            }
+            let scale: f64 = {
+                let s: f64 = msg_send![window, backingScaleFactor];
+                if s > 0.0 { s } else { 1.0 }
+            };
+            let bounds: NSRect = if entry.kind == WidgetKind::Window {
+                let content: id = msg_send![window, contentView];
+                if content == nil {
+                    return Some((0.0, 0.0, 0, 0));
+                }
+                msg_send![content, bounds]
+            } else {
+                msg_send![entry.view, bounds]
+            };
+            if bounds.size.width <= 0.0 || bounds.size.height <= 0.0 {
+                return Some((0.0, 0.0, 0, 0));
+            }
+            let pw = (bounds.size.width * scale).round().max(0.0) as u32;
+            let ph = (bounds.size.height * scale).round().max(0.0) as u32;
+            if pw == 0 || ph == 0 {
+                return Some((0.0, 0.0, 0, 0));
+            }
+            Some((bounds.size.width as f32, bounds.size.height as f32, pw, ph))
+        }
+    }
+
+    fn split_pane_divider_thickness(&self, widget_id: WidgetId) -> i32 {
+        #[cfg(feature = "widgets-containers")]
+        if let Some(entry) = self.widgets.get(&widget_id) {
+            if entry.kind == WidgetKind::SplitPane && entry.view != nil {
+                // SAFETY: `entry.view` is a live `NSSplitView` on the main thread.
+                let thick: f64 = unsafe { msg_send![entry.view, dividerThickness] };
+                if thick.is_finite() && thick >= 0.0 {
+                    return thick.round() as i32;
+                }
+            }
+        }
+        #[cfg(not(feature = "widgets-containers"))]
+        let _ = widget_id;
+        9
+    }
+
+    fn set_split_ratio(&mut self, widget_id: WidgetId, ratio: u8) -> GuiResult<()> {
+        let kind = self.kind_of(widget_id)?;
+        ensure_property(kind, WidgetProperty::SplitRatio)?;
+        #[cfg(feature = "widgets-containers")]
+        {
+            self.split_ratios.insert(widget_id, ratio.min(100));
+            if self.layout_managed.contains(&widget_id) {
+                self.reflow_split(widget_id);
+            }
+        }
+        Ok(())
     }
 
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
@@ -16785,7 +16901,7 @@ impl Backend for MacosBackend {
         // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
         unsafe {
             #[cfg(feature = "widgets-canvas")]
-            if kind == WidgetKind::MetalCanvas {
+            if matches!(kind, WidgetKind::MetalCanvas | WidgetKind::GpuCanvas) {
                 (*view).set_ivar("nativeGuiFocusable", u8::from(focusable));
                 if !focusable {
                     let window: id = msg_send![view, window];
@@ -18375,6 +18491,26 @@ mod tests {
                 assert_eq!(responds, YES, "canvas should implement {selector:?}");
             }
         }
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-canvas")]
+    fn gpu_canvas_exposes_appkit_window_handle_and_normalizes_keys() {
+        let _guard = class_registration_guard();
+        let mut backend = MacosBackend::new().expect("backend");
+        let gpu_id = WidgetId(820);
+        let spec = WidgetSpec::new(gpu_id, WidgetKind::GpuCanvas);
+        backend.create_widget(&spec).expect("create GpuCanvas");
+        let handle = backend
+            .native_canvas_window_handle(gpu_id)
+            .expect("native canvas window handle");
+        assert!(matches!(
+            handle,
+            native_gui_core::window_handle::NativeWindowHandle::AppKit { ns_view } if ns_view != 0
+        ));
+        backend.remove(gpu_id).expect("remove GpuCanvas");
+        assert_eq!(native_gui_core::cocoa_key_name("\u{1b}", 53), "Escape");
+        assert_eq!(native_gui_core::cocoa_key_name("W", 13), "w");
     }
 
     #[test]

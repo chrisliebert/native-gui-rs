@@ -1896,6 +1896,8 @@ fn setter_for(property: WidgetProperty) -> Setter {
         WidgetProperty::RowIcons => {
             |ui, id| ui.set_row_icons(id, &[Some(IconRole::Folder), Some(IconRole::File)])
         }
+        #[cfg(feature = "widgets-containers")]
+        WidgetProperty::SplitRatio => |ui, id| ui.set_split_ratio(id, 40),
         _ => panic!("unhandled property in test setter_for: {property:?}"),
     }
 }

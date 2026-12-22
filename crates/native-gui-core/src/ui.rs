@@ -170,7 +170,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 162 items: 160 methods declared here, the inherited
+/// The trait carries 166 items: 164 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -184,7 +184,7 @@ impl Operation {
 /// | Menus & menu items | 10 | menu structure, attachment, item enablement/labels, dynamic insert/remove |
 /// | Text & input properties | 12 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace, explicit font, live selection readback, native spell checking |
 /// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
-/// | Layout, containers & flow | 13 | size/min size/layout size, natural size, compressed-size floor, position, flow padding, container direction/wrap/scroll/gap/padding |
+/// | Layout, containers & flow | 16 | size/min size/layout size/client extent, natural size, compressed-size floor, position, flow padding, container direction/wrap/scroll/gap/padding, split divider thickness & ratio |
 /// | Collections, grids & trees | 18 | list items, runtime combo-box items, list columns/rows, per-row art-provider icons, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
 /// | Presentation & tool strips | 10 | background, tooltip, alert level, image source/fit, toolbar items/orientation, typed image resources |
@@ -195,7 +195,7 @@ impl Operation {
 /// | Theming & stock art | 9 | theme apply/override/capabilities, system mode/high contrast, stock-art icon set/query, art capabilities |
 /// | Events, tasks & lane introspection | 10 | event polling/blocking, wake hook, advanced-control hosting, backend name, timer and motion capabilities/start/scoped start/cancel |
 /// | Canvas, GPU & displays | 10 | scenes/surfaces, demo cube, GPU fallback/surface capabilities, display capabilities/enumeration/scale |
-/// | Native handles & text measurement | 4 | Vulkan-canvas native handle and its associated type, top-level window handle, inherited `measure_text` |
+/// | Native handles & text measurement | 5 | Vulkan/Metal/GPU canvas native handles and associated type, top-level window handle, inherited `measure_text` |
 /// | Screenshot & E2E adapters | 14 | window/widget capture, native readbacks and simulated input, E2E capability/actions/poll |
 ///
 /// # Maintenance
@@ -206,7 +206,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 160 fns + 1 assoc type + 1 supertrait fn = 162
+/// It must print `Backend 164 fns + 1 assoc type + 1 supertrait fn = 166
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -851,6 +851,30 @@ pub trait Backend: TextMeasure {
     /// Returns backend-native handle information for a Metal canvas widget.
     fn metal_canvas_handle(&self, _widget_id: WidgetId) -> GuiResult<MetalCanvasHandle> {
         Err(GuiError::UnsupportedCapability("metal_surface".to_owned()))
+    }
+    /// Returns the platform-native window/view handle backing a GPU canvas widget
+    /// (`VulkanCanvas`, `MetalCanvas`, or `GpuCanvas`).
+    fn native_canvas_window_handle(
+        &self,
+        _widget_id: WidgetId,
+    ) -> GuiResult<crate::window_handle::NativeWindowHandle> {
+        Err(GuiError::UnsupportedCapability(
+            "native_canvas_window_handle".to_owned(),
+        ))
+    }
+    /// Returns the widget's live native `(logical_w, logical_h, phys_w, phys_h)` client extent,
+    /// returning `Some((0.0, 0.0, 0, 0))` when minimized or collapsed, or `None` when
+    /// `Ui::layout_rect` + `widget_scale_factor` should be used.
+    fn widget_client_extent(&self, _widget_id: WidgetId) -> Option<(f32, f32, u32, u32)> {
+        None
+    }
+    /// Returns the native divider thickness in logical pixels for a `SplitPane`.
+    fn split_pane_divider_thickness(&self, _widget_id: WidgetId) -> i32 {
+        0
+    }
+    /// Updates the first-pane share (`0..=100`) on a `SplitPane`.
+    fn set_split_ratio(&mut self, _widget_id: WidgetId, _ratio: u8) -> GuiResult<()> {
+        Ok(())
     }
     /// Adds a child widget to a parent widget.
     fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()>;
@@ -1530,6 +1554,9 @@ pub struct Ui<B: Backend> {
     /// App-requested explicit size axes (`set_size`, `spec.size`, or `set_layout_style`),
     /// distinguishing pinned axes from `seed_branch`-seeded natural sizes.
     explicit_size_axes: std::collections::HashMap<WidgetId, (bool, bool)>,
+    /// Live first/second pane pixel shares captured from `SplitPaneMoved` events so
+    /// subsequent `compute_layout` passes preserve user-dragged divider positions.
+    split_pane_pixel_shares: std::collections::HashMap<WidgetId, (f32, f32)>,
     /// Auto-layout hook installed once layout sizing, container flow, or
     /// explicit layout roots are used so minimal apps that never configure
     /// layout do not statically link the full solver in `show`/`pre_dispatch`.
@@ -1624,6 +1651,7 @@ impl<B: Backend> Ui<B> {
             layout_nodes: std::collections::HashMap::new(),
             layout_node_widgets: std::collections::HashMap::new(),
             explicit_size_axes: std::collections::HashMap::new(),
+            split_pane_pixel_shares: std::collections::HashMap::new(),
             auto_layout_fn: None,
             pending_events: VecDeque::new(),
             #[cfg(any(feature = "property-grid", feature = "webview"))]
@@ -1716,6 +1744,8 @@ impl<B: Backend> Ui<B> {
             WidgetKind::VulkanCanvas => (true, "vulkan_surface"),
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => (true, "metal_surface"),
+            #[cfg(feature = "widgets-canvas")]
+            WidgetKind::GpuCanvas => (true, "gpu_surface"),
             _ => (false, ""),
         };
         let gpu_capabilities = if is_gpu_canvas {
@@ -1728,6 +1758,10 @@ impl<B: Backend> Ui<B> {
             WidgetKind::VulkanCanvas => !gpu_capabilities.vulkan_surface,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => !gpu_capabilities.metal_surface,
+            #[cfg(feature = "widgets-canvas")]
+            WidgetKind::GpuCanvas => {
+                !gpu_capabilities.vulkan_surface && !gpu_capabilities.metal_surface
+            }
             _ => false,
         };
         if gpu_degraded {
@@ -1812,6 +1846,17 @@ impl<B: Backend> Ui<B> {
         }
         if self.hidden_widgets.contains(&id) {
             owned_style.display = crate::layout::Display::None;
+        }
+        #[cfg(feature = "widgets-containers")]
+        if kind == WidgetKind::SplitPane {
+            let divider = self.backend.split_pane_divider_thickness(id).max(0) as f32;
+            if divider > 0.0 {
+                let len = crate::layout::LengthPercentage::length(divider);
+                owned_style.gap = crate::layout::Size {
+                    width: len,
+                    height: len,
+                };
+            }
         }
         #[cfg(feature = "widgets-containers")]
         if kind == WidgetKind::Tabs {
@@ -2280,6 +2325,41 @@ impl<B: Backend> Ui<B> {
             return Err(GuiError::UnsupportedWidget("native_window_handle"));
         }
         self.backend.native_window_handle(window_id)
+    }
+
+    /// Returns the platform handles of a GPU canvas widget (`VulkanCanvas`,
+    /// `MetalCanvas`, or `GpuCanvas`).
+    pub fn native_canvas_window_handle(
+        &self,
+        widget_id: WidgetId,
+    ) -> GuiResult<crate::window_handle::NativeWindowHandle> {
+        let spec = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        #[cfg(feature = "widgets-canvas")]
+        let is_gpu_canvas = matches!(
+            spec.kind,
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas | WidgetKind::GpuCanvas
+        );
+        #[cfg(not(feature = "widgets-canvas"))]
+        let is_gpu_canvas = false;
+        if !is_gpu_canvas {
+            return Err(GuiError::UnsupportedWidget("native_canvas_window_handle"));
+        }
+        self.backend.native_canvas_window_handle(widget_id)
+    }
+
+    /// Returns a `raw-window-handle` 0.6 view of a GPU canvas widget
+    /// (`VulkanCanvas`, `MetalCanvas`, or `GpuCanvas`) implementing
+    /// `HasWindowHandle` and `HasDisplayHandle`.
+    #[cfg(feature = "raw-window-handle")]
+    pub fn canvas_window_handle(
+        &self,
+        widget_id: WidgetId,
+    ) -> GuiResult<crate::window_handle::UiWindowHandle<'_>> {
+        self.native_canvas_window_handle(widget_id)
+            .map(crate::window_handle::UiWindowHandle::new)
     }
 
     /// Returns a `raw-window-handle` 0.6 view of a top-level window that
@@ -3400,6 +3480,38 @@ impl<B: Backend> Ui<B> {
         self.parent_local_layout_rect(widget_id, rect)
     }
 
+    /// Returns the widget's live physical client size `(width, height)` in pixels,
+    /// returning `(0, 0)` when minimized or collapsed.
+    pub fn widget_physical_size(&self, widget_id: WidgetId) -> GuiResult<(u32, u32)> {
+        let (_, _, pw, ph) = self.widget_client_extent(widget_id)?;
+        Ok((pw, ph))
+    }
+
+    /// Returns both logical client dimensions and physical pixel dimensions
+    /// `(logical_w, logical_h, phys_w, phys_h)` for a widget (e.g. GPU canvas),
+    /// returning all zeros when minimized or collapsed.
+    pub fn widget_client_extent(&self, widget_id: WidgetId) -> GuiResult<(f32, f32, u32, u32)> {
+        if !self.widgets.contains_key(&widget_id) {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        }
+        if let Some(extent) = self.backend.widget_client_extent(widget_id) {
+            return Ok(extent);
+        }
+        let scale = self.backend.widget_scale_factor(widget_id).max(0.5);
+        match self.layout_rect(widget_id) {
+            Ok(rect) if rect.width > 0.0 && rect.height > 0.0 => {
+                let pw = (rect.width as f64 * scale).round().max(0.0) as u32;
+                let ph = (rect.height as f64 * scale).round().max(0.0) as u32;
+                if pw == 0 || ph == 0 {
+                    Ok((0.0, 0.0, 0, 0))
+                } else {
+                    Ok((rect.width, rect.height, pw, ph))
+                }
+            }
+            _ => Ok((0.0, 0.0, 0, 0)),
+        }
+    }
+
     /// Renders the computed layout of `root` and its descendants as an
     /// indented text tree, one widget per line: id, kind, text, the
     /// parent-local rect from the last [`Self::compute_layout`], and flags
@@ -4502,7 +4614,10 @@ impl<B: Backend> Ui<B> {
             .get_mut(&widget_id)
             .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
         #[cfg(feature = "widgets-canvas")]
-        let skip_property_check = spec.kind == WidgetKind::VulkanCanvas && gpu_canvas_fallback;
+        let skip_property_check = matches!(
+            spec.kind,
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas | WidgetKind::GpuCanvas
+        ) && gpu_canvas_fallback;
         #[cfg(not(feature = "widgets-canvas"))]
         let skip_property_check = false;
         if !skip_property_check {
@@ -5263,6 +5378,96 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
+    /// Sets the first-pane share (`0..=100`) on a [`WidgetKind::SplitPane`] at runtime.
+    #[cfg(feature = "widgets-containers")]
+    pub fn set_split_ratio(&mut self, widget_id: WidgetId, ratio: u8) -> GuiResult<()> {
+        let clamped = ratio.min(100);
+        let spec = self.require_property(widget_id, WidgetProperty::SplitRatio)?;
+        let previous = spec.split_ratio;
+        spec.split_ratio = Some(clamped);
+        if let Err(error) = self.backend.set_split_ratio(widget_id, clamped) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.split_ratio = previous;
+            }
+            return Err(error);
+        }
+        self.split_pane_pixel_shares.remove(&widget_id);
+        self.invalidate_layout(widget_id);
+        Ok(())
+    }
+
+    /// Synchronizes `Ui`'s layout model with a [`UiEvent::SplitPaneMoved`] event without
+    /// snapping the user-dragged divider back or oscillating on `compute_layout`.
+    ///
+    /// Returns `Ok(true)` if the layout changed and should be recomputed, or `Ok(false)`
+    /// for stale pre-layout extents or movements within the 2 px deadband.
+    #[cfg(feature = "widgets-containers")]
+    pub fn sync_split_pane_moved(
+        &mut self,
+        split_id: WidgetId,
+        position: i32,
+        extent: i32,
+    ) -> GuiResult<bool> {
+        let spec = self.require_property(split_id, WidgetProperty::SplitRatio)?;
+        if extent <= 0 || position <= 0 {
+            return Ok(false);
+        }
+        let horizontal =
+            spec.container_direction.unwrap_or(ContainerDirection::Horizontal)
+                == ContainerDirection::Horizontal;
+        let visible_children: Vec<WidgetId> = self
+            .children_index
+            .get(&split_id)
+            .map(|children| {
+                children
+                    .iter()
+                    .copied()
+                    .filter(|id| !self.is_effectively_hidden(*id))
+                    .collect()
+            })
+            .unwrap_or_default();
+        if visible_children.len() != 2 {
+            return Ok(false);
+        }
+        let (first, second) = (visible_children[0], visible_children[1]);
+        if let Ok(split_rect) = self.layout_rect(split_id) {
+            let split_extent = if horizontal {
+                split_rect.width
+            } else {
+                split_rect.height
+            };
+            if split_extent <= 0.0 || (split_extent - extent as f32).abs() > split_extent * 0.15 {
+                return Ok(false);
+            }
+        }
+        let divider = self.backend.split_pane_divider_thickness(split_id).max(0) as f32;
+        let min_for = |id: WidgetId| -> f32 {
+            let (mw, mh) = self.min_sizes.get(&id).copied().unwrap_or((0, 0));
+            (if horizontal { mw } else { mh }).max(1) as f32
+        };
+        let min_first = min_for(first);
+        let min_second = min_for(second);
+        let avail = (extent as f32 - divider).max(min_first + min_second);
+        let target_pos = (position as f32).clamp(min_first, (avail - min_second).max(min_first));
+        if let Ok(rect) = self.layout_rect(first) {
+            let current = if horizontal { rect.width } else { rect.height };
+            if (current - target_pos).abs() <= 2.0 {
+                return Ok(false);
+            }
+        }
+        let second_pos = (avail - target_pos).max(1.0);
+        let ratio_u8 = ((target_pos / avail.max(1.0)) * 100.0)
+            .round()
+            .clamp(1.0, 99.0) as u8;
+        if let Some(spec) = self.widgets.get_mut(&split_id) {
+            spec.split_ratio = Some(ratio_u8);
+        }
+        self.split_pane_pixel_shares
+            .insert(split_id, (target_pos.max(1.0), second_pos));
+        self.invalidate_layout(split_id);
+        Ok(true)
+    }
+
     /// Draws the built-in colored cube demo into a `WidgetKind::VulkanCanvas`.
     pub fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         self.widget_spec(widget_id)?
@@ -5649,6 +5854,9 @@ impl<B: Backend> Ui<B> {
         // got a quantized-lane floor; see the pass after the loop.
         let mut row_containers = Vec::new();
         let mut floored = HashSet::new();
+        let mut toolbar_host_candidates = Vec::new();
+        #[cfg(feature = "widgets-containers")]
+        let mut split_panes = Vec::new();
         while let Some(id) = stack.pop() {
             if let Some(children) = self.children_index.get(&id) {
                 stack.extend(children.iter().copied());
@@ -5667,6 +5875,14 @@ impl<B: Backend> Ui<B> {
             let Ok(style) = self.layout_tree.style(node).cloned() else {
                 continue;
             };
+            #[cfg(feature = "widgets-containers")]
+            if self
+                .widgets
+                .get(&id)
+                .is_some_and(|spec| spec.kind == WidgetKind::SplitPane)
+            {
+                split_panes.push(id);
+            }
             // A leaf's natural width is seeded only in a row parent - the
             // same rule the old parent-direction map applied.
             let parent_row = self
@@ -5889,6 +6105,129 @@ impl<B: Backend> Ui<B> {
             if changed {
                 let _ = self.layout_tree.set_style(node, next);
             }
+            if !is_hidden
+                && !explicit_w
+                && !explicit_h
+                && self
+                    .widgets
+                    .get(&id)
+                    .is_some_and(|spec| spec.kind == WidgetKind::Container)
+            {
+                toolbar_host_candidates.push(id);
+            }
+        }
+        // Collapse pure chrome-toolbar host containers bottom-up so hosts wrapping a
+        // window-owned NSToolbar leave no empty row or parent container gap.
+        for host_id in toolbar_host_candidates.into_iter().rev() {
+            let Some(children) = self.children_index.get(&host_id) else {
+                continue;
+            };
+            let mut saw_visible_child = false;
+            let mut all_chrome_hidden = true;
+            for &child in children {
+                if self.is_effectively_hidden(child) {
+                    continue;
+                }
+                saw_visible_child = true;
+                let is_chrome_kind = self.widgets.get(&child).is_some_and(|spec| {
+                    matches!(spec.kind, WidgetKind::Toolbar | WidgetKind::Container)
+                });
+                let child_none = self
+                    .layout_nodes
+                    .get(&child)
+                    .and_then(|n| self.layout_tree.style(*n).ok())
+                    .is_some_and(|s| s.display == crate::layout::Display::None);
+                if !is_chrome_kind || !child_none {
+                    all_chrome_hidden = false;
+                    break;
+                }
+            }
+            if saw_visible_child && all_chrome_hidden {
+                if let Some(&host_node) = self.layout_nodes.get(&host_id) {
+                    if let Ok(mut host_style) = self.layout_tree.style(host_node).cloned() {
+                        if host_style.display != crate::layout::Display::None {
+                            host_style.display = crate::layout::Display::None;
+                            let _ = self.layout_tree.set_style(host_node, host_style);
+                        }
+                    }
+                }
+            }
+        }
+        // Sync SplitPane divider gap and ratio shares across its two non-hidden panes.
+        #[cfg(feature = "widgets-containers")]
+        for split_id in split_panes {
+            let divider = self.backend.split_pane_divider_thickness(split_id).max(0) as f32;
+            let gap_len = crate::layout::LengthPercentage::length(divider);
+            if let Some(&split_node) = self.layout_nodes.get(&split_id) {
+                if let Ok(mut s_style) = self.layout_tree.style(split_node).cloned() {
+                    if s_style.gap.width != gap_len || s_style.gap.height != gap_len {
+                        s_style.gap = crate::layout::Size {
+                            width: gap_len,
+                            height: gap_len,
+                        };
+                        let _ = self.layout_tree.set_style(split_node, s_style);
+                    }
+                }
+            }
+            let ratio_shares = self.split_pane_pixel_shares.get(&split_id).copied().or_else(|| {
+                self.widgets
+                    .get(&split_id)
+                    .and_then(|spec| spec.split_ratio)
+                    .map(|r| {
+                        let first = r.clamp(1, 99) as f32;
+                        (first, (100.0 - first).max(1.0))
+                    })
+            });
+            if let Some((first_share, second_share)) = ratio_shares {
+                let visible_panes: Vec<WidgetId> = self
+                    .children_index
+                    .get(&split_id)
+                    .map(|children| {
+                        children
+                            .iter()
+                            .copied()
+                            .filter(|c| !self.is_effectively_hidden(*c))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if visible_panes.len() == 2 {
+                    let total_share = (first_share + second_share).max(1.0);
+                    for (pane_id, share) in [
+                        (visible_panes[0], first_share),
+                        (visible_panes[1], second_share),
+                    ] {
+                        let (ew, eh) = self
+                            .explicit_size_axes
+                            .get(&pane_id)
+                            .copied()
+                            .unwrap_or((false, false));
+                        let horizontal = self
+                            .widgets
+                            .get(&split_id)
+                            .and_then(|s| s.container_direction)
+                            .unwrap_or(ContainerDirection::Horizontal)
+                            == ContainerDirection::Horizontal;
+                        let axis_explicit = if horizontal { ew } else { eh };
+                        if axis_explicit {
+                            continue;
+                        }
+                        if let Some(&pane_node) = self.layout_nodes.get(&pane_id) {
+                            if let Ok(mut p_style) = self.layout_tree.style(pane_node).cloned() {
+                                let basis = crate::layout::Dimension::percent(share / total_share);
+                                if p_style.flex_grow != share
+                                    || p_style.flex_shrink != 1.0
+                                    || p_style.flex_basis != basis
+                                {
+                                    p_style.flex_grow = share;
+                                    p_style.flex_shrink = 1.0;
+                                    p_style.flex_basis = basis;
+                                    let _ = self.layout_tree.set_style(pane_node, p_style);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         // A row of buttons (a toolbar, an action row) must not be compressed
         // below its tallest button's floor plus its vertical padding, or the
@@ -6016,8 +6355,20 @@ impl<B: Backend> Ui<B> {
             let _ = self.layout_tree.attach_child(parent_node, child_node);
         }
         #[cfg(feature = "widgets-containers")]
-        if self.widgets.get(&parent).map(|spec| spec.kind) == Some(WidgetKind::Tabs) {
-            self.style_tab_page(child);
+        if self
+            .widgets
+            .get(&parent)
+            .is_some_and(|spec| matches!(spec.kind, WidgetKind::Tabs | WidgetKind::SplitPane))
+        {
+            if self
+                .widgets
+                .get(&parent)
+                .is_some_and(|spec| spec.kind == WidgetKind::Tabs)
+            {
+                self.style_tab_page(child);
+            } else {
+                self.invalidate_layout(parent);
+            }
         }
         // The new parent's direction can wake an auto axis of the child's
         // leaves.
@@ -14362,6 +14713,9 @@ mod tests {
         reject_theme: bool,
         reject_theme_override: bool,
         add_child_calls: usize,
+        chrome_toolbar: bool,
+        split_divider_thickness: Option<i32>,
+        gpu_canvas_window_handle: Option<crate::window_handle::NativeWindowHandle>,
     }
 
     impl std::ops::Deref for CustomMeasuringBackend {
@@ -14398,6 +14752,11 @@ mod tests {
                 if self.inner.created.get(&widget_id).map(|s| s.kind) == Some(WidgetKind::Tabs) {
                     return Some((200, h));
                 }
+            }
+            if self.chrome_toolbar
+                && self.inner.created.get(&widget_id).map(|s| s.kind) == Some(WidgetKind::Toolbar)
+            {
+                return Some((0, 0));
             }
             self.inner.natural_size(widget_id)
         }
@@ -14617,6 +14976,25 @@ mod tests {
         }
         fn metal_canvas_handle(&self, widget_id: WidgetId) -> GuiResult<MetalCanvasHandle> {
             self.inner.metal_canvas_handle(widget_id)
+        }
+        fn native_canvas_window_handle(
+            &self,
+            widget_id: WidgetId,
+        ) -> GuiResult<crate::window_handle::NativeWindowHandle> {
+            if let Some(handle) = self.gpu_canvas_window_handle {
+                return Ok(handle);
+            }
+            self.inner.native_canvas_window_handle(widget_id)
+        }
+        fn widget_client_extent(&self, widget_id: WidgetId) -> Option<(f32, f32, u32, u32)> {
+            self.inner.widget_client_extent(widget_id)
+        }
+        fn split_pane_divider_thickness(&self, widget_id: WidgetId) -> i32 {
+            self.split_divider_thickness
+                .unwrap_or_else(|| self.inner.split_pane_divider_thickness(widget_id))
+        }
+        fn set_split_ratio(&mut self, widget_id: WidgetId, ratio: u8) -> GuiResult<()> {
+            self.inner.set_split_ratio(widget_id, ratio)
         }
         fn add_child(&mut self, parent: WidgetId, child: WidgetId) -> GuiResult<()> {
             self.add_child_calls += 1;
@@ -15339,6 +15717,90 @@ mod tests {
                 row_rect.height >= field_rect.height,
                 "row {row:?} ({row_rect:?}) shorter than field ({field_rect:?})"
             );
+        }
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-canvas")]
+    fn gpu_canvas_and_canvas_window_handle_bridge_portably() {
+        use crate::window_handle::NativeWindowHandle;
+
+        let mut backend = CustomMeasuringBackend {
+            chrome_toolbar: true,
+            split_divider_thickness: Some(9),
+            gpu_canvas_window_handle: Some(NativeWindowHandle::Wayland {
+                surface: 0x1111,
+                display: 0x2222,
+            }),
+            ..CustomMeasuringBackend::default()
+        };
+        backend.inner.set_gpu_surface_capabilities(GpuSurfaceCapabilities {
+            vulkan_surface: true,
+            metal_surface: false,
+            directx_surface: false,
+            raw_window_handle: true,
+            diagnostic_placeholder: false,
+            headless_emulation: false,
+        });
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("Studio")).unwrap();
+        let label = ui.create(WidgetKind::Label, Some("Status")).unwrap();
+        let gpu = ui.create(WidgetKind::GpuCanvas, None).unwrap();
+
+        assert!(matches!(
+            ui.native_canvas_window_handle(label),
+            Err(GuiError::UnsupportedWidget("native_canvas_window_handle"))
+        ));
+        assert_eq!(
+            ui.native_canvas_window_handle(gpu).unwrap(),
+            NativeWindowHandle::Wayland {
+                surface: 0x1111,
+                display: 0x2222,
+            }
+        );
+        #[cfg(feature = "raw-window-handle")]
+        {
+            use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
+            let rwh = ui.canvas_window_handle(gpu).unwrap();
+            assert!(rwh.window_handle().is_ok());
+            assert!(rwh.display_handle().is_ok());
+        }
+
+        #[cfg(feature = "widgets-containers")]
+        {
+            let toolbar_row = ui.create(WidgetKind::Container, None).unwrap();
+            let toolbar = ui.create(WidgetKind::Toolbar, None).unwrap();
+            let split = ui
+                .create_with(WidgetKind::SplitPane, |s| s.split_ratio = Some(70))
+                .unwrap();
+            let right = ui.create(WidgetKind::Container, None).unwrap();
+            let root = ui.create(WidgetKind::Container, None).unwrap();
+            ui.set_container_gap(root, 4).unwrap();
+            ui.attach(window, root).unwrap();
+            ui.attach(toolbar_row, toolbar).unwrap();
+            ui.attach(root, toolbar_row).unwrap();
+            ui.attach(root, split).unwrap();
+            ui.set_flex_grow(split, 1.0).unwrap();
+            ui.attach(split, gpu).unwrap();
+            ui.attach(split, right).unwrap();
+            ui.set_layout_root(window).unwrap();
+            ui.compute_layout(window, 1009.0, 600.0).unwrap();
+
+            let (lw, lh, pw, ph) = ui.widget_client_extent(gpu).unwrap();
+            assert!((lw - 700.0).abs() < 1.0, "expected ~700 logical width, got {lw}");
+            assert!((lh - 600.0).abs() < 1.0, "chrome toolbar host must collapse to 0; got lh={lh}");
+            assert_eq!((pw, ph), (700, 600));
+
+            assert!(!ui.sync_split_pane_moved(split, 500, 300).unwrap());
+            assert!(ui.sync_split_pane_moved(split, 500, 1009).unwrap());
+            ui.compute_layout(window, 1009.0, 600.0).unwrap();
+            let (lw2, _, _, _) = ui.widget_client_extent(gpu).unwrap();
+            assert!((lw2 - 500.0).abs() < 1.0, "expected ~500 after drag, got {lw2}");
+
+            ui.set_split_ratio(split, 60).unwrap();
+            ui.compute_layout(window, 1009.0, 600.0).unwrap();
+            let (lw3, _, _, _) = ui.widget_client_extent(gpu).unwrap();
+            assert!((lw3 - 600.0).abs() < 1.0, "expected ~600 after set_split_ratio(60), got {lw3}");
         }
     }
 }

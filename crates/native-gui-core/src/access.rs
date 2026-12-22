@@ -92,7 +92,9 @@ impl AccessibleRole {
             #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => Self::TextArea,
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => Self::Canvas,
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas | WidgetKind::GpuCanvas => {
+                Self::Canvas
+            }
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox => Self::CheckBox,
             #[cfg(feature = "widgets-choice")]
@@ -303,6 +305,8 @@ mod tests {
             (WidgetKind::TextArea, AccessibleRole::TextArea),
             #[cfg(feature = "widgets-canvas")]
             (WidgetKind::VulkanCanvas, AccessibleRole::Canvas),
+            #[cfg(feature = "widgets-canvas")]
+            (WidgetKind::GpuCanvas, AccessibleRole::Canvas),
             #[cfg(feature = "widgets-choice")]
             (WidgetKind::Checkbox, AccessibleRole::CheckBox),
             #[cfg(feature = "widgets-choice")]

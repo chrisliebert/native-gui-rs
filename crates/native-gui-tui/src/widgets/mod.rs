@@ -69,6 +69,8 @@ pub(crate) fn draw(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect)
         WidgetKind::VulkanCanvas => canvas::draw_vulkan_canvas(painter, spec, rect),
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => canvas::draw_metal_canvas(painter, spec, rect),
+        #[cfg(feature = "widgets-canvas")]
+        WidgetKind::GpuCanvas => canvas::draw_gpu_canvas(painter, spec, rect),
         #[cfg(feature = "widgets-choice")]
         WidgetKind::Checkbox => choice::draw_checkbox(painter, spec, rect),
         #[cfg(feature = "widgets-choice")]
@@ -142,6 +144,8 @@ pub(crate) fn kind_label(kind: WidgetKind) -> &'static str {
         WidgetKind::VulkanCanvas => "VulkanCanvas",
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::MetalCanvas => "MetalCanvas",
+        #[cfg(feature = "widgets-canvas")]
+        WidgetKind::GpuCanvas => "GpuCanvas",
         #[cfg(feature = "widgets-choice")]
         WidgetKind::Checkbox => "Checkbox",
         #[cfg(feature = "widgets-choice")]

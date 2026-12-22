@@ -4232,6 +4232,9 @@ pub struct GtkBackend {
     window_options: HashMap<WidgetId, WindowOptions>,
     /// Transient owner tracking per window.
     transient_parents: HashMap<WidgetId, WidgetId>,
+    /// Shared per-SplitPane first-pane ratio (`0..=100`) cells updated by `set_split_ratio`.
+    #[cfg_attr(not(feature = "widgets-containers"), allow(dead_code))]
+    split_ratios: HashMap<WidgetId, Rc<Cell<i32>>>,
     /// Active timer records.
     timers: HashMap<TimerId, GtkTimer>,
 }
@@ -4377,6 +4380,7 @@ impl GtkBackend {
             tray_icons: HashMap::new(),
             window_options: HashMap::new(),
             transient_parents: HashMap::new(),
+            split_ratios: HashMap::new(),
             timers: HashMap::new(),
         }
     }
@@ -7355,7 +7359,8 @@ impl Backend for GtkBackend {
                 // divider at that share of the allocation (GTK clamps the
                 // result to the children's minimum sizes). Afterwards the
                 // divider follows the user's drags.
-                let ratio = i32::from(spec.split_ratio.unwrap_or(50).min(100));
+                let ratio = Rc::new(Cell::new(i32::from(spec.split_ratio.unwrap_or(50).min(100))));
+                self.split_ratios.insert(spec.id, Rc::clone(&ratio));
                 // Re-apply the ratio until the user drags, including after the
                 // first allocation. A single tick at the first non-zero extent
                 // (sometimes the unconstrained natural width) left the sash at
@@ -7425,6 +7430,7 @@ impl Backend for GtkBackend {
 
                 let tick_dragged = Rc::clone(&user_dragged);
                 let tick_applying = Rc::clone(&applying);
+                let tick_ratio = Rc::clone(&ratio);
                 paned.add_tick_callback(move |paned, _clock| {
                     if tick_dragged.get() {
                         return gtk::glib::ControlFlow::Break;
@@ -7445,7 +7451,7 @@ impl Backend for GtkBackend {
                         .map(|child| paned_child_request(paned, &child))
                         .unwrap_or(0);
                     let desired = clamp_split_position(
-                        split_position(ratio, extent),
+                        split_position(tick_ratio.get(), extent),
                         extent,
                         start_min,
                         end_min,
@@ -8152,7 +8158,7 @@ impl Backend for GtkBackend {
                 })
             }
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::VulkanCanvas => {
+            WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas => {
                 use gtk::prelude::*;
                 let canvas = gtk::DrawingArea::new();
                 let (width, height) = spec.size.unwrap_or((640, 360));
@@ -9199,7 +9205,7 @@ impl Backend for GtkBackend {
         // commits both report `Char` and `TextChanged` stays the value-level
         // signal.
         #[cfg(feature = "widgets-canvas")]
-        let is_vulkan_canvas = spec.kind == WidgetKind::VulkanCanvas;
+        let is_vulkan_canvas = matches!(spec.kind, WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas);
         #[cfg(not(feature = "widgets-canvas"))]
         let is_vulkan_canvas = false;
         if native_gui_core::focus::is_focusable(spec) || is_vulkan_canvas {
@@ -9243,7 +9249,10 @@ impl Backend for GtkBackend {
                 if has_focus_for_keys.get() && !stroke_claims_accelerator(&key_app, key, state) {
                     key_events.borrow_mut().push_back(UiEvent::KeyDown {
                         widget_id,
-                        key: key.name().map(|name| name.to_string()).unwrap_or_default(),
+                        key: key
+                            .name()
+                            .map(|name| native_gui_core::gtk_key_name(name.as_str()))
+                            .unwrap_or_default(),
                         ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
                         shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
                         alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
@@ -9258,7 +9267,10 @@ impl Backend for GtkBackend {
                 if has_focus_for_releases.get() {
                     key_up_events.borrow_mut().push_back(UiEvent::KeyUp {
                         widget_id,
-                        key: key.name().map(|name| name.to_string()).unwrap_or_default(),
+                        key: key
+                            .name()
+                            .map(|name| native_gui_core::gtk_key_name(name.as_str()))
+                            .unwrap_or_default(),
                         ctrl: state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
                         shift: state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
                         alt: state.contains(gtk::gdk::ModifierType::ALT_MASK),
@@ -13352,6 +13364,85 @@ impl Backend for GtkBackend {
         Err(GuiError::UnsupportedWidget("get_vulkan_canvas_handle"))
     }
 
+    fn native_canvas_window_handle(
+        &self,
+        widget_id: WidgetId,
+    ) -> GuiResult<native_gui_core::window_handle::NativeWindowHandle> {
+        use native_gui_core::window_handle::NativeWindowHandle;
+        let handle = self.native_handle(widget_id)?;
+        match handle {
+            VulkanCanvasHandle::Wayland { surface, display } => {
+                Ok(NativeWindowHandle::Wayland { surface, display })
+            }
+            VulkanCanvasHandle::X11 { window, display } => {
+                Ok(NativeWindowHandle::X11 { window, display })
+            }
+            _ => Err(GuiError::UnsupportedCapability(
+                "native_canvas_window_handle".to_owned(),
+            )),
+        }
+    }
+
+    fn widget_client_extent(&self, widget_id: WidgetId) -> Option<(f32, f32, u32, u32)> {
+        use gtk::prelude::*;
+        let widget = self.widgets.get(&widget_id)?.widget();
+        if !widget.is_mapped() {
+            return Some((0.0, 0.0, 0, 0));
+        }
+        let lw = widget.width();
+        let lh = widget.height();
+        if lw <= 0 || lh <= 0 {
+            return Some((0.0, 0.0, 0, 0));
+        }
+        let scale = i32::from(widget.scale_factor()).max(1) as u32;
+        Some((
+            lw as f32,
+            lh as f32,
+            (lw as u32).saturating_mul(scale),
+            (lh as u32).saturating_mul(scale),
+        ))
+    }
+
+    fn set_split_ratio(&mut self, widget_id: WidgetId, ratio: u8) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        #[cfg(feature = "widgets-containers")]
+        {
+            use gtk::prelude::*;
+            let NativeWidget::SplitPane(paned) = widget else {
+                return Err(GuiError::UnsupportedWidget("set_split_ratio"));
+            };
+            let clamped = i32::from(ratio.min(100));
+            if let Some(cell) = self.split_ratios.get(&widget_id) {
+                cell.set(clamped);
+            }
+            let extent = match paned.orientation() {
+                gtk::Orientation::Horizontal => paned.width(),
+                _ => paned.height(),
+            };
+            if extent > 0 {
+                let start_min = paned
+                    .start_child()
+                    .map(|child| paned_child_request(paned, &child))
+                    .unwrap_or(0);
+                let end_min = paned
+                    .end_child()
+                    .map(|child| paned_child_request(paned, &child))
+                    .unwrap_or(0);
+                let desired =
+                    clamp_split_position(split_position(clamped, extent), extent, start_min, end_min);
+                paned.set_position(desired);
+            }
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-containers"))]
+        {
+            let _ = (widget, ratio);
+            Err(GuiError::UnsupportedWidget("set_split_ratio"))
+        }
+    }
+
     fn set_canvas_scene(&mut self, widget_id: WidgetId, scene: &CanvasScene) -> GuiResult<()> {
         let Some(widget) = self.widgets.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -13707,6 +13798,7 @@ impl Backend for GtkBackend {
         self.font_dialog_data.borrow_mut().remove(&widget_id);
         self.window_options.remove(&widget_id);
         self.transient_parents.remove(&widget_id);
+        self.split_ratios.remove(&widget_id);
         self.timers
             .retain(|_, timer| timer.widget_scope.map(|(id, _)| id) != Some(widget_id));
         Ok(())

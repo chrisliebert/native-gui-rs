@@ -175,6 +175,9 @@ win32 = ["dep:native-gui-win32"]
 windows-backend = ["win32"]
 cocoa = ["dep:native-gui-cocoa"]
 cocoa-backend = ["cocoa"]
+# Cross-platform desktop selector: enables `win32` on Windows, `gtk` on Linux,
+# and `cocoa` on macOS (non-matching targets ignore their scoped optional deps).
+native = ["win32", "gtk", "cocoa"]
 # Web (wasm32-unknown-unknown) selector. The optional dependency is
 # target-scoped to wasm32 above, so `web` is inert on desktop hosts; on wasm32
 # it exposes `backend::web` and aliases `NativeBackend` to `WebBackend`.

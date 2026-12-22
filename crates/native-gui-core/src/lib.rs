@@ -179,6 +179,9 @@ pub use ui::{
     Backend, Capability, InputMode, LoopFlow, MetalCanvasHandle, Operation, RunStop, Ui,
     VulkanCanvasHandle,
 };
+pub use events::{
+    cocoa_key_name, gtk_key_name, normalize_key_name, win32_virtual_key_name,
+};
 #[cfg(feature = "webview")]
 pub use webview::{
     WebViewBackend, WebViewCommand, WebViewContent, WebViewError, WebViewOptions, WebViewState,

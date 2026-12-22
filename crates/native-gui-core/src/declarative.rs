@@ -815,6 +815,15 @@ impl VulkanCanvas {
     }
 }
 
+#[cfg(feature = "widgets-canvas")]
+pub struct GpuCanvas;
+#[cfg(feature = "widgets-canvas")]
+impl GpuCanvas {
+    pub fn new() -> Node<'static> {
+        Node::new(WidgetKind::GpuCanvas)
+    }
+}
+
 #[cfg(feature = "widgets-choice")]
 pub struct ComboBox;
 #[cfg(feature = "widgets-choice")]
@@ -1410,6 +1419,8 @@ mod tests {
             TextArea::new("").kind,
             #[cfg(feature = "widgets-canvas")]
             VulkanCanvas::new().kind,
+            #[cfg(feature = "widgets-canvas")]
+            GpuCanvas::new().kind,
             #[cfg(feature = "widgets-choice")]
             ComboBox::new("").kind,
             #[cfg(feature = "widgets-range")]
@@ -1459,6 +1470,8 @@ mod tests {
             WidgetKind::TextArea,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,
+            #[cfg(feature = "widgets-canvas")]
+            WidgetKind::GpuCanvas,
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox,
             #[cfg(feature = "widgets-choice")]

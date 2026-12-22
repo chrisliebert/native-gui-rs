@@ -2554,7 +2554,10 @@ impl Backend for WebBackend {
             #[cfg(feature = "widgets-range")]
             WidgetKind::Slider | WidgetKind::ProgressBar | WidgetKind::SpinBox => {}
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::Canvas | WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => {}
+            WidgetKind::Canvas
+            | WidgetKind::VulkanCanvas
+            | WidgetKind::MetalCanvas
+            | WidgetKind::GpuCanvas => {}
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => {}
             _ => {
@@ -3714,7 +3717,9 @@ impl Backend for WebBackend {
             #[cfg(feature = "widgets-range")]
             WidgetKind::SpinBox => widgets_remaining::create_widget(self, &document, spec)?,
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::MetalCanvas => widgets_remaining::create_widget(self, &document, spec)?,
+            WidgetKind::MetalCanvas | WidgetKind::GpuCanvas => {
+                widgets_remaining::create_widget(self, &document, spec)?
+            }
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => widgets_remaining::create_widget(self, &document, spec)?,
             _ => unreachable!(),
@@ -5735,7 +5740,7 @@ impl Backend for WebBackend {
         #[cfg(feature = "widgets-canvas")]
         let is_gpu = matches!(
             spec.kind,
-            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas | WidgetKind::GpuCanvas
         );
         #[cfg(not(feature = "widgets-canvas"))]
         let is_gpu = false;

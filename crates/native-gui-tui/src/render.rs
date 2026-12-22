@@ -964,7 +964,7 @@ impl<'c, 'a> Painter<'c, 'a> {
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::Canvas => (24, 10),
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => (48, 10),
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas | WidgetKind::GpuCanvas => (48, 10),
             #[cfg(feature = "widgets-media")]
             WidgetKind::Image => (24, 8),
             #[cfg(feature = "widgets-text")]

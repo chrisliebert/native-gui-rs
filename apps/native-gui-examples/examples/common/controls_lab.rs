@@ -59,7 +59,7 @@ pub struct CatalogEntry {
 }
 
 /// Every portable widget kind, grouped by category.
-pub const CATALOG: [CatalogEntry; 32] = [
+pub const CATALOG: [CatalogEntry; 33] = [
     CatalogEntry {
         kind: WidgetKind::Window,
         name: "Window",
@@ -251,6 +251,12 @@ pub const CATALOG: [CatalogEntry; 32] = [
         name: "VulkanCanvas",
         category: Category::Drawing,
         description: "GPU demo surface (GPU backends only)",
+    },
+    CatalogEntry {
+        kind: WidgetKind::GpuCanvas,
+        name: "GpuCanvas",
+        category: Category::Drawing,
+        description: "Portable GPU surface (Metal on Cocoa, Vulkan on Win32/GTK4)",
     },
 ];
 

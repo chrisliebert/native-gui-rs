@@ -152,7 +152,7 @@ pub(crate) fn create_widget(
         #[cfg(feature = "widgets-text")]
         WidgetKind::RichText => create_rich_text(document, spec),
         #[cfg(feature = "widgets-canvas")]
-        WidgetKind::MetalCanvas => create_gpu_placeholder(document, spec),
+        WidgetKind::MetalCanvas | WidgetKind::GpuCanvas => create_gpu_placeholder(document, spec),
         _ => Err(GuiError::UnsupportedWidget(
             "WidgetKind not yet implemented in native-gui-web",
         )),
@@ -171,6 +171,7 @@ pub(crate) fn placeholder_label(kind: WidgetKind) -> Option<String> {
         let (capability, reason) = match kind {
             WidgetKind::VulkanCanvas => ("VulkanCanvas", VULKAN_REASON),
             WidgetKind::MetalCanvas => ("MetalCanvas", METAL_REASON),
+            WidgetKind::GpuCanvas => ("GpuCanvas", VULKAN_REASON),
             _ => return None,
         };
         Some(capability_label(capability, reason))
@@ -1778,6 +1779,11 @@ fn create_gpu_placeholder(
             "MetalCanvas",
             METAL_REASON,
             "ng-gpu-placeholder ng-metal-canvas-placeholder",
+        ),
+        WidgetKind::GpuCanvas => (
+            "GpuCanvas",
+            VULKAN_REASON,
+            "ng-gpu-placeholder ng-vulkan-canvas-placeholder",
         ),
         _ => ("GPU canvas", "capability unavailable", "ng-gpu-placeholder"),
     };

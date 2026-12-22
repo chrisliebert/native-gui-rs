@@ -456,6 +456,11 @@ pub(crate) fn draw_metal_canvas(painter: &mut Painter<'_, '_>, spec: &WidgetSpec
     draw_gpu_placeholder(painter, spec, rect, "MetalCanvas", "no Metal surface");
 }
 
+/// Draws the `GpuCanvas` capability placeholder.
+pub(crate) fn draw_gpu_canvas(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, rect: Rect) {
+    draw_gpu_placeholder(painter, spec, rect, "GpuCanvas", "no GPU surface");
+}
+
 fn draw_gpu_placeholder(
     painter: &mut Painter<'_, '_>,
     spec: &WidgetSpec,

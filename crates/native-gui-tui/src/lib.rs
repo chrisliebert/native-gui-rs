@@ -3377,9 +3377,7 @@ mod tests {
             #[cfg(feature = "widgets-text")]
             WidgetKind::TextArea => spec.text = Some("area text".to_owned()),
             #[cfg(feature = "widgets-canvas")]
-            WidgetKind::VulkanCanvas => {}
-            #[cfg(feature = "widgets-canvas")]
-            WidgetKind::MetalCanvas => {}
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas | WidgetKind::GpuCanvas => {}
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox => {
                 spec.text = Some("Enabled".to_owned());
@@ -3526,6 +3524,8 @@ mod tests {
             WidgetKind::VulkanCanvas => "VulkanCanvas",
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::MetalCanvas => "MetalCanvas",
+            #[cfg(feature = "widgets-canvas")]
+            WidgetKind::GpuCanvas => "GpuCanvas",
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox => "[x]",
             #[cfg(feature = "widgets-choice")]

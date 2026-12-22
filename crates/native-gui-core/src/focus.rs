@@ -142,6 +142,8 @@ mod standalone_stubs {
             WidgetKind::TextArea,
             #[cfg(feature = "widgets-canvas")]
             WidgetKind::VulkanCanvas,
+            #[cfg(feature = "widgets-canvas")]
+            WidgetKind::GpuCanvas,
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox,
             #[cfg(feature = "widgets-choice")]
@@ -202,7 +204,7 @@ pub fn default_focusable(kind: WidgetKind) -> bool {
         #[cfg(feature = "widgets-range")]
         WidgetKind::ProgressBar => false,
         #[cfg(feature = "widgets-canvas")]
-        WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas => false,
+        WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas | WidgetKind::GpuCanvas => false,
         #[cfg(feature = "widgets-media")]
         WidgetKind::Image => false,
         WidgetKind::Button => true,
@@ -1931,6 +1933,8 @@ mod tests {
             (WidgetKind::TextArea, true),
             #[cfg(feature = "widgets-canvas")]
             (WidgetKind::VulkanCanvas, false),
+            #[cfg(feature = "widgets-canvas")]
+            (WidgetKind::GpuCanvas, false),
             #[cfg(feature = "widgets-choice")]
             (WidgetKind::Checkbox, true),
             #[cfg(feature = "widgets-choice")]
@@ -1975,7 +1979,11 @@ mod tests {
 
         #[cfg(all(feature = "widgets-canvas", not(test_standalone)))]
         {
-            for kind in [WidgetKind::VulkanCanvas, WidgetKind::MetalCanvas] {
+            for kind in [
+                WidgetKind::VulkanCanvas,
+                WidgetKind::MetalCanvas,
+                WidgetKind::GpuCanvas,
+            ] {
                 let mut canvas = WidgetSpec::new(WidgetId(3), kind);
                 assert!(!is_focusable(&canvas), "{kind:?} defaults to non-focusable");
                 canvas.focusable = Some(true);

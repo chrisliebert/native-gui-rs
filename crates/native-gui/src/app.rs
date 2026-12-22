@@ -209,11 +209,66 @@ pub trait App<B: Backend> {
 /// or `"web"` behind the matching feature; without a backend feature the app
 /// runs headlessly on the Mock backend.
 #[cfg(all(target_os = "windows", feature = "win32"))]
+pub fn init_native_backend(_title: &str) -> GuiResult<Win32Backend> {
+    Win32Backend::new(WIN32_CLASS_NAME)
+}
+
+#[cfg(all(target_os = "linux", feature = "gtk"))]
+pub fn init_native_backend(title: &str) -> GuiResult<GtkBackend> {
+    // GTK init through the backend applies its startup settings (renderer,
+    // EGL vendor) first.
+    crate::backend::linux_gtk::init().map_err(|err| GuiError::Backend(err.to_string()))?;
+    // Name the process for the desktop (file-chooser "Recent", portal and
+    // window-switcher labels) unless the host already chose one.
+    if gtk4::glib::application_name().is_none() {
+        gtk4::glib::set_application_name(title);
+    }
+    Ok(GtkBackend::new(&gtk_app_id(title)))
+}
+
+#[cfg(all(target_os = "macos", feature = "cocoa"))]
+pub fn init_native_backend(_title: &str) -> GuiResult<MacosBackend> {
+    MacosBackend::new()
+}
+
+#[cfg(all(target_arch = "wasm32", feature = "web"))]
+pub fn init_native_backend(_title: &str) -> GuiResult<WebBackend> {
+    Ok(WebBackend::new())
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    feature = "tui",
+    not(any(
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "macos", feature = "cocoa"),
+    ))
+))]
+pub fn init_native_backend(_title: &str) -> GuiResult<TuiBackend> {
+    Ok(TuiBackend::default())
+}
+
+#[cfg(all(
+    feature = "mock",
+    not(any(
+        all(target_os = "linux", feature = "gtk"),
+        all(target_os = "windows", feature = "win32"),
+        all(target_os = "macos", feature = "cocoa"),
+        all(target_arch = "wasm32", feature = "web"),
+        all(not(target_arch = "wasm32"), feature = "tui"),
+    ))
+))]
+pub fn init_native_backend(_title: &str) -> GuiResult<MockBackend> {
+    Ok(MockBackend::default())
+}
+
+#[cfg(all(target_os = "windows", feature = "win32"))]
 pub fn run<A>(title: &str, app: A) -> GuiResult<()>
 where
     A: App<Win32Backend>,
 {
-    let backend = Win32Backend::new(WIN32_CLASS_NAME)?;
+    let backend = init_native_backend(title)?;
     run_with(title, backend, app)
 }
 
@@ -226,15 +281,7 @@ pub fn run<A>(title: &str, app: A) -> GuiResult<()>
 where
     A: App<GtkBackend>,
 {
-    // GTK init through the backend applies its startup settings (renderer,
-    // EGL vendor) first.
-    crate::backend::linux_gtk::init().map_err(|err| GuiError::Backend(err.to_string()))?;
-    // Name the process for the desktop (file-chooser "Recent", portal and
-    // window-switcher labels) unless the host already chose one.
-    if gtk4::glib::application_name().is_none() {
-        gtk4::glib::set_application_name(title);
-    }
-    let backend = GtkBackend::new(&gtk_app_id(title));
+    let backend = init_native_backend(title)?;
     run_with(title, backend, app)
 }
 
@@ -243,7 +290,7 @@ pub fn run<A>(title: &str, app: A) -> GuiResult<()>
 where
     A: App<MacosBackend>,
 {
-    let backend = MacosBackend::new()?;
+    let backend = init_native_backend(title)?;
     run_with(title, backend, app)
 }
 

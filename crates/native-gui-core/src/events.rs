@@ -667,3 +667,191 @@ impl UiEvent {
         false
     }
 }
+
+/// Normalizes a [`UiEvent::KeyDown`] / [`UiEvent::KeyUp`] key string across Win32 (`"U+XXXX"`),
+/// GTK4 (`"Control_L"`, `"space"`), Cocoa (`"\u{1b}"`, `"\r"`, `"\u{F700}"`), Web, and Mock
+/// backends into a canonical lowercase token (`"w"`, `"escape"`, `"enter"`, `"space"`, `"left"`,
+/// `"control"`, etc.).
+pub fn normalize_key_name(key: &str) -> String {
+    let trimmed = key.trim();
+    if let Some(hex) = trimmed
+        .strip_prefix("U+")
+        .or_else(|| trimmed.strip_prefix("u+"))
+    {
+        if let Ok(vk) = u32::from_str_radix(hex, 16) {
+            return match vk {
+                0x08 => "backspace".to_owned(),
+                0x09 => "tab".to_owned(),
+                0x0D => "enter".to_owned(),
+                0x10 => "shift".to_owned(),
+                0x11 => "control".to_owned(),
+                0x12 => "alt".to_owned(),
+                0x1B => "escape".to_owned(),
+                0x20 => "space".to_owned(),
+                0x25 => "left".to_owned(),
+                0x26 => "up".to_owned(),
+                0x27 => "right".to_owned(),
+                0x28 => "down".to_owned(),
+                0x2E => "delete".to_owned(),
+                0x30..=0x39 => char::from(vk as u8).to_string(),
+                0x41..=0x5A => char::from((vk as u8).to_ascii_lowercase()).to_string(),
+                0x70..=0x7B => format!("f{}", vk - 0x70 + 1),
+                _ => trimmed.to_ascii_lowercase(),
+            };
+        }
+    }
+
+    match trimmed {
+        "\u{08}" | "\u{7f}" => return "backspace".to_owned(),
+        "\t" => return "tab".to_owned(),
+        "\r" | "\n" => return "enter".to_owned(),
+        "\u{1b}" => return "escape".to_owned(),
+        " " => return "space".to_owned(),
+        "\u{F700}" => return "up".to_owned(),
+        "\u{F701}" => return "down".to_owned(),
+        "\u{F702}" => return "left".to_owned(),
+        "\u{F703}" => return "right".to_owned(),
+        "\u{F728}" => return "delete".to_owned(),
+        _ => {}
+    }
+
+    let lower = trimmed.to_ascii_lowercase();
+    match lower.as_str() {
+        "spacebar" | "space" => "space".to_owned(),
+        "esc" | "escape" => "escape".to_owned(),
+        "return" | "enter" | "kp_enter" => "enter".to_owned(),
+        "ctrl" | "control" | "control_l" | "control_r" | "lcontrol" | "rcontrol" => {
+            "control".to_owned()
+        }
+        "shift" | "shift_l" | "shift_r" | "lshift" | "rshift" => "shift".to_owned(),
+        "alt" | "alt_l" | "alt_r" | "lalt" | "ralt" | "option" => "alt".to_owned(),
+        "arrowleft" | "left" => "left".to_owned(),
+        "arrowup" | "up" => "up".to_owned(),
+        "arrowright" | "right" => "right".to_owned(),
+        "arrowdown" | "down" => "down".to_owned(),
+        "iso_left_tab" | "tab" => "tab".to_owned(),
+        "backspace" => "backspace".to_owned(),
+        "delete" | "del" => "delete".to_owned(),
+        _ => lower,
+    }
+}
+
+/// Converts a Win32 virtual-key code (`VK_*`) into a portable [`UiEvent::KeyDown`] /
+/// [`UiEvent::KeyUp`] key identifier.
+pub fn win32_virtual_key_name(vk: u16) -> String {
+    match vk {
+        0x08 => "Backspace".to_owned(),
+        0x09 => "Tab".to_owned(),
+        0x0D => "Return".to_owned(),
+        0x10 => "Shift".to_owned(),
+        0x11 => "Control".to_owned(),
+        0x12 => "Alt".to_owned(),
+        0x1B => "Escape".to_owned(),
+        0x20 => "Space".to_owned(),
+        0x21 => "PageUp".to_owned(),
+        0x22 => "PageDown".to_owned(),
+        0x23 => "End".to_owned(),
+        0x24 => "Home".to_owned(),
+        0x25 => "Left".to_owned(),
+        0x26 => "Up".to_owned(),
+        0x27 => "Right".to_owned(),
+        0x28 => "Down".to_owned(),
+        0x2D => "Insert".to_owned(),
+        0x2E => "Delete".to_owned(),
+        0x30..=0x39 => char::from(vk as u8).to_string(),
+        0x41..=0x5A => char::from((vk as u8).to_ascii_lowercase()).to_string(),
+        0x70..=0x87 => format!("F{}", vk - 0x70 + 1),
+        _ => format!("U+{vk:04X}"),
+    }
+}
+
+/// Converts AppKit `charactersIgnoringModifiers` (and virtual `keyCode` fallback) into a
+/// portable [`UiEvent::KeyDown`] / [`UiEvent::KeyUp`] key identifier.
+pub fn cocoa_key_name(chars: &str, key_code: u16) -> String {
+    match chars {
+        "\u{1b}" => return "Escape".to_owned(),
+        "\r" | "\n" | "\u{03}" => return "Return".to_owned(),
+        "\t" | "\u{19}" => return "Tab".to_owned(),
+        " " => return "Space".to_owned(),
+        "\u{7f}" | "\u{08}" => return "Backspace".to_owned(),
+        "\u{F700}" => return "Up".to_owned(),
+        "\u{F701}" => return "Down".to_owned(),
+        "\u{F702}" => return "Left".to_owned(),
+        "\u{F703}" => return "Right".to_owned(),
+        "\u{F728}" => return "Delete".to_owned(),
+        "\u{F729}" => return "Home".to_owned(),
+        "\u{F72B}" => return "End".to_owned(),
+        "\u{F72C}" => return "PageUp".to_owned(),
+        "\u{F72D}" => return "PageDown".to_owned(),
+        _ => {}
+    }
+    if chars.len() == 1 {
+        let ch = chars.chars().next().unwrap_or_default();
+        if ch.is_ascii_alphabetic() {
+            return ch.to_ascii_lowercase().to_string();
+        }
+    }
+    match key_code {
+        0x24 | 0x4C => "Return".to_owned(),
+        0x30 => "Tab".to_owned(),
+        0x31 => "Space".to_owned(),
+        0x33 => "Backspace".to_owned(),
+        0x35 => "Escape".to_owned(),
+        0x75 => "Delete".to_owned(),
+        0x7B => "Left".to_owned(),
+        0x7C => "Right".to_owned(),
+        0x7D => "Down".to_owned(),
+        0x7E => "Up".to_owned(),
+        _ => chars.to_owned(),
+    }
+}
+
+/// Converts a GTK/GDK keysym name (`gtk::gdk::Key::name`) into a portable
+/// [`UiEvent::KeyDown`] / [`UiEvent::KeyUp`] key identifier.
+pub fn gtk_key_name(name: &str) -> String {
+    match name {
+        "space" => "Space".to_owned(),
+        "BackSpace" => "Backspace".to_owned(),
+        "ISO_Left_Tab" => "Tab".to_owned(),
+        "KP_Enter" => "Return".to_owned(),
+        "Control_L" | "Control_R" => "Control".to_owned(),
+        "Shift_L" | "Shift_R" => "Shift".to_owned(),
+        "Alt_L" | "Alt_R" => "Alt".to_owned(),
+        other if other.len() == 1 && other.as_bytes()[0].is_ascii_alphabetic() => {
+            other.to_ascii_lowercase()
+        }
+        other => other.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod key_name_tests {
+    use super::*;
+
+    #[test]
+    fn key_helpers_normalize_across_backends() {
+        assert_eq!(win32_virtual_key_name(0x57), "w");
+        assert_eq!(win32_virtual_key_name(0x1B), "Escape");
+        assert_eq!(win32_virtual_key_name(0x0D), "Return");
+        assert_eq!(win32_virtual_key_name(0x25), "Left");
+        assert_eq!(win32_virtual_key_name(0x20), "Space");
+
+        assert_eq!(cocoa_key_name("g", 5), "g");
+        assert_eq!(cocoa_key_name("W", 13), "w");
+        assert_eq!(cocoa_key_name("\u{1b}", 53), "Escape");
+        assert_eq!(cocoa_key_name("\r", 36), "Return");
+        assert_eq!(cocoa_key_name("\u{F700}", 126), "Up");
+        assert_eq!(cocoa_key_name(" ", 49), "Space");
+
+        assert_eq!(gtk_key_name("a"), "a");
+        assert_eq!(gtk_key_name("space"), "Space");
+        assert_eq!(gtk_key_name("Control_L"), "Control");
+        assert_eq!(gtk_key_name("Return"), "Return");
+
+        assert_eq!(normalize_key_name("U+0057"), "w");
+        assert_eq!(normalize_key_name("U+0025"), "left");
+        assert_eq!(normalize_key_name("Return"), "enter");
+        assert_eq!(normalize_key_name("Escape"), "escape");
+        assert_eq!(normalize_key_name("Control_L"), "control");
+    }
+}

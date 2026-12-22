@@ -134,6 +134,9 @@ pub enum WidgetKind {
     #[cfg(feature = "widgets-canvas")]
     /// Native Apple Metal rendering surface backed by `CAMetalLayer` on macOS.
     MetalCanvas,
+    #[cfg(feature = "widgets-canvas")]
+    /// Portable GPU rendering surface (`MetalCanvas` on Cocoa, `VulkanCanvas` on Win32/GTK4).
+    GpuCanvas,
     #[cfg(feature = "widgets-choice")]
     Checkbox,
     #[cfg(feature = "widgets-choice")]
@@ -215,6 +218,8 @@ pub const ALL_KINDS: &[WidgetKind] = &[
     WidgetKind::VulkanCanvas,
     #[cfg(feature = "widgets-canvas")]
     WidgetKind::MetalCanvas,
+    #[cfg(feature = "widgets-canvas")]
+    WidgetKind::GpuCanvas,
     #[cfg(feature = "widgets-choice")]
     WidgetKind::Checkbox,
     #[cfg(feature = "widgets-choice")]
@@ -391,6 +396,9 @@ pub enum WidgetProperty {
     Font,
     /// Per-row stock-art icon roles for list controls (`DataList`, `ListView`).
     RowIcons,
+    /// First-pane split ratio (`SplitPane`).
+    #[cfg(feature = "widgets-containers")]
+    SplitRatio,
 }
 
 impl WidgetProperty {
@@ -457,6 +465,8 @@ impl WidgetProperty {
         WidgetProperty::MetalHandle,
         WidgetProperty::Font,
         WidgetProperty::RowIcons,
+        #[cfg(feature = "widgets-containers")]
+        WidgetProperty::SplitRatio,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -639,7 +649,9 @@ impl WidgetProperty {
             #[cfg(not(feature = "widgets-canvas"))]
             WidgetProperty::NativeHandle => &[],
             #[cfg(feature = "widgets-canvas")]
-            WidgetProperty::DrawDemoCube => &[WidgetKind::VulkanCanvas, WidgetKind::MetalCanvas],
+            WidgetProperty::DrawDemoCube => {
+                &[WidgetKind::VulkanCanvas, WidgetKind::MetalCanvas, WidgetKind::GpuCanvas]
+            }
             #[cfg(not(feature = "widgets-canvas"))]
             WidgetProperty::DrawDemoCube => &[],
             WidgetProperty::CopyToClipboard | WidgetProperty::PasteFromClipboard => {
@@ -728,6 +740,8 @@ impl WidgetProperty {
             WidgetProperty::RowIcons => &[WidgetKind::DataList, WidgetKind::ListView],
             #[cfg(not(feature = "widgets-data"))]
             WidgetProperty::RowIcons => &[],
+            #[cfg(feature = "widgets-containers")]
+            WidgetProperty::SplitRatio => &[WidgetKind::SplitPane],
         }
     }
 
@@ -796,6 +810,8 @@ impl WidgetProperty {
             WidgetProperty::MetalHandle => "metal_canvas_handle",
             WidgetProperty::Font => "set_font",
             WidgetProperty::RowIcons => "set_row_icons",
+            #[cfg(feature = "widgets-containers")]
+            WidgetProperty::SplitRatio => "set_split_ratio",
         }
     }
 
@@ -3219,6 +3235,8 @@ pub fn abstractable_widget_types() -> &'static [WidgetKind] {
         WidgetKind::TextArea,
         #[cfg(feature = "widgets-canvas")]
         WidgetKind::VulkanCanvas,
+        #[cfg(feature = "widgets-canvas")]
+        WidgetKind::GpuCanvas,
         #[cfg(feature = "widgets-choice")]
         WidgetKind::Checkbox,
         #[cfg(feature = "widgets-choice")]
@@ -3500,6 +3518,8 @@ mod tests {
         assert!(list.contains(&WidgetKind::TextArea));
         #[cfg(feature = "widgets-canvas")]
         assert!(list.contains(&WidgetKind::VulkanCanvas));
+        #[cfg(feature = "widgets-canvas")]
+        assert!(list.contains(&WidgetKind::GpuCanvas));
         #[cfg(feature = "widgets-choice")]
         assert!(list.contains(&WidgetKind::Checkbox));
         #[cfg(feature = "widgets-choice")]
@@ -3535,7 +3555,7 @@ mod tests {
             expected_len += 1;
         }
         if cfg!(feature = "widgets-canvas") {
-            expected_len += 2;
+            expected_len += 3;
         }
         if cfg!(feature = "widgets-range") {
             expected_len += 3;
@@ -3863,6 +3883,8 @@ mod tests {
             WidgetProperty::ContainerWrap => 58,
             WidgetProperty::Font => 59,
             WidgetProperty::RowIcons => 60,
+            #[cfg(feature = "widgets-containers")]
+            WidgetProperty::SplitRatio => 61,
         }
     }
 

@@ -3256,6 +3256,23 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_split_ratio(&mut self, widget_id: WidgetId, ratio: u8) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        #[cfg(feature = "widgets-containers")]
+        {
+            spec.ensure_property(WidgetProperty::SplitRatio)?;
+            spec.split_ratio = Some(ratio.min(100));
+            Ok(())
+        }
+        #[cfg(not(feature = "widgets-containers"))]
+        {
+            let _ = ratio;
+            Err(GuiError::UnsupportedWidget("set_split_ratio"))
+        }
+    }
+
     fn draw_demo_cube(&mut self, widget_id: WidgetId) -> GuiResult<()> {
         let Some(spec) = self.created.get(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));
@@ -3263,10 +3280,10 @@ impl Backend for MockBackend {
         spec.ensure_property(WidgetProperty::DrawDemoCube)?;
         if self.gpu_fallbacks.contains_key(&widget_id) {
             #[cfg(feature = "widgets-canvas")]
-            let cap = if spec.kind == WidgetKind::MetalCanvas {
-                "metal_surface"
-            } else {
-                "vulkan_surface"
+            let cap = match spec.kind {
+                WidgetKind::MetalCanvas => "metal_surface",
+                WidgetKind::GpuCanvas => "gpu_surface",
+                _ => "vulkan_surface",
             };
             #[cfg(not(feature = "widgets-canvas"))]
             let cap = "vulkan_surface";
@@ -3283,7 +3300,10 @@ impl Backend for MockBackend {
         let _ = spec;
         let _ = policy;
         #[cfg(feature = "widgets-canvas")]
-        if spec.kind != WidgetKind::VulkanCanvas && spec.kind != WidgetKind::MetalCanvas {
+        if !matches!(
+            spec.kind,
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas | WidgetKind::GpuCanvas
+        ) {
             return Err(GuiError::UnsupportedWidget("vulkan_canvas"));
         }
         #[cfg(not(feature = "widgets-canvas"))]
@@ -3314,8 +3334,11 @@ impl Backend for MockBackend {
             return Err(GuiError::WidgetNotFound(widget_id.0));
         };
         #[cfg(feature = "widgets-canvas")]
-        let skip_property = spec.kind == WidgetKind::VulkanCanvas
-            && self.gpu_fallbacks.get(&widget_id) == Some(&GpuDegradationPolicy::Canvas2DFallback);
+        let skip_property = matches!(
+            spec.kind,
+            WidgetKind::VulkanCanvas | WidgetKind::MetalCanvas | WidgetKind::GpuCanvas
+        ) && self.gpu_fallbacks.get(&widget_id)
+            == Some(&GpuDegradationPolicy::Canvas2DFallback);
         #[cfg(not(feature = "widgets-canvas"))]
         let skip_property = false;
         if !skip_property {
