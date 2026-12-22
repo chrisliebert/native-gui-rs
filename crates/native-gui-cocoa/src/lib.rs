@@ -5108,8 +5108,46 @@ unsafe extern "C-unwind" fn handle_spin_box_command(
 }
 
 // ---------------------------------------------------------------------------
-// RichText: NSTextView delegate for text/selection changes
+// TextArea & RichText: NSTextView delegates for text/selection changes
 // ---------------------------------------------------------------------------
+
+/// Allocates a retained delegate instance of `class` with `"nativeGuiWidgetId"` set.
+unsafe fn make_widget_id_delegate(class: &'static Class, widget_id: WidgetId) -> id {
+    // SAFETY: The caller keeps AppKit work on the main thread; `class` defines `u64` ivar `"nativeGuiWidgetId"`, and `+1` ownership transfers to the caller.
+    unsafe {
+        let delegate: id = msg_send![class, new];
+        (*delegate).set_ivar("nativeGuiWidgetId", widget_id.0);
+        delegate
+    }
+}
+
+/// Process-wide `NSTextView` delegate class for `WidgetKind::TextArea`,
+/// reporting live text edits as `UiEvent::TextChanged` without overriding
+/// Backtab focus navigation or emitting cursor-selection events.
+#[cfg(feature = "widgets-text")]
+fn text_area_delegate_class() -> &'static Class {
+    if let Some(class) = class_get("NativeGuiTextAreaDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NativeGuiTextAreaDelegate", class!(NSObject))
+        .expect("NativeGuiTextAreaDelegate class registration");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(textDidChange:),
+            handle_rich_text_did_change as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// Creates a text area delegate instance bound to `widget_id`.
+#[cfg(feature = "widgets-text")]
+unsafe fn make_text_area_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: `text_area_delegate_class()` defines `"nativeGuiWidgetId"` and stays on the AppKit main thread.
+    unsafe { make_widget_id_delegate(text_area_delegate_class(), widget_id) }
+}
 
 fn rich_text_delegate_class() -> &'static Class {
     if let Some(class) = class_get("NativeGuiRichTextDelegate") {
@@ -5168,12 +5206,8 @@ unsafe extern "C-unwind" fn handle_rich_text_command(
 
 /// Creates a rich text delegate instance bound to `widget_id`.
 unsafe fn make_rich_text_delegate(widget_id: WidgetId) -> id {
-    // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
-    unsafe {
-        let delegate: id = msg_send![rich_text_delegate_class(), new];
-        (*delegate).set_ivar("nativeGuiWidgetId", widget_id.0);
-        delegate
-    }
+    // SAFETY: `rich_text_delegate_class()` defines `"nativeGuiWidgetId"` and stays on the AppKit main thread.
+    unsafe { make_widget_id_delegate(rich_text_delegate_class(), widget_id) }
 }
 
 /// `textDidChange:`: reports live text edits from `NSTextView`.
@@ -5225,6 +5259,80 @@ unsafe extern "C-unwind" fn handle_rich_text_selection_did_change(
             } else {
                 (None, Some(range.location as usize))
             };
+        push_bridged_event(UiEvent::SelectionChanged {
+            widget_id: WidgetId(widget_id),
+            selected,
+            index,
+        });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// ComboBox: NSComboBoxDelegate for selection changes
+// ---------------------------------------------------------------------------
+
+/// Process-wide `NSComboBoxDelegate` class reporting user item selections as
+/// `UiEvent::SelectionChanged` while respecting [`selection_echo_suppressed`].
+#[cfg(feature = "widgets-choice")]
+fn combo_box_delegate_class() -> &'static Class {
+    if let Some(class) = class_get("NativeGuiComboBoxDelegate") {
+        return class;
+    }
+    let mut decl = ClassDecl::new("NativeGuiComboBoxDelegate", class!(NSObject))
+        .expect("NativeGuiComboBoxDelegate class registration");
+    decl.add_ivar::<u64>("nativeGuiWidgetId");
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        decl.add_method(
+            sel!(comboBoxSelectionDidChange:),
+            handle_combo_box_selection_did_change as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+    }
+    decl.register()
+}
+
+/// Creates a combo box delegate instance bound to `widget_id`.
+#[cfg(feature = "widgets-choice")]
+unsafe fn make_combo_box_delegate(widget_id: WidgetId) -> id {
+    // SAFETY: `combo_box_delegate_class()` defines `"nativeGuiWidgetId"` and stays on the AppKit main thread.
+    unsafe { make_widget_id_delegate(combo_box_delegate_class(), widget_id) }
+}
+
+/// `comboBoxSelectionDidChange:`: reports user selection changes from `NSComboBox`.
+#[cfg(feature = "widgets-choice")]
+unsafe extern "C-unwind" fn handle_combo_box_selection_did_change(
+    this: id,
+    _cmd: Sel,
+    notification: id,
+) {
+    if selection_echo_suppressed() {
+        return;
+    }
+    // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
+    unsafe {
+        let combo: id = if notification == nil {
+            nil
+        } else {
+            msg_send![notification, object]
+        };
+        if combo == nil {
+            return;
+        }
+        let widget_id: u64 = *this.get_ivar("nativeGuiWidgetId");
+        let raw_index: i64 = msg_send![combo, indexOfSelectedItem];
+        let count: i64 = msg_send![combo, numberOfItems];
+        let index = (raw_index >= 0 && raw_index < count).then_some(raw_index as usize);
+        let selected = if let Some(idx) = index {
+            let item_obj: id = msg_send![combo, itemObjectValueAtIndex: idx as i64];
+            if item_obj != nil {
+                Some(nsstring_to_string(item_obj))
+            } else {
+                let str_obj: id = msg_send![combo, stringValue];
+                (str_obj != nil).then(|| nsstring_to_string(str_obj))
+            }
+        } else {
+            None
+        };
         push_bridged_event(UiEvent::SelectionChanged {
             widget_id: WidgetId(widget_id),
             selected,
@@ -7998,11 +8106,21 @@ unsafe fn wire_events(spec: &WidgetSpec, view: id) -> GuiResult<Option<id>> {
                 Ok(Some(bridge))
             }
             #[cfg(feature = "widgets-text")]
-            WidgetKind::RichText => {
+            WidgetKind::TextArea | WidgetKind::RichText => {
                 let doc: id = msg_send![view, documentView];
                 let text_view = if doc != nil { doc } else { view };
-                let delegate = make_rich_text_delegate(spec.id);
+                let delegate = if spec.kind == WidgetKind::RichText {
+                    make_rich_text_delegate(spec.id)
+                } else {
+                    make_text_area_delegate(spec.id)
+                };
                 let _: () = msg_send![text_view, setDelegate: delegate];
+                Ok(Some(delegate))
+            }
+            #[cfg(feature = "widgets-choice")]
+            WidgetKind::ComboBox => {
+                let delegate = make_combo_box_delegate(spec.id);
+                let _: () = msg_send![view, setDelegate: delegate];
                 Ok(Some(delegate))
             }
             #[cfg(feature = "widgets-range")]
@@ -8401,6 +8519,22 @@ impl NativeWidget {
             }
             if self.companion.is_some() && self.view != nil {
                 let _: () = msg_send![self.view, setTarget: nil];
+            }
+            if self.view != nil {
+                match self.kind {
+                    #[cfg(feature = "widgets-text")]
+                    WidgetKind::TextArea | WidgetKind::RichText => {
+                        let doc: id = msg_send![self.view, documentView];
+                        if doc != nil {
+                            let _: () = msg_send![doc, setDelegate: nil];
+                        }
+                    }
+                    #[cfg(feature = "widgets-choice")]
+                    WidgetKind::ComboBox => {
+                        let _: () = msg_send![self.view, setDelegate: nil];
+                    }
+                    _ => {}
+                }
             }
         }
     }
@@ -14184,19 +14318,22 @@ impl Backend for MacosBackend {
                 }
                 #[cfg(feature = "widgets-choice")]
                 WidgetKind::ComboBox => {
-                    if text.contains('|') {
-                        let items: Vec<String> = text.split('|').map(|s| s.to_string()).collect();
-                        populate_combo_items(view, &items);
-                        if let Some(first) = items.first() {
-                            let value = make_nsstring(first);
+                    without_selection_echo(|| {
+                        if text.contains('|') {
+                            let items: Vec<String> =
+                                text.split('|').map(|s| s.to_string()).collect();
+                            populate_combo_items(view, &items);
+                            if let Some(first) = items.first() {
+                                let value = make_nsstring(first);
+                                let _: () = msg_send![view, setStringValue: value];
+                                release_object(value);
+                            }
+                        } else {
+                            let value = make_nsstring(text);
                             let _: () = msg_send![view, setStringValue: value];
                             release_object(value);
                         }
-                    } else {
-                        let value = make_nsstring(text);
-                        let _: () = msg_send![view, setStringValue: value];
-                        release_object(value);
-                    }
+                    });
                 }
                 #[cfg(feature = "widgets-text")]
                 WidgetKind::TextArea | WidgetKind::RichText => {
@@ -14624,11 +14761,13 @@ impl Backend for MacosBackend {
                 WidgetKind::ComboBox => {
                     let count: i64 = msg_send![view, numberOfItems];
                     if (index as i64) < count {
-                        let _: () = msg_send![view, selectItemAtIndex: index as i64];
-                        let value: id = msg_send![view, itemObjectValueAtIndex: index as i64];
-                        if value != nil {
-                            let _: () = msg_send![view, setStringValue: value];
-                        }
+                        without_selection_echo(|| {
+                            let _: () = msg_send![view, selectItemAtIndex: index as i64];
+                            let value: id = msg_send![view, itemObjectValueAtIndex: index as i64];
+                            if value != nil {
+                                let _: () = msg_send![view, setStringValue: value];
+                            }
+                        });
                     }
                 }
                 #[cfg(feature = "widgets-containers")]
@@ -15064,23 +15203,26 @@ impl Backend for MacosBackend {
             let view = native.view;
             // SAFETY: The caller keeps AppKit work on the main thread; native objects and borrows stay live, selectors match their ABI, and pointer/Retained/autorelease ownership contracts are upheld.
             unsafe {
-                let prev_index: i64 = msg_send![view, indexOfSelectedItem];
-                populate_combo_items(view, _items);
-                if !_items.is_empty() {
-                    let target_index = if prev_index >= 0 && (prev_index as usize) < _items.len() {
-                        prev_index as usize
+                without_selection_echo(|| {
+                    let prev_index: i64 = msg_send![view, indexOfSelectedItem];
+                    populate_combo_items(view, _items);
+                    if !_items.is_empty() {
+                        let target_index = if prev_index >= 0 && (prev_index as usize) < _items.len()
+                        {
+                            prev_index as usize
+                        } else {
+                            0
+                        };
+                        let _: () = msg_send![view, selectItemAtIndex: target_index as i64];
+                        let value = make_nsstring(&_items[target_index]);
+                        let _: () = msg_send![view, setStringValue: value];
+                        release_object(value);
                     } else {
-                        0
-                    };
-                    let _: () = msg_send![view, selectItemAtIndex: target_index as i64];
-                    let value = make_nsstring(&_items[target_index]);
-                    let _: () = msg_send![view, setStringValue: value];
-                    release_object(value);
-                } else {
-                    let empty = make_nsstring("");
-                    let _: () = msg_send![view, setStringValue: empty];
-                    release_object(empty);
-                }
+                        let empty = make_nsstring("");
+                        let _: () = msg_send![view, setStringValue: empty];
+                        release_object(empty);
+                    }
+                });
             }
             Ok(())
         }
@@ -21843,5 +21985,175 @@ mod tests {
         // AppKit negative dx (scroll right) maps to positive delta_x.
         assert_eq!(cocoa_scroll_deltas(-2.0, -1.0, false), (2.0, -1.0));
         assert_eq!(cocoa_scroll_deltas(15.0, -25.0, true), (-1.5, -2.5));
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn text_area_delegate_reports_edits_and_ignores_programmatic_set_text() {
+        let _guard = class_registration_guard();
+        let _ = drain_bridged_events();
+        let widget_id = WidgetId(9971);
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        backend
+            .create_widget(&WidgetSpec::new(widget_id, WidgetKind::TextArea))
+            .expect("text area should be created");
+        let entry = backend.native(widget_id).expect("text area entry");
+        let delegate = entry
+            .event_object
+            .expect("TextArea should retain a text delegate");
+        let scroll = entry.view;
+
+        // SAFETY: The native scroll view, documentView NSTextView, and delegate are live under this test guard.
+        unsafe {
+            let doc: id = msg_send![scroll, documentView];
+            assert_ne!(doc, nil, "TextArea scroll view must have a documentView");
+            let assigned_delegate: id = msg_send![doc, delegate];
+            assert_eq!(
+                assigned_delegate, delegate,
+                "TextArea documentView must have the text area delegate installed"
+            );
+            let responds_change: BOOL =
+                msg_send![delegate, respondsToSelector: sel!(textDidChange:)];
+            assert_eq!(responds_change, YES);
+            let responds_cmd: BOOL =
+                msg_send![delegate, respondsToSelector: sel!(textView:doCommandBySelector:)];
+            assert_eq!(
+                responds_cmd, NO,
+                "TextArea delegate must not hijack Backtab focus navigation"
+            );
+            let responds_sel: BOOL =
+                msg_send![delegate, respondsToSelector: sel!(textViewDidChangeSelection:)];
+            assert_eq!(
+                responds_sel, NO,
+                "TextArea delegate must not emit cursor SelectionChanged events"
+            );
+
+            // Missing/nil notifications must be ignored cleanly.
+            handle_rich_text_did_change(delegate, sel!(textDidChange:), nil);
+            assert_eq!(drain_bridged_events(), Vec::<UiEvent>::new());
+
+            // Dispatching textDidChange: with a live NSTextView reports TextChanged.
+            let name = make_nsstring("NSTextDidChangeNotification");
+            let notification: id =
+                msg_send![class!(NSNotification), notificationWithName: name, object: doc];
+            release_object(name);
+            handle_rich_text_did_change(delegate, sel!(textDidChange:), notification);
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::TextChanged {
+                    widget_id,
+                    text: String::new(),
+                }]
+            );
+
+            // `[NSTextView setString:]` touches TextInputUIMacHelper/TUINSWindow, which
+            // requires the AppKit main thread (also covered live by cocoa_contracts).
+            if is_appkit_main_thread() {
+                backend
+                    .set_text(widget_id, "programmatic")
+                    .expect("set_text on TextArea");
+                assert_eq!(drain_bridged_events(), Vec::<UiEvent>::new());
+
+                let updated = make_nsstring("user edit");
+                let _: () = msg_send![doc, setString: updated];
+                release_object(updated);
+                handle_rich_text_did_change(delegate, sel!(textDidChange:), notification);
+                assert_eq!(
+                    drain_bridged_events(),
+                    vec![UiEvent::TextChanged {
+                        widget_id,
+                        text: "user edit".to_owned(),
+                    }]
+                );
+            }
+        }
+
+        backend
+            .remove(widget_id)
+            .expect("text area should be removed");
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-choice")]
+    fn combo_box_delegate_reports_selection_and_suppresses_programmatic_echo() {
+        let _guard = class_registration_guard();
+        let _ = drain_bridged_events();
+        let widget_id = WidgetId(9972);
+
+        // SAFETY: Registers NativeGuiComboBoxDelegate and tests selector/nil guards on this test guard.
+        unsafe {
+            let delegate = make_combo_box_delegate(widget_id);
+            let responds: BOOL =
+                msg_send![delegate, respondsToSelector: sel!(comboBoxSelectionDidChange:)];
+            assert_eq!(responds, YES);
+            handle_combo_box_selection_did_change(delegate, sel!(comboBoxSelectionDidChange:), nil);
+            without_selection_echo(|| {
+                handle_combo_box_selection_did_change(
+                    delegate,
+                    sel!(comboBoxSelectionDidChange:),
+                    nil,
+                );
+            });
+            assert_eq!(drain_bridged_events(), Vec::<UiEvent>::new());
+            release_object(delegate);
+        }
+
+        if !is_appkit_main_thread() {
+            // `NSComboBox` item population / `setDelegate:` requires AppKit's main thread;
+            // live AppKit selection coverage also runs in `cocoa_contracts`.
+            return;
+        }
+
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        let mut spec = WidgetSpec::new(widget_id, WidgetKind::ComboBox);
+        spec.data_list_items = vec![
+            "Option A".to_owned(),
+            "Option B".to_owned(),
+            "Option C".to_owned(),
+        ];
+        backend
+            .create_widget(&spec)
+            .expect("combo box should be created");
+        let entry = backend.native(widget_id).expect("combo box entry");
+        let delegate = entry
+            .event_object
+            .expect("ComboBox should retain a selection delegate");
+        let combo = entry.view;
+
+        // Programmatic updates must remain silent.
+        backend
+            .set_selected_index(widget_id, 1)
+            .expect("set_selected_index on ComboBox");
+        backend
+            .set_combo_box_items(
+                widget_id,
+                &["Alpha".to_owned(), "Beta".to_owned(), "Gamma".to_owned()],
+            )
+            .expect("set_combo_box_items on ComboBox");
+        assert_eq!(drain_bridged_events(), Vec::<UiEvent>::new());
+
+        // SAFETY: The native NSComboBox and delegate are live on AppKit's main thread.
+        unsafe {
+            let assigned_delegate: id = msg_send![combo, delegate];
+            assert_eq!(
+                assigned_delegate, delegate,
+                "NSComboBox must have the combo box delegate installed"
+            );
+
+            // Native AppKit selection change without suppression emits SelectionChanged.
+            let _: () = msg_send![combo, selectItemAtIndex: 2i64];
+            assert_eq!(
+                drain_bridged_events(),
+                vec![UiEvent::SelectionChanged {
+                    widget_id,
+                    selected: Some("Gamma".to_owned()),
+                    index: Some(2),
+                }]
+            );
+        }
+
+        backend
+            .remove(widget_id)
+            .expect("combo box should be removed");
     }
 }

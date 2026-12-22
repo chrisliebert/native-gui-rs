@@ -2109,6 +2109,32 @@ fn cocoa_interactive_event_loop_and_e2e_contract() {
         area_elem.text(&driver).expect("area text readback"),
         "Multiline Area"
     );
+    assert!(
+        events.borrow().iter().any(
+            |event| matches!(event, UiEvent::TextChanged { widget_id, text } if *widget_id == area && text == "Multiline Area")
+        ),
+        "AppKit text area typing delivered UiEvent::TextChanged (events: {:?})",
+        *events.borrow()
+    );
+    events.borrow_mut().clear();
+    driver
+        .ui_mut()
+        .set_text(area, "Programmatic TextArea")
+        .expect("programmatic set_text on text area");
+    assert_eq!(
+        area_elem
+            .text(&driver)
+            .expect("text area set_text readback"),
+        "Programmatic TextArea"
+    );
+    driver.pump().expect("pump after programmatic TextArea set_text");
+    assert!(
+        !events.borrow().iter().any(
+            |event| matches!(event, UiEvent::TextChanged { widget_id, .. } if *widget_id == area)
+        ),
+        "programmatic set_text on TextArea must not emit TextChanged (events: {:?})",
+        *events.borrow()
+    );
 
     rich_elem
         .type_text(&mut driver, "RichText E2E")
@@ -2775,14 +2801,16 @@ fn cocoa_metal_canvas_spin_controls_contract(ui: &mut Ui<MacosBackend>) {
 
 #[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
 fn cocoa_combo_box_dynamic_items_contract(ui: &mut Ui<MacosBackend>) {
+    let window_title = "ComboBox Dynamic Test";
     let window = ui
-        .create(WidgetKind::Window, Some("ComboBox Dynamic Test"))
+        .create(WidgetKind::Window, Some(window_title))
         .expect("create window");
     let combo = ui
         .create_combo_box(&["Option A", "Option B", "Option C"])
         .expect("create combo box");
     ui.attach(window, combo).expect("attach combo");
     ui.show(window).expect("show window");
+    while let Ok(Some(_)) = ui.poll_event() {}
 
     // Select second item (index 1)
     ui.set_selected_index(combo, 1).expect("select index 1");
@@ -2813,6 +2841,38 @@ fn cocoa_combo_box_dynamic_items_contract(ui: &mut Ui<MacosBackend>) {
         event_count, 0,
         "dynamic item mutation must not emit SelectionChanged"
     );
+
+    // Restore options and verify a native AppKit NSComboBox selection change
+    // emits UiEvent::SelectionChanged { widget_id, selected, index } and updates ui.selected_index.
+    ui.set_items(combo, &["Slurm REST API", "SSH", "Local"])
+        .expect("restore combo items");
+    while let Ok(Some(_)) = ui.poll_event() {}
+    // SAFETY: AppKit stays on the main thread; window and NSComboBox are live for this contract test.
+    unsafe {
+        use objc2::runtime::AnyObject;
+        let target_win = find_cocoa_window(window_title);
+        assert!(!target_win.is_null(), "ComboBox contract window missing");
+        let content_view: *mut AnyObject = msg_send![target_win, contentView];
+        let subviews: *mut AnyObject = msg_send![content_view, subviews];
+        let combo_view: *mut AnyObject = msg_send![subviews, objectAtIndex: 0usize];
+        let _: () = msg_send![combo_view, selectItemAtIndex: 2isize];
+    }
+    let mut combo_events = Vec::new();
+    while let Ok(Some(event)) = ui.poll_event() {
+        if matches!(event, UiEvent::SelectionChanged { widget_id, .. } if widget_id == combo) {
+            combo_events.push(event);
+        }
+    }
+    assert_eq!(
+        combo_events,
+        vec![UiEvent::SelectionChanged {
+            widget_id: combo,
+            selected: Some("Local".to_owned()),
+            index: Some(2),
+        }],
+        "native NSComboBox selection change must emit UiEvent::SelectionChanged"
+    );
+    assert_eq!(ui.selected_index(combo).unwrap(), Some(2));
 
     ui.remove(window).expect("remove window");
     eprintln!("PASS Cocoa ComboBox dynamic items synchronization and selection contract");
