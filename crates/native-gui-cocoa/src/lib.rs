@@ -3580,23 +3580,79 @@ unsafe extern "C-unwind" fn metal_canvas_resign_first_responder(this: id, _cmd: 
 }
 
 #[cfg(feature = "widgets-canvas")]
-unsafe extern "C-unwind" fn metal_canvas_mouse_down(this: id, cmd: Sel, event: id) {
-    // SAFETY: Registered on `NativeGuiMetalCanvasView`; AppKit calls mouse-down handlers on the main thread.
+unsafe extern "C-unwind" fn metal_canvas_accepts_first_mouse(
+    _this: id,
+    _cmd: Sel,
+    _event: id,
+) -> BOOL {
+    YES
+}
+
+#[cfg(feature = "widgets-canvas")]
+unsafe extern "C-unwind" fn metal_canvas_pointer_input(this: id, cmd: Sel, event: id) {
+    // SAFETY: Registered on `NativeGuiMetalCanvasView`; AppKit calls pointer handlers on the main thread.
     unsafe {
-        if *this.get_ivar::<u8>("nativeGuiFocusable") != 0 {
-            let window: id = msg_send![this, window];
-            if window != nil {
-                let current: id = msg_send![window, firstResponder];
-                if current != this {
-                    let _: BOOL = msg_send![window, makeFirstResponder: this];
+        let is_down =
+            cmd == sel!(mouseDown:) || cmd == sel!(rightMouseDown:) || cmd == sel!(otherMouseDown:);
+        if is_down {
+            if *this.get_ivar::<u8>("nativeGuiFocusable") != 0 {
+                let window: id = msg_send![this, window];
+                if window != nil {
+                    let current: id = msg_send![window, firstResponder];
+                    if current != this {
+                        let _: BOOL = msg_send![window, makeFirstResponder: this];
+                    }
                 }
+            } else if cmd == sel!(rightMouseDown:) {
+                let _: () = msg_send![super(this, class!(NSView)), rightMouseDown: event];
+            } else if cmd == sel!(otherMouseDown:) {
+                let _: () = msg_send![super(this, class!(NSView)), otherMouseDown: event];
+            } else {
+                let _: () = msg_send![super(this, class!(NSView)), mouseDown: event];
             }
+        }
+
+        if event == nil {
+            return;
+        }
+
+        let phase = if cmd == sel!(mouseDown:) {
+            Some(CanvasPointerPhase::Down(1))
+        } else if cmd == sel!(mouseUp:) {
+            Some(CanvasPointerPhase::Up(1))
         } else if cmd == sel!(rightMouseDown:) {
-            let _: () = msg_send![super(this, class!(NSView)), rightMouseDown: event];
+            Some(CanvasPointerPhase::Down(2))
+        } else if cmd == sel!(rightMouseUp:) {
+            Some(CanvasPointerPhase::Up(2))
         } else if cmd == sel!(otherMouseDown:) {
-            let _: () = msg_send![super(this, class!(NSView)), otherMouseDown: event];
+            Some(CanvasPointerPhase::Down(native_canvas_button(msg_send![
+                event,
+                buttonNumber
+            ])))
+        } else if cmd == sel!(otherMouseUp:) {
+            Some(CanvasPointerPhase::Up(native_canvas_button(msg_send![
+                event,
+                buttonNumber
+            ])))
+        } else if cmd == sel!(mouseMoved:) {
+            let window_point: NSPoint = msg_send![event, locationInWindow];
+            let point: NSPoint = msg_send![this, convertPoint: window_point, fromView: nil];
+            let bounds: NSRect = msg_send![this, bounds];
+            if point.x >= 0.0
+                && point.y >= 0.0
+                && point.x <= bounds.size.width
+                && point.y <= bounds.size.height
+            {
+                Some(CanvasPointerPhase::Move)
+            } else {
+                None
+            }
         } else {
-            let _: () = msg_send![super(this, class!(NSView)), mouseDown: event];
+            Some(CanvasPointerPhase::Move)
+        };
+
+        if let Some(phase) = phase {
+            bridge_canvas_pointer_event(this, event, phase);
         }
     }
 }
@@ -3617,6 +3673,10 @@ fn metal_canvas_view_class() -> &'static Class {
             canvas_is_flipped as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
         );
         decl.add_method(
+            sel!(acceptsFirstMouse:),
+            metal_canvas_accepts_first_mouse as unsafe extern "C-unwind" fn(id, Sel, id) -> BOOL,
+        );
+        decl.add_method(
             sel!(acceptsFirstResponder),
             metal_canvas_accepts_first_responder as unsafe extern "C-unwind" fn(id, Sel) -> BOOL,
         );
@@ -3630,15 +3690,43 @@ fn metal_canvas_view_class() -> &'static Class {
         );
         decl.add_method(
             sel!(mouseDown:),
-            metal_canvas_mouse_down as unsafe extern "C-unwind" fn(id, Sel, id),
+            metal_canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(mouseDragged:),
+            metal_canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(mouseUp:),
+            metal_canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(rightMouseDown:),
-            metal_canvas_mouse_down as unsafe extern "C-unwind" fn(id, Sel, id),
+            metal_canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(rightMouseDragged:),
+            metal_canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(rightMouseUp:),
+            metal_canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(otherMouseDown:),
-            metal_canvas_mouse_down as unsafe extern "C-unwind" fn(id, Sel, id),
+            metal_canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(otherMouseDragged:),
+            metal_canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(otherMouseUp:),
+            metal_canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(mouseMoved:),
+            metal_canvas_pointer_input as unsafe extern "C-unwind" fn(id, Sel, id),
         );
         decl.add_method(
             sel!(keyDown:),
@@ -3651,6 +3739,10 @@ fn metal_canvas_view_class() -> &'static Class {
         decl.add_method(
             sel!(scrollWheel:),
             canvas_scroll_wheel as unsafe extern "C-unwind" fn(id, Sel, id),
+        );
+        decl.add_method(
+            sel!(viewDidMoveToWindow),
+            canvas_view_did_move_to_window as unsafe extern "C-unwind" fn(id, Sel),
         );
     }
     decl.register()
@@ -12278,6 +12370,7 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
                     "nativeGuiFocusable",
                     u8::from(native_gui_core::focus::is_focusable(spec)),
                 );
+                install_canvas_tracking_area(view);
                 let metal_layer: id = msg_send![class!(CAMetalLayer), layer];
                 let device: *mut std::ffi::c_void = MTLCreateSystemDefaultDevice();
                 if !device.is_null() {
@@ -18144,6 +18237,123 @@ mod tests {
         CLASS_REGISTRATION_GUARD
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-canvas")]
+    fn metal_canvas_view_registers_and_bridges_pointer_callbacks() {
+        let _guard = class_registration_guard();
+        let _ = drain_bridged_events();
+        let class = metal_canvas_view_class();
+        // SAFETY: The registered class is process-lived, and these selectors are queried without invoking them.
+        unsafe {
+            for selector in [
+                sel!(acceptsFirstMouse:),
+                sel!(mouseDown:),
+                sel!(mouseDragged:),
+                sel!(mouseUp:),
+                sel!(rightMouseDown:),
+                sel!(rightMouseDragged:),
+                sel!(rightMouseUp:),
+                sel!(otherMouseDown:),
+                sel!(otherMouseDragged:),
+                sel!(otherMouseUp:),
+                sel!(mouseMoved:),
+            ] {
+                let responds: BOOL = msg_send![class, instancesRespondToSelector: selector];
+                assert_eq!(responds, YES, "MetalCanvas should implement {selector:?}");
+            }
+        }
+
+        let mut backend = MacosBackend::new().expect("backend should initialize");
+        let widget_id = WidgetId(814);
+        let mut spec = WidgetSpec::new(widget_id, WidgetKind::MetalCanvas);
+        spec.focusable = Some(true);
+        backend
+            .create_widget(&spec)
+            .expect("create metal canvas");
+        let view = backend.widgets.get(&widget_id).expect("native metal canvas").view;
+
+        // SAFETY: AppKit creates autoreleased NSEvents and the native MetalCanvas remains owned by the backend.
+        unsafe {
+            let make_event = |event_type: usize, x: f64, y: f64, btn: isize| -> id {
+                if event_type == 25 || event_type == 26 || event_type == 27 {
+                    msg_send![
+                        class!(NSEvent),
+                        otherEventWithType: event_type,
+                        location: NSPoint::new(x, y),
+                        modifierFlags: NSEventModifierFlags::empty(),
+                        timestamp: 0.0f64,
+                        windowNumber: 0isize,
+                        context: nil,
+                        subtype: 0i16,
+                        data1: btn,
+                        data2: 0isize
+                    ]
+                } else {
+                    msg_send![
+                        class!(NSEvent),
+                        mouseEventWithType: event_type,
+                        location: NSPoint::new(x, y),
+                        modifierFlags: NSEventModifierFlags::empty(),
+                        timestamp: 0.0f64,
+                        windowNumber: 0isize,
+                        context: nil,
+                        eventNumber: 0isize,
+                        clickCount: 1isize,
+                        pressure: 1.0f32
+                    ]
+                }
+            };
+            metal_canvas_pointer_input(view, sel!(mouseDown:), make_event(1, 10.0, 20.0, 0));
+            metal_canvas_pointer_input(view, sel!(mouseDragged:), make_event(6, 15.5, 25.0, 0));
+            metal_canvas_pointer_input(view, sel!(mouseUp:), make_event(2, 15.5, 25.0, 0));
+            metal_canvas_pointer_input(view, sel!(rightMouseDown:), make_event(3, 30.0, 40.0, 1));
+            metal_canvas_pointer_input(view, sel!(rightMouseUp:), make_event(4, 30.0, 40.0, 1));
+        }
+
+        let events = drain_bridged_events();
+        backend.remove(widget_id).expect("remove metal canvas");
+        assert_eq!(events.len(), 5);
+        assert!(matches!(
+            events[0],
+            UiEvent::PointerDown {
+                widget_id: WidgetId(814),
+                button: 1,
+                ..
+            }
+        ));
+        assert!(matches!(
+            events[1],
+            UiEvent::PointerMove {
+                widget_id: WidgetId(814),
+                ..
+            }
+        ));
+        assert!(matches!(
+            events[2],
+            UiEvent::PointerUp {
+                widget_id: WidgetId(814),
+                button: 1,
+                ..
+            }
+        ));
+        assert!(matches!(
+            events[3],
+            UiEvent::PointerDown {
+                widget_id: WidgetId(814),
+                button: 2,
+                ..
+            }
+        ));
+        assert!(matches!(
+            events[4],
+            UiEvent::PointerUp {
+                widget_id: WidgetId(814),
+                button: 2,
+                ..
+            }
+        ));
     }
 
     #[test]

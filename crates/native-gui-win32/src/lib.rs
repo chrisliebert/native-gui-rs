@@ -6807,7 +6807,9 @@ unsafe extern "system" fn control_subclass_proc(
         const WM_LBUTTONDOWN: u32 = 0x0201;
         const WM_LBUTTONUP: u32 = 0x0202;
         const WM_RBUTTONDOWN: u32 = 0x0204;
+        const WM_RBUTTONUP: u32 = 0x0205;
         const WM_MBUTTONDOWN: u32 = 0x0207;
+        const WM_MBUTTONUP: u32 = 0x0208;
         const WM_NCHITTEST: u32 = 0x0084;
         const WM_CAPTURECHANGED: u32 = 0x0215;
         const VK_ESCAPE: usize = 0x1B;
@@ -7118,16 +7120,49 @@ unsafe extern "system" fn control_subclass_proc(
         ) {
             return LRESULT(0);
         }
-        if msg == WM_NCHITTEST && !GetPropW(hwnd, w!("NATIVE_GUI_FOCUSABLE")).0.is_null() {
+        if msg == WM_NCHITTEST
+            && (!GetPropW(hwnd, w!("NATIVE_GUI_FOCUSABLE")).0.is_null()
+                || !GetPropW(hwnd, w!("NATIVE_GUI_POINTER_BRIDGE")).0.is_null())
+        {
             // Standard STATIC controls return HTTRANSPARENT without SS_NOTIFY,
             // which sends clicks through to the parent window. Return HTCLIENT
-            // so opted-in GPU canvases receive click-to-focus and wheel input.
+            // so GPU canvases receive pointer, click-to-focus, and wheel input.
             return LRESULT(1);
         }
         if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN)
             && !GetPropW(hwnd, w!("NATIVE_GUI_FOCUSABLE")).0.is_null()
         {
             let _ = SetFocus(Some(hwnd));
+        }
+        if matches!(msg, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN)
+            && !GetPropW(hwnd, w!("NATIVE_GUI_POINTER_BRIDGE")).0.is_null()
+        {
+            let _ = SetCapture(hwnd);
+            let button = match msg {
+                WM_RBUTTONDOWN => 2,
+                WM_MBUTTONDOWN => 3,
+                _ => 1,
+            };
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_DOWN, WPARAM(button), lparam);
+            return LRESULT(0);
+        }
+        if msg == WM_MOUSEMOVE
+            && !GetPropW(hwnd, w!("NATIVE_GUI_POINTER_BRIDGE")).0.is_null()
+        {
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_MOVE, wparam, lparam);
+            return LRESULT(0);
+        }
+        if matches!(msg, WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP)
+            && !GetPropW(hwnd, w!("NATIVE_GUI_POINTER_BRIDGE")).0.is_null()
+        {
+            let button = match msg {
+                WM_RBUTTONUP => 2,
+                WM_MBUTTONUP => 3,
+                _ => 1,
+            };
+            let _ = ReleaseCapture();
+            let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_UP, WPARAM(button), lparam);
+            return LRESULT(0);
         }
         if matches!(msg, WM_MOUSEWHEEL_MSG | WM_MOUSEHWHEEL_MSG)
             && !GetPropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE")).0.is_null()
@@ -7137,6 +7172,7 @@ unsafe extern "system" fn control_subclass_proc(
         }
         if msg == WM_DESTROY {
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_POINTER_BRIDGE"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FOCUSABLE"));
             drop_uia_provider(hwnd);
             drop_a11y_snapshot(hwnd);
@@ -10610,6 +10646,10 @@ impl Backend for Win32Backend {
             #[cfg(feature = "widgets-canvas")]
             if matches!(spec.kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
                 let _ = SetPropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE"), Some(HANDLE(hwnd.0)));
+            }
+            #[cfg(feature = "widgets-canvas")]
+            if spec.kind == WidgetKind::VulkanCanvas {
+                let _ = SetPropW(hwnd, w!("NATIVE_GUI_POINTER_BRIDGE"), Some(HANDLE(hwnd.0)));
             }
 
             if defer_initial_text {
@@ -21941,7 +21981,7 @@ impl Win32Backend {
                 let (widget_id, native) = self.find_widget_by_hwnd(msg.hwnd)?;
                 let _ = &native;
                 #[cfg(feature = "widgets-canvas")]
-                let is_canvas = native.kind == WidgetKind::Canvas;
+                let is_canvas = matches!(native.kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas);
                 #[cfg(not(feature = "widgets-canvas"))]
                 let is_canvas = {
                     let _ = native;
@@ -40095,6 +40135,80 @@ mod tests {
                 other => panic!("unexpected event: {other:?}"),
             }
         }
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-canvas")]
+    fn win32_vulkan_canvas_bridges_pointer_down_move_up() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiVkPointerSmoke").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("VkPointer")).expect("window");
+        ui.set_size(window, 480, 360).expect("size");
+        let vk = ui.create(WidgetKind::VulkanCanvas, None).expect("vk");
+        ui.attach(window, vk).expect("attach vk");
+        ui.set_size(vk, 240, 180).expect("size vk");
+        ui.show(window).expect("show");
+
+        let vk_hwnd = ui.backend().widgets.get(&vk).expect("vk").hwnd;
+        let scale = ui.backend().widget_scale_factor(vk).max(0.01) as f32;
+        // SAFETY: Sending standard mouse messages to a live HWND owned by this test thread.
+        unsafe {
+            const TEST_WM_MOUSEMOVE: u32 = 0x0200;
+            const TEST_WM_LBUTTONDOWN: u32 = 0x0201;
+            const TEST_WM_LBUTTONUP: u32 = 0x0202;
+            const TEST_WM_RBUTTONDOWN: u32 = 0x0204;
+            const TEST_WM_RBUTTONUP: u32 = 0x0205;
+            let pt_down = LPARAM((30isize) | (40isize << 16));
+            let pt_move = LPARAM((55isize) | (65isize << 16));
+            let _ = SendMessageW(vk_hwnd, TEST_WM_LBUTTONDOWN, Some(WPARAM(1)), Some(pt_down));
+            let _ = SendMessageW(vk_hwnd, TEST_WM_MOUSEMOVE, Some(WPARAM(1)), Some(pt_move));
+            let _ = SendMessageW(vk_hwnd, TEST_WM_LBUTTONUP, Some(WPARAM(0)), Some(pt_move));
+            let _ = SendMessageW(vk_hwnd, TEST_WM_RBUTTONDOWN, Some(WPARAM(2)), Some(pt_down));
+            let _ = SendMessageW(vk_hwnd, TEST_WM_RBUTTONUP, Some(WPARAM(0)), Some(pt_down));
+        }
+
+        let mut pointer_events = Vec::new();
+        for _ in 0..64 {
+            if let Some(ev) = ui.poll_event().expect("poll") {
+                match ev {
+                    UiEvent::PointerDown { widget_id, .. }
+                    | UiEvent::PointerMove { widget_id, .. }
+                    | UiEvent::PointerUp { widget_id, .. }
+                        if widget_id == vk =>
+                    {
+                        pointer_events.push(ev);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!(pointer_events.len(), 5, "got {pointer_events:?}");
+        assert!(matches!(
+            pointer_events[0],
+            UiEvent::PointerDown { widget_id, x, y, button: 1 }
+            if widget_id == vk && (x - 30.0 / scale).abs() < 1.0 && (y - 40.0 / scale).abs() < 1.0
+        ));
+        assert!(matches!(
+            pointer_events[1],
+            UiEvent::PointerMove { widget_id, x, y }
+            if widget_id == vk && (x - 55.0 / scale).abs() < 1.0 && (y - 65.0 / scale).abs() < 1.0
+        ));
+        assert!(matches!(
+            pointer_events[2],
+            UiEvent::PointerUp { widget_id, button: 1, .. } if widget_id == vk
+        ));
+        assert!(matches!(
+            pointer_events[3],
+            UiEvent::PointerDown { widget_id, button: 2, .. } if widget_id == vk
+        ));
+        assert!(matches!(
+            pointer_events[4],
+            UiEvent::PointerUp { widget_id, button: 2, .. } if widget_id == vk
+        ));
 
         ui.remove(window).ok();
     }

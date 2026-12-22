@@ -4546,8 +4546,22 @@ fn cocoa_metal_canvas_opt_in_focus_contract_b1795(ui: &mut Ui<MacosBackend>) {
             responder, canvas_view,
             "default MetalCanvas must not become firstResponder on click"
         );
+        let mut non_focusable_events = Vec::new();
+        while let Some(ev) = ui.poll_event().expect("poll non-focusable") {
+            non_focusable_events.push(ev);
+        }
+        assert_eq!(
+            non_focusable_events,
+            vec![UiEvent::PointerDown {
+                widget_id: canvas,
+                x: 40.0,
+                y: 40.0,
+                button: 1,
+            }],
+            "non-focusable MetalCanvas must still bridge PointerDown without FocusChanged"
+        );
 
-        // 2. Opt in via set_focusable(true), click to focus, and verify single FocusChanged + keys.
+        // 2. Opt in via set_focusable(true), click to focus, and verify FocusChanged + PointerDown + keys.
         ui.set_focusable(canvas, true).expect("opt in focusable");
         let accepts_opt_in: Bool = msg_send![canvas_view, acceptsFirstResponder];
         assert!(
@@ -4567,11 +4581,19 @@ fn cocoa_metal_canvas_opt_in_focus_contract_b1795(ui: &mut Ui<MacosBackend>) {
         }
         assert_eq!(
             events,
-            vec![UiEvent::FocusChanged {
-                widget_id: canvas,
-                focused: true,
-            }],
-            "click-to-focus must emit exactly one FocusChanged(true)"
+            vec![
+                UiEvent::FocusChanged {
+                    widget_id: canvas,
+                    focused: true,
+                },
+                UiEvent::PointerDown {
+                    widget_id: canvas,
+                    x: 40.0,
+                    y: 40.0,
+                    button: 1,
+                },
+            ],
+            "click-to-focus must emit FocusChanged(true) once alongside PointerDown"
         );
 
         // KeyDown / KeyUp on the focused canvas must target `canvas`.
@@ -4699,10 +4721,19 @@ fn cocoa_metal_canvas_opt_in_focus_contract_b1795(ui: &mut Ui<MacosBackend>) {
         }
         assert_eq!(
             right_focus,
-            vec![UiEvent::FocusChanged {
-                widget_id: canvas,
-                focused: true,
-            }]
+            vec![
+                UiEvent::FocusChanged {
+                    widget_id: canvas,
+                    focused: true,
+                },
+                UiEvent::PointerDown {
+                    widget_id: canvas,
+                    x: 40.0,
+                    y: 40.0,
+                    button: 2,
+                },
+            ],
+            "right-click on opted-in MetalCanvas must emit FocusChanged(true) once alongside PointerDown"
         );
 
         // Programmatic focus(window) must resign without duplicate FocusChanged(false).
