@@ -1,0 +1,28 @@
+# cargo-deny license policy for native-gui-rs
+# Usage: cargo deny check licenses
+#
+# Blocks GPL, LGPL, AGPL, and other unapproved licenses by default:
+# anything not listed in `allow` is rejected.
+#
+# Notes:
+# - `MPL-2.0` is weak file-level copyleft, required by `option-ext` (via `dirs-sys`).
+# - System GTK4 and optional WebKitGTK 6 shared libraries are LGPL-2.1 and
+#   dynamically linked (not vendored or compiled into the Rust crates).
+
+[licenses]
+confidence-threshold = 0.8
+unused-allowed-license = "allow"
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+[licenses.private]
+ignore = true
