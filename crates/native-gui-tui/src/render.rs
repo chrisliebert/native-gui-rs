@@ -417,7 +417,17 @@ impl<'c, 'a> Painter<'c, 'a> {
                 continue;
             }
 
-            let (width, base_h) = self.base_child_size(child);
+            let (width, mut base_h) = self.base_child_size(child);
+            #[cfg(feature = "widgets-pickers")]
+            if child.kind == WidgetKind::FileChooserDialog
+                && parent.container_scroll_vertical
+                && base_h > 3
+            {
+                // Scrollable forms do not flex-shrink children (issue #94); keep
+                // inline pickers compact at 3 rows so they render the inline
+                // degraded-capability badge instead of a 7-row dialog block.
+                base_h = 3;
+            }
             let (raw_row, col) = match child.position {
                 Some((x, y)) => (area.row + px_to_row(y), area.col + px_to_col(x)),
                 None => (cursor_row, inner.col),

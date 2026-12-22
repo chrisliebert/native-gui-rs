@@ -40785,4 +40785,138 @@ mod tests {
 
         ui.remove(window).ok();
     }
+
+    #[test]
+    #[cfg(feature = "widgets-canvas")]
+    fn issue_104_109_gpu_canvas_window_handle_focus_and_normalized_keys() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiGpuCanvas104").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Gpu104")).expect("window");
+        ui.set_size(window, 640, 480).expect("size");
+        let label = ui.create(WidgetKind::Label, Some("Status")).expect("label");
+        let gpu = ui.create(WidgetKind::GpuCanvas, None).expect("gpu canvas");
+        ui.attach(window, label).expect("attach label");
+        ui.attach(window, gpu).expect("attach gpu");
+        ui.set_size(gpu, 320, 240).expect("size gpu");
+        ui.show(window).expect("show");
+
+        assert!(matches!(
+            ui.native_canvas_window_handle(label),
+            Err(GuiError::UnsupportedWidget("native_canvas_window_handle"))
+        ));
+        let hwnd = ui.backend().widgets.get(&gpu).expect("gpu hwnd").hwnd;
+        let handle = ui
+            .native_canvas_window_handle(gpu)
+            .expect("gpu window handle");
+        assert_eq!(
+            handle,
+            native_gui_core::window_handle::NativeWindowHandle::Win32 {
+                hwnd: hwnd.0 as usize,
+                hinstance: ui.backend().hinstance.0 as usize,
+            }
+        );
+
+        let (lw, lh, pw, ph) = ui.widget_client_extent(gpu).expect("extent");
+        assert!(
+            lw > 0.0 && lh > 0.0 && pw > 0 && ph > 0,
+            "got ({lw}, {lh}, {pw}, {ph})"
+        );
+
+        ui.draw_demo_cube(gpu).expect("draw demo cube on GpuCanvas");
+        ui.set_focusable(gpu, true).expect("opt in focus");
+
+        const VK_LEFT: usize = 0x25;
+        const VK_RETURN: usize = 0x0D;
+        const VK_ESCAPE: usize = 0x1B;
+        const VK_SPACE: usize = 0x20;
+        const TEST_WM_KEYDOWN: u32 = 0x0100;
+        const TEST_WM_KEYUP: u32 = 0x0101;
+        // SAFETY: live child HWND on the UI thread; synthetic key messages test key normalization.
+        unsafe {
+            let _ = SetFocus(Some(hwnd));
+            for vk in [b'W' as usize, VK_LEFT, VK_RETURN, VK_ESCAPE, VK_SPACE] {
+                let _ = SendMessageW(hwnd, TEST_WM_KEYDOWN, Some(WPARAM(vk)), Some(LPARAM(0)));
+                let _ = SendMessageW(hwnd, TEST_WM_KEYUP, Some(WPARAM(vk)), Some(LPARAM(0)));
+            }
+        }
+
+        let mut down_keys = Vec::new();
+        let mut up_keys = Vec::new();
+        for _ in 0..128 {
+            if let Some(ev) = ui.poll_event().expect("poll") {
+                match ev {
+                    UiEvent::KeyDown { widget_id, key, .. } if widget_id == gpu => {
+                        down_keys.push(key);
+                    }
+                    UiEvent::KeyUp { widget_id, key, .. } if widget_id == gpu => {
+                        up_keys.push(key);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!(down_keys, vec!["w", "Left", "Return", "Escape", "Space"]);
+        assert_eq!(up_keys, vec!["w", "Left", "Return", "Escape", "Space"]);
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    #[cfg(all(feature = "widgets-canvas", feature = "widgets-containers"))]
+    fn issue_105_106_split_pane_divider_ratio_and_client_extent_sync() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiSplit105").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui.create(WidgetKind::Window, Some("Split105")).expect("window");
+        ui.set_size(window, 800, 400).expect("size");
+        let split = ui
+            .create_with(WidgetKind::SplitPane, |s| s.split_ratio = Some(50))
+            .expect("split");
+        ui.set_container_direction(split, ContainerDirection::Horizontal)
+            .expect("dir");
+        let left = ui.create(WidgetKind::GpuCanvas, None).expect("left");
+        let right = ui.create(WidgetKind::Container, None).expect("right");
+        ui.attach(window, split).expect("attach split");
+        ui.attach(split, left).expect("attach left");
+        ui.attach(split, right).expect("attach right");
+        ui.set_layout_root(window).expect("root");
+        ui.show(window).expect("show");
+        ui.compute_layout(window, 800.0, 400.0).expect("layout");
+
+        assert_eq!(ui.backend().split_pane_divider_thickness(split), AUTO_LAYOUT_GAP);
+
+        ui.set_split_ratio(split, 30).expect("ratio 30");
+        ui.compute_layout(window, 800.0, 400.0).expect("layout 30");
+        let (_, _, lw30, _) = ui.widget_client_extent(left).expect("extent 30");
+        let (_, _, rw30, _) = ui.widget_client_extent(right).expect("right extent 30");
+        assert!(lw30 < rw30, "ratio 30 should give left ({lw30}) < right ({rw30})");
+        let rect30 = ui.layout_rect(left).expect("layout_rect 30");
+        assert!(rect30.width < ui.layout_rect(right).expect("right rect 30").width);
+
+        ui.set_split_ratio(split, 70).expect("ratio 70");
+        ui.compute_layout(window, 800.0, 400.0).expect("layout 70");
+        let (_, _, lw70, _) = ui.widget_client_extent(left).expect("extent 70");
+        let (_, _, rw70, _) = ui.widget_client_extent(right).expect("right extent 70");
+        assert!(lw70 > rw70, "ratio 70 should give left ({lw70}) > right ({rw70})");
+
+        let split_rect = ui.layout_rect(split).expect("split rect");
+        let changed = ui
+            .sync_split_pane_moved(
+                split,
+                (split_rect.width * 0.4) as i32,
+                split_rect.width as i32,
+            )
+            .expect("sync moved");
+        assert!(changed, "significant drag should mark layout changed");
+        ui.compute_layout(window, 800.0, 400.0).expect("layout after drag");
+        assert!(
+            ui.layout_rect(left).expect("left after drag").width
+                < ui.layout_rect(right).expect("right after drag").width
+        );
+
+        ui.remove(window).ok();
+    }
 }

@@ -363,6 +363,9 @@ pub struct WebBackend {
     /// bar instead of behind it.
     window_bodies: HashMap<WidgetId, web_sys::HtmlElement>,
     closures: EventClosures,
+    /// Per-widget closures for recreated list-row children so replacing rows
+    /// never drops listeners attached directly to the list container.
+    row_closures: EventClosures,
     list_items: HashMap<WidgetId, Vec<String>>,
     row_icons: HashMap<WidgetId, Vec<Option<IconRole>>>,
     /// Last `scroll_to_row` index for list widgets.
@@ -466,6 +469,7 @@ impl WebBackend {
             window_menu_titles: HashMap::new(),
             window_bodies: HashMap::new(),
             closures: HashMap::new(),
+            row_closures: HashMap::new(),
             list_items: HashMap::new(),
             row_icons: HashMap::new(),
             list_scroll_anchors: HashMap::new(),
@@ -2123,7 +2127,7 @@ impl WebBackend {
                 current_el
             };
 
-            self.closures.remove(&widget_id);
+            self.row_closures.remove(&widget_id);
             list_el.set_inner_html("");
             for (idx, item) in items.iter().enumerate() {
                 let row = document.create_element("div").map_err(|e| {
@@ -2189,7 +2193,7 @@ impl WebBackend {
                 ));
                 let _ = row_html
                     .add_event_listener_with_callback("click", closure.as_ref().unchecked_ref());
-                self.closures.entry(widget_id).or_default().push(closure);
+                self.row_closures.entry(widget_id).or_default().push(closure);
                 let _ = list_el.append_child(&row_html);
             }
             sync_listbox_row_selection(&list_el, selected);
@@ -2476,19 +2480,17 @@ fn apply_list_scroll_top(el: &web_sys::HtmlElement, index: usize) {
         return;
     };
     let el_frame = el.clone();
-    let first = Closure::once(move || {
+    let first = Closure::once_into_js(move || {
         apply_list_scroll_top_now(&el_frame, index);
         if let Some(window) = web_sys::window() {
             let el_next = el_frame.clone();
-            let second = Closure::once(move || {
+            let second = Closure::once_into_js(move || {
                 apply_list_scroll_top_now(&el_next, index);
             });
-            let _ = window.request_animation_frame(second.as_ref().unchecked_ref());
-            second.forget();
+            let _ = window.request_animation_frame(second.unchecked_ref());
         }
     });
-    let _ = window.request_animation_frame(first.as_ref().unchecked_ref());
-    first.forget();
+    let _ = window.request_animation_frame(first.unchecked_ref());
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -3595,25 +3597,41 @@ impl Backend for WebBackend {
             }
             #[cfg(feature = "widgets-pickers")]
             WidgetKind::ColorDialog => {
+                let label = document.create_element("label").map_err(|e| {
+                    GuiError::Backend(format!("create_element label failed: {:?}", e))
+                })?;
+                label.set_class_name("ng-button ng-color-dialog-button");
+                let caption = spec
+                    .text
+                    .as_deref()
+                    .filter(|text| !text.is_empty())
+                    .unwrap_or("Choose a color...");
+                let caption_span = document.create_element("span").map_err(|e| {
+                    GuiError::Backend(format!("create_element span failed: {:?}", e))
+                })?;
+                caption_span.set_class_name("ng-color-dialog-caption");
+                caption_span.set_text_content(Some(caption));
                 let el = document.create_element("input").map_err(|e| {
                     GuiError::Backend(format!("create_element input failed: {:?}", e))
                 })?;
                 el.set_class_name("ng-color-dialog");
                 let _ = el.set_attribute("type", "color");
-                let html_el: web_sys::HtmlElement = el.dyn_into().map_err(|e| {
-                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
-                })?;
-                let style = html_el.style();
-                let _ = style.set_property("display", "none");
                 if let Some(ref data) = spec.color_dialog_data {
                     let hex = format!(
                         "#{:02x}{:02x}{:02x}",
                         data.initial.r, data.initial.g, data.initial.b
                     );
-                    let _ = html_el.set_attribute("value", &hex);
+                    let _ = el.set_attribute("value", &hex);
                     self.color_dialog_data.insert(spec.id, data.clone());
                 }
-                if let Ok(input) = html_el.clone().dyn_into::<web_sys::HtmlInputElement>() {
+                let _ = label.append_child(&caption_span);
+                let _ = label.append_child(&el);
+                let html_el: web_sys::HtmlElement = label.dyn_into().map_err(|e| {
+                    GuiError::Backend(format!("dyn_into HtmlElement failed: {:?}", e))
+                })?;
+                let _ = html_el.set_attribute("aria-label", caption);
+                let _ = html_el.set_attribute("title", caption);
+                if let Ok(input) = el.dyn_into::<web_sys::HtmlInputElement>() {
                     let queue = Rc::clone(&self.event_queue);
                     let widget_id = spec.id;
                     let input_clone = input.clone();
@@ -3627,7 +3645,7 @@ impl Backend for WebBackend {
                             });
                         },
                     ));
-                    let _ = html_el.add_event_listener_with_callback(
+                    let _ = input.add_event_listener_with_callback(
                         "change",
                         closure.as_ref().unchecked_ref(),
                     );
@@ -3929,6 +3947,7 @@ impl Backend for WebBackend {
         let el = el.ok_or(GuiError::WidgetNotFound(widget_id.0))?;
 
         self.closures.remove(&widget_id);
+        self.row_closures.remove(&widget_id);
         self.widget_kinds.remove(&widget_id);
         self.texts.remove(&widget_id);
         self.label_wraps.remove(&widget_id);
@@ -4002,6 +4021,12 @@ impl Backend for WebBackend {
             #[cfg(not(feature = "widgets-choice"))]
             let is_choice = false;
 
+            #[cfg(feature = "widgets-pickers")]
+            let is_color_dialog =
+                self.widget_kinds.get(&widget_id) == Some(&WidgetKind::ColorDialog);
+            #[cfg(not(feature = "widgets-pickers"))]
+            let is_color_dialog = false;
+
             #[cfg(feature = "widgets-containers")]
             let is_group_box = self.widget_kinds.get(&widget_id) == Some(&WidgetKind::GroupBox);
             #[cfg(not(feature = "widgets-containers"))]
@@ -4012,11 +4037,15 @@ impl Backend for WebBackend {
             #[cfg(not(feature = "widgets-text"))]
             let is_rich_text = false;
 
-            if is_choice {
+            if is_choice || is_color_dialog {
                 if let Ok(Some(span_el)) = el.query_selector("span") {
                     span_el.set_text_content(Some(text));
                 } else {
                     el.set_text_content(Some(text));
+                }
+                if is_color_dialog {
+                    let _ = el.set_attribute("aria-label", text);
+                    let _ = el.set_attribute("title", text);
                 }
             } else if let Ok(input) = el.clone().dyn_into::<web_sys::HtmlInputElement>() {
                 input.set_value(text);
@@ -5458,7 +5487,15 @@ impl Backend for WebBackend {
                 "#{:02x}{:02x}{:02x}",
                 data.initial.r, data.initial.g, data.initial.b
             );
-            let _ = el.set_attribute("value", &hex);
+            if let Ok(Some(input_el)) = el.query_selector("input.ng-color-dialog") {
+                let _ = input_el.set_attribute("value", &hex);
+                #[cfg(target_arch = "wasm32")]
+                if let Ok(input) = input_el.dyn_into::<web_sys::HtmlInputElement>() {
+                    input.set_value(&hex);
+                }
+            } else {
+                let _ = el.set_attribute("value", &hex);
+            }
         }
         self.color_dialog_data.insert(widget_id, data.clone());
         Ok(())

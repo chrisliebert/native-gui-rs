@@ -486,6 +486,10 @@ pub fn start(fallback_example: &str, root_element_id: Option<String>) -> Result<
             if let Ok(window) = build_failure_scene(&mut ui, &request.example, &message) {
                 let _ = ui.show(window);
                 mount_into_root(&ui, window, root_element_id.as_deref());
+                // Retain the failure-scene Ui for the lifetime of the page so
+                // window lifecycle listeners (`beforeunload`, `pagehide`) stay
+                // alive when the browser navigates away.
+                retain_failure_ui(ui);
             }
             publish_capture_error(&format!(
                 "example `{}` is not available on the Web showcase: {message}",
@@ -496,6 +500,17 @@ pub fn start(fallback_example: &str, root_element_id: Option<String>) -> Result<
             Ok(())
         }
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn retain_failure_ui(ui: Ui<crate::WebBackend>) {
+    use std::cell::RefCell;
+    thread_local! {
+        static FAILURE_UI: RefCell<Option<Ui<crate::WebBackend>>> = const { RefCell::new(None) };
+    }
+    FAILURE_UI.with(|slot| {
+        *slot.borrow_mut() = Some(ui);
+    });
 }
 
 #[cfg(target_arch = "wasm32")]

@@ -2318,7 +2318,10 @@ const DEFAULT_PROGRESS_BAR_SIZE: (i32, i32) = (240, 24);
 /// rendering as full-height ribbons because GTK's default is Fill).
 fn box_child_fills_cross_axis(kind: WidgetKind) -> bool {
     #[cfg(feature = "widgets-canvas")]
-    if matches!(kind, WidgetKind::Canvas | WidgetKind::VulkanCanvas) {
+    if matches!(
+        kind,
+        WidgetKind::Canvas | WidgetKind::VulkanCanvas | WidgetKind::GpuCanvas
+    ) {
         return true;
     }
     #[cfg(feature = "widgets-containers")]
