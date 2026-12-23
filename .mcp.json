@@ -1,0 +1,25 @@
+{
+	"mcpServers": {
+		"native-gui": {
+			"type": "stdio",
+			"command": "cargo",
+			"args": [
+				"run",
+				"--quiet",
+				"-p",
+				"native-gui-mcp"
+			],
+			"tools": [
+				"*"
+			]
+		},
+		"rustAnalyzer": {
+			"type": "stdio",
+			"command": "rust-analyzer-mcp",
+			"args": [],
+			"tools": [
+				"*"
+			]
+		}
+	}
+}

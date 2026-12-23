@@ -1,11 +1,12 @@
 {
+  "version": 1,
   "hooks": {
-    "PostToolUse": [
+    "postToolUse": [
       {
         "type": "command",
         "command": "python scripts/check_customization_hook.py",
         "cwd": ".",
-        "timeout": 30
+        "timeoutSec": 30
       }
     ]
   }

@@ -1,25 +1,20 @@
 #!/usr/bin/env python3
-"""PostToolUse hook: lint agent-customization files after a tool edits one.
+"""postToolUse hook: lint agent-customization files after a tool edits one.
 
-Wired by ``.github/hooks/customization-lint.json``. The VS Code *Local*
-hook format has **no matcher property** -- every command registered for an event
-runs on every occurrence -- so the filter has to live inside the script. The
-harness passes the event as JSON on stdin:
+Wired by ``.github/hooks/customization-lint.json``. Hook matchers can filter by
+tool name, not by paths in its arguments, so the path filter lives in this
+script. The harness passes the event as JSON on stdin:
 
-    { "tool_name": ..., "tool_input": {...}, "tool_use_id": ...,
-      "hook_event_name": "PostToolUse", "timestamp": ..., "cwd": ..., ... }
+    { "toolName": ..., "toolArgs": {...}, "timestamp": ..., "cwd": ..., ... }
 
-Reference: https://code.visualstudio.com/docs/agents/reference/hooks-reference
+Reference: https://docs.github.com/en/copilot/reference/hooks-reference
 
 Contract this script implements:
 
 * **Fail open.** Any unreadable, missing or unexpected payload exits 0 without
   running anything. A broken hook must never wedge an agent session.
-* **Always exit 0.** The reference maps exit 2 to a blocking error and any other
-  non-zero value to a per-call warning; neither is appropriate for a lint that
-  the agent can simply fix. Failures are reported through ``systemMessage`` on
-  stdout instead, which the harness surfaces without changing the event
-  decision.
+* **Always exit 0.** Failures are reported through ``additionalContext`` on
+  stdout, so the agent can fix them without blocking the completed tool call.
 * **Cheap when irrelevant.** The common case (a tool call that did not touch a
   customization file) does no subprocess work at all.
 
@@ -92,12 +87,12 @@ def _collect_strings(value: object, out: list[str]) -> None:
 def touched_customizations(payload: dict) -> list[str]:
     """Repo-relative customization paths named by the tool's arguments.
 
-    Only ``tool_input`` is inspected: ``tool_response`` often carries whole file
+    Only ``toolArgs`` is inspected: ``toolResult`` often carries whole file
     bodies, and matching a customization path inside file *content* would fire
     the linters for unrelated edits.
     """
     values: list[str] = []
-    _collect_strings(payload.get("tool_input"), values)
+    _collect_strings(payload.get("toolArgs"), values)
     return sorted({normalize(value) for value in values if is_customization_path(value)})
 
 
@@ -159,22 +154,22 @@ def self_test() -> int:
 
     # Payload extraction walks nested tool arguments and normalises separators.
     payload = {
-        "tool_name": "editFiles",
-        "tool_input": {
+        "toolName": "editFiles",
+        "toolArgs": {
             "files": [{"path": ".agents/skills/dev-cycle/SKILL.md"}],
             "explanation": "tweak the cycle",
         },
     }
     expect(
         touched_customizations(payload) == [".agents/skills/dev-cycle/SKILL.md"],
-        "nested tool_input was not extracted",
+        "nested toolArgs was not extracted",
     )
     expect(
-        touched_customizations({"tool_name": "runInTerminal", "tool_input": {"command": "cargo test"}}) == [],
+        touched_customizations({"toolName": "runInTerminal", "toolArgs": {"command": "cargo test"}}) == [],
         "an unrelated tool call was treated as a customization edit",
     )
     expect(
-        touched_customizations({"tool_input": {"content": "see AGENTS.md for details"}}) == [],
+        touched_customizations({"toolArgs": {"content": "see AGENTS.md for details"}}) == [],
         "content text was matched as a path",
     )
 
@@ -215,7 +210,7 @@ def main(argv: list[str]) -> int:
         print(
             json.dumps(
                 {
-                    "systemMessage": (
+                    "additionalContext": (
                         "Customization lint failed after editing "
                         + ", ".join(touched[:3])
                         + " - "
