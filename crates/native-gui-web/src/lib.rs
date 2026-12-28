@@ -4119,6 +4119,37 @@ impl Backend for WebBackend {
         Ok(())
     }
 
+    fn set_password_mode(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let el = self.element_or_test_guard(widget_id)?.cloned();
+        if let Some(kind) = self.widget_kinds.get(&widget_id) {
+            if !WidgetProperty::PasswordMode.supports(*kind) {
+                return Err(GuiError::UnsupportedWidget("set_password_mode"));
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some(ref el) = el {
+            let input_type = if enabled { "password" } else { "text" };
+            let _ = el.set_attribute("type", input_type);
+        }
+        let _ = (el, enabled);
+        Ok(())
+    }
+
+    fn open_external_url(&self, url: &str) -> GuiResult<()> {
+        native_gui_core::validate_external_url(url)?;
+        #[cfg(target_arch = "wasm32")]
+        {
+            if let Some(window) = web_sys::window() {
+                let _ = window.open_with_url_and_target_and_features(
+                    url.trim(),
+                    "_blank",
+                    "noopener,noreferrer",
+                );
+            }
+        }
+        Ok(())
+    }
+
     fn set_checked(&mut self, widget_id: WidgetId, checked: bool) -> GuiResult<()> {
         #[cfg(feature = "widgets-choice")]
         {

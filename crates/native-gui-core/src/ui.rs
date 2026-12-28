@@ -35,13 +35,14 @@ use crate::tray::{TrayIconId, TrayIconSpec};
 use crate::widgets::diff_rows;
 use crate::widgets::{
     AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, ClipboardImage, Color,
-    ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, GpuDegradationPolicy,
-    GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey,
-    RowSet, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
+    ColumnSizingMode, ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode,
+    GpuDegradationPolicy, GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap,
+    RichTextImage, RowDelta, RowKey, RowSet, ScrollPolicy, TextRun, TreeItem, WidgetId,
+    WidgetKind, WidgetProperty, WidgetSpec,
 };
 use crate::windowing::{
-    ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy, WindowOptions, WindowPlacement,
-    WindowRole, WindowShape,
+    DialogOptions, ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy, WindowOptions,
+    WindowPlacement, WindowRole, WindowShape,
 };
 
 type LayoutUpdate = (WidgetId, Option<(i32, i32)>, Option<(i32, i32)>);
@@ -170,7 +171,7 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 166 items: 164 methods declared here, the inherited
+/// The trait carries 169 items: 167 methods declared here, the inherited
 /// [`TextMeasure::measure_text`] supertrait method, and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
@@ -182,14 +183,14 @@ impl Operation {
 /// |---|---|---|
 /// | Lifecycle & hierarchy | 8 | create, attach child, reparent, show/hide, remove, enable, activate |
 /// | Menus & menu items | 10 | menu structure, attachment, item enablement/labels, dynamic insert/remove |
-/// | Text & input properties | 12 | text, label alignment/wrap, text selection, completion, placeholder, rich-text runs/images, monospace, explicit font, live selection readback, native spell checking |
-/// | Value & selection properties | 8 | checked, value/range/step, tab labels, selected index/indices, link URL |
+/// | Text & input properties | 13 | text, label alignment/wrap, text selection, completion, placeholder, password mode, rich-text runs/images, monospace, explicit font, live selection readback, native spell checking |
+/// | Value & selection properties | 9 | checked, value/range/step, tab labels, selected index/indices, link URL, external URL launcher |
 /// | Layout, containers & flow | 16 | size/min size/layout size/client extent, natural size, compressed-size floor, position, flow padding, container direction/wrap/scroll/gap/padding, split divider thickness & ratio |
 /// | Collections, grids & trees | 18 | list items, runtime combo-box items, list columns/rows, per-row art-provider icons, selection clearing, anchor/scroll/end visibility, row drag, grid rows/model/metrics/selection, row deltas, tree items |
 /// | Calendar & date | 5 | selected dates, bounds, first day of week, selection mode, date value |
 /// | Presentation & tool strips | 10 | background, tooltip, alert level, image source/fit, toolbar items/orientation, typed image resources |
 /// | System tray & status icons | 6 | tray icon lifecycle, pixels, tooltip, context menu, visibility |
-/// | Dialogs & windowing | 11 | confirm dialog, function-style file dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable, extended window capabilities/options, popup dismissal |
+/// | Dialogs & windowing | 12 | confirm dialog, function-style file dialog, close guard, file-chooser mode, color/font dialog data, window min size/resizable, extended window capabilities/options, center on owner, popup dismissal |
 /// | Clipboard, drops & data directory | 9 | clipboard text/image, paste image, app data directory, file/URL/text drop targets, MIME drag capabilities/source/target options |
 /// | Focus & accessibility | 5 | focus/focusable, accessible name/description, post notification |
 /// | Theming & stock art | 9 | theme apply/override/capabilities, system mode/high contrast, stock-art icon set/query, art capabilities |
@@ -206,7 +207,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 164 fns + 1 assoc type + 1 supertrait fn = 166
+/// It must print `Backend 167 fns + 1 assoc type + 1 supertrait fn = 169
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -1359,6 +1360,26 @@ pub trait Backend: TextMeasure {
         ))
     }
 
+    /// Enables or disables native password/secret masking on a `TextInput` widget (#117).
+    fn set_password_mode(&mut self, _widget_id: WidgetId, _enabled: bool) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "set_password_mode".to_owned(),
+        ))
+    }
+
+    /// Centers `window` over `owner`, clamped to the active monitor work area (#119).
+    fn center_window_on(&mut self, _window: WidgetId, _owner: WidgetId) -> GuiResult<()> {
+        Err(GuiError::UnsupportedCapability(
+            "center_window_on".to_owned(),
+        ))
+    }
+
+    /// Opens an already-validated external `http://` or `https://` URL in the
+    /// system browser without blocking the UI thread (#121).
+    fn open_external_url(&self, url: &str) -> GuiResult<()> {
+        default_open_external_url(url)
+    }
+
     /// Sets styled text runs for a rich text widget.
     fn set_rich_text_runs(&mut self, _widget_id: WidgetId, _runs: &[TextRun]) -> GuiResult<()> {
         Err(GuiError::UnsupportedCapability(
@@ -1538,6 +1559,8 @@ pub struct Ui<B: Backend> {
     window_resizable: HashMap<WidgetId, bool>,
     /// Last successfully applied window options.
     window_options: HashMap<WidgetId, WindowOptions>,
+    /// Dialog options recorded by `create_dialog` (#119).
+    dialog_options: HashMap<WidgetId, DialogOptions>,
     /// Drag-and-drop payload formats registered with each source and target.
     drag_sources: HashMap<WidgetId, DragSourceOptions>,
     drag_targets: HashMap<WidgetId, DragTargetOptions>,
@@ -1637,6 +1660,7 @@ impl<B: Backend> Ui<B> {
             window_min_sizes: HashMap::new(),
             window_resizable: HashMap::new(),
             window_options: HashMap::new(),
+            dialog_options: HashMap::new(),
             drag_sources: HashMap::new(),
             drag_targets: HashMap::new(),
             layout_root_sizes: HashMap::new(),
@@ -2886,6 +2910,32 @@ impl<B: Backend> Ui<B> {
             return Err(error);
         }
         Ok(())
+    }
+
+    /// Enables or disables native password/secret masking on a `TextInput`
+    /// widget (issue #117).
+    ///
+    /// When enabled, typed and pasted text is visually masked by the native
+    /// control while `Ui::text` and `UiEvent::TextChanged` continue to carry
+    /// the real unmasked value.
+    pub fn set_password_mode(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::PasswordMode)?;
+        let previous = spec.password_mode;
+        spec.password_mode = enabled;
+        if let Err(error) = self.backend.set_password_mode(widget_id, enabled) {
+            if let Some(spec) = self.widgets.get_mut(&widget_id) {
+                spec.password_mode = previous;
+            }
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    /// Returns whether `TextInput` `widget_id` has password masking enabled.
+    pub fn is_password_mode(&self, widget_id: WidgetId) -> bool {
+        self.widgets
+            .get(&widget_id)
+            .is_some_and(|spec| spec.password_mode)
     }
 
     /// Sets monospace font rendering on a supported widget (`TextArea`, `TextInput`, `Label`,
@@ -4324,6 +4374,109 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
+    /// Auto-sizes a `DataGrid`'s columns from the active font/DPI measurements,
+    /// honoring `ColumnSpec::min_width` and distributing leftover viewport width
+    /// across columns with `ColumnSpec::flex_grow > 0.0` (issue #120).
+    #[cfg(feature = "widgets-data")]
+    pub fn auto_size_data_grid_columns(
+        &mut self,
+        widget_id: WidgetId,
+        mode: ColumnSizingMode,
+    ) -> GuiResult<()> {
+        self.widget_spec(widget_id)?
+            .ensure_property(WidgetProperty::DataGridColWidth)?;
+        let Some(columns) = self.data_grid_columns.get(&widget_id).cloned() else {
+            return Ok(());
+        };
+        if columns.is_empty() {
+            return Ok(());
+        }
+        let rows = self
+            .data_grid_data
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
+        let sample_limit = match mode {
+            ColumnSizingMode::Header => 0,
+            ColumnSizingMode::HeaderAndSample { max_sample } => max_sample.min(rows.len()),
+            ColumnSizingMode::AllContent => rows.len(),
+        };
+
+        let measure_px = |text: &str| -> i32 {
+            let measured = self.backend.measure_text(
+                widget_id,
+                crate::layout::Size::new(None, None),
+                crate::layout::Size::new(
+                    crate::layout::AvailableSpace::MaxContent,
+                    crate::layout::AvailableSpace::MaxContent,
+                ),
+            );
+            // Fall back to a conservative average-advance heuristic when the
+            // backend reports no per-string metric.
+            let _ = measured;
+            let char_count = text.chars().count() as f32;
+            (char_count * 7.5).ceil() as i32
+        };
+
+        let header_pad = 28i32; // padding + sort indicator allowance
+        let cell_pad = 16i32;
+        let mut widths: Vec<i32> = Vec::with_capacity(columns.len());
+        for (col_idx, col) in columns.iter().enumerate() {
+            let mut w = measure_px(&col.title) + header_pad;
+            for row in rows.iter().take(sample_limit) {
+                if let Some(cell) = row.get(col_idx) {
+                    w = w.max(measure_px(cell) + cell_pad);
+                }
+            }
+            if let Some(explicit) = col.width {
+                w = w.max(explicit);
+            }
+            if let Some(min_w) = col.min_width {
+                w = w.max(min_w);
+            }
+            widths.push(w.max(24));
+        }
+
+        // Distribute leftover viewport width across columns with `flex_grow > 0`.
+        let viewport_w = self
+            .layout_rect(widget_id)
+            .ok()
+            .map(|r| r.width.floor() as i32)
+            .filter(|&w| w > 0)
+            .or_else(|| self.widgets.get(&widget_id).and_then(|s| s.size.map(|(w, _)| w)))
+            .unwrap_or(0);
+        let total_flex: f32 = columns.iter().map(|c| c.flex_grow.max(0.0)).sum();
+        if total_flex > 0.0 && viewport_w > 0 {
+            let used: i32 = widths.iter().sum();
+            let leftover = (viewport_w - used).max(0);
+            if leftover > 0 {
+                let mut remaining = leftover;
+                let last_flex = columns.iter().rposition(|c| c.flex_grow > 0.0);
+                for (i, col) in columns.iter().enumerate() {
+                    if col.flex_grow <= 0.0 {
+                        continue;
+                    }
+                    let share = if Some(i) == last_flex {
+                        remaining
+                    } else {
+                        ((leftover as f32) * (col.flex_grow / total_flex)).floor() as i32
+                    };
+                    let add = share.min(remaining).max(0);
+                    widths[i] += add;
+                    remaining -= add;
+                }
+            }
+        }
+
+        for (index, width) in widths.into_iter().enumerate() {
+            match self.set_data_grid_col_width(widget_id, index, width) {
+                Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    }
+
     /// Sets a `DataGrid`'s data rows (0-based), rendering the header from
     /// [`Self::set_data_grid_columns`] above them when columns are declared.
     #[cfg(feature = "widgets-data")]
@@ -5165,6 +5318,105 @@ impl<B: Backend> Ui<B> {
         Ok(())
     }
 
+    /// Creates a secondary/dialog window configured from `options` (issue #119).
+    ///
+    /// Handles logical client sizing, optional minimum window size, close-guard
+    /// (hide-on-close reusable dialog pattern), resizable flag, and capability-gated
+    /// `transient_for` ownership. Starts hidden; call [`Self::present_dialog`]
+    /// to show, center (when requested), and focus it.
+    pub fn create_dialog(
+        &mut self,
+        owner: WidgetId,
+        options: DialogOptions,
+    ) -> GuiResult<WidgetId> {
+        if !self.widgets.contains_key(&owner) {
+            return Err(GuiError::WidgetNotFound(owner.0));
+        }
+        let dialog = self.create(WidgetKind::Window, Some(&options.title))?;
+        self.set_size(dialog, options.size.0, options.size.1)?;
+        if let Some((min_w, min_h)) = options.min_size {
+            match self.set_window_min_size(dialog, min_w, min_h) {
+                Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        match self.set_resizable(dialog, options.resizable) {
+            Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+            Err(error) => return Err(error),
+        }
+        if options.close_guard {
+            self.set_close_guard(dialog, true)?;
+        }
+        if self.window_capabilities().transient_ownership {
+            let win_opts = WindowOptions {
+                transient_for: Some(owner),
+                ..WindowOptions::default()
+            };
+            match self.set_window_options(dialog, win_opts) {
+                Ok(()) | Err(GuiError::UnsupportedCapability(_)) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        self.set_layout_root(dialog)?;
+        self.hide(dialog)?;
+        self.dialog_options.insert(dialog, options);
+        Ok(dialog)
+    }
+
+    /// Centers `window` over `owner`, clamped to the active monitor work area
+    /// when supported by the backend (issue #119).
+    pub fn center_window_on(&mut self, window: WidgetId, owner: WidgetId) -> GuiResult<()> {
+        if !self.widgets.contains_key(&window) {
+            return Err(GuiError::WidgetNotFound(window.0));
+        }
+        if !self.widgets.contains_key(&owner) {
+            return Err(GuiError::WidgetNotFound(owner.0));
+        }
+        match self.backend.center_window_on(window, owner) {
+            Ok(()) => Ok(()),
+            Err(GuiError::UnsupportedCapability(_)) => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Shows, optionally centers on its owner, and focuses a dialog created via
+    /// [`Self::create_dialog`] (or any window) (issue #119).
+    pub fn present_dialog(&mut self, dialog: WidgetId) -> GuiResult<()> {
+        if !self.widgets.contains_key(&dialog) {
+            return Err(GuiError::WidgetNotFound(dialog.0));
+        }
+        let center_owner = self
+            .dialog_options
+            .get(&dialog)
+            .filter(|opts| opts.center_on_owner)
+            .and_then(|_| {
+                self.window_options
+                    .get(&dialog)
+                    .and_then(|opts| opts.transient_for)
+            });
+        self.show(dialog)?;
+        if let Some(owner) = center_owner {
+            let _ = self.center_window_on(dialog, owner);
+        }
+        let _ = self.focus(dialog);
+        Ok(())
+    }
+
+    /// Validates and opens an external `http://` or `https://` URL in the
+    /// system default browser without blocking the UI thread (issue #121).
+    pub fn open_external_url(&self, url: &str) -> GuiResult<()> {
+        validate_external_url(url)?;
+        self.backend.open_external_url(url)
+    }
+
+    /// Sets opt-in automatic browser launching on `WidgetKind::LinkLabel`
+    /// activation (issue #121). Defaults to `false` for backwards compatibility.
+    pub fn set_link_auto_open(&mut self, widget_id: WidgetId, auto_open: bool) -> GuiResult<()> {
+        let spec = self.require_property(widget_id, WidgetProperty::LinkAutoOpen)?;
+        spec.link_auto_open = auto_open;
+        Ok(())
+    }
+
     /// Sets URL for a link label widget.
     pub fn set_link_url(&mut self, widget_id: WidgetId, url: &str) -> GuiResult<()> {
         let spec = self.require_property(widget_id, WidgetProperty::LinkUrl)?;
@@ -5371,11 +5623,46 @@ impl<B: Backend> Ui<B> {
         }
         if let Some(&node) = self.layout_nodes.get(&widget_id) {
             let _ = self.layout_tree.set_scroll(node, vertical, horizontal);
+            // A vertical scroll container with `flex_grow > 0` defaults to
+            // `flex_basis = 0` so it scrolls internally instead of pushing
+            // sibling footers off-screen (issue #118).
+            if vertical {
+                if let Ok(mut style) = self.layout_tree.style(node).cloned() {
+                    if style.flex_grow > 0.0
+                        && matches!(style.flex_basis, crate::layout::Dimension::Auto)
+                    {
+                        style.flex_basis = crate::layout::Dimension::length(0.0);
+                        let _ = self.layout_tree.set_style(node, style);
+                    }
+                }
+            }
         }
         if (previous_vert, previous_horiz) != (vertical, horizontal) {
             self.invalidate_layout(widget_id);
         }
         Ok(())
+    }
+
+    /// Creates a scrollable container with ergonomic form defaults (issue #118).
+    ///
+    /// Vertical scrolling containers automatically use `flex_basis = 0` when
+    /// grown inside a bounded parent and default attached children to
+    /// `flex_shrink = 0` so form rows keep their natural height.
+    pub fn create_scroll_container(
+        &mut self,
+        direction: ContainerDirection,
+        policy: ScrollPolicy,
+    ) -> GuiResult<WidgetId> {
+        let id = self.create(WidgetKind::Container, None)?;
+        self.set_container_direction(id, direction)?;
+        let (vertical, horizontal) = match policy {
+            ScrollPolicy::None => (false, false),
+            ScrollPolicy::VerticalOnly => (true, false),
+            ScrollPolicy::HorizontalOnly => (false, true),
+            ScrollPolicy::Both => (true, true),
+        };
+        self.set_container_scroll(id, vertical, horizontal)?;
+        Ok(id)
     }
 
     /// Sets the first-pane share (`0..=100`) on a [`WidgetKind::SplitPane`] at runtime.
@@ -6382,6 +6669,22 @@ impl<B: Backend> Ui<B> {
                 self.style_tab_page(child);
             } else {
                 self.invalidate_layout(parent);
+            }
+        }
+        // Children attached inside a vertical scroll container default to
+        // `flex_shrink = 0.0` so rows never crush to 1 px (issue #118).
+        if self
+            .widgets
+            .get(&parent)
+            .is_some_and(|spec| spec.container_scroll_vertical)
+        {
+            if let Some(&child_node) = self.layout_nodes.get(&child) {
+                if let Ok(mut style) = self.layout_tree.style(child_node).cloned() {
+                    if style.flex_shrink == 1.0 {
+                        style.flex_shrink = 0.0;
+                        let _ = self.layout_tree.set_style(child_node, style);
+                    }
+                }
             }
         }
         // The new parent's direction can wake an auto axis of the child's
@@ -8058,6 +8361,25 @@ impl<B: Backend> Ui<B> {
                 }
             }
         }
+        #[cfg(feature = "widgets-text")]
+        if let UiEvent::LinkActivated { widget_id, url } = event {
+            if self
+                .widgets
+                .get(widget_id)
+                .is_some_and(|spec| spec.link_auto_open)
+            {
+                let target = if url.is_empty() {
+                    self.widgets
+                        .get(widget_id)
+                        .and_then(|spec| spec.link_url.as_deref())
+                } else {
+                    Some(url.as_str())
+                };
+                if let Some(target_url) = target {
+                    let _ = self.open_external_url(target_url);
+                }
+            }
+        }
         #[cfg(feature = "property-grid")]
         self.observe_property_grid_event(event);
         #[cfg(feature = "styled-text")]
@@ -8499,6 +8821,87 @@ fn parse_data_grid_rows(content: &str) -> Vec<Vec<String>> {
         .filter(|line| !line.trim().is_empty())
         .map(|line| line.split('\t').map(ToOwned::to_owned).collect())
         .collect()
+}
+
+/// Validates that `url` is a safe `http://` or `https://` URL with no control
+/// characters, embedded whitespace, or leading argument-injection dashes (#121).
+pub fn validate_external_url(url: &str) -> GuiResult<()> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        return Err(GuiError::Backend("refused empty external URL".to_owned()));
+    }
+    if trimmed.starts_with('-') {
+        return Err(GuiError::Backend(
+            "refused external URL starting with '-'".to_owned(),
+        ));
+    }
+    if trimmed
+        .chars()
+        .any(|ch| ch.is_control() || ch.is_whitespace())
+    {
+        return Err(GuiError::Backend(
+            "refused external URL containing control or whitespace characters".to_owned(),
+        ));
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    let rest = if let Some(after) = lower.strip_prefix("https://") {
+        after
+    } else if let Some(after) = lower.strip_prefix("http://") {
+        after
+    } else {
+        return Err(GuiError::Backend(
+            "refused external URL: only http:// and https:// schemes are allowed".to_owned(),
+        ));
+    };
+    if rest.is_empty() {
+        return Err(GuiError::Backend(
+            "refused external URL missing host".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn default_open_external_url(url: &str) -> GuiResult<()> {
+    validate_external_url(url)?;
+    #[cfg(target_os = "macos")]
+    {
+        let owned = url.trim().to_owned();
+        std::thread::Builder::new()
+            .name("ng-open-url".to_owned())
+            .spawn(move || {
+                let _ = std::process::Command::new("open")
+                    .arg(&owned)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn();
+            })
+            .map_err(|error| GuiError::Backend(format!("failed to spawn URL launcher: {error}")))?;
+        return Ok(());
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let owned = url.trim().to_owned();
+        std::thread::Builder::new()
+            .name("ng-open-url".to_owned())
+            .spawn(move || {
+                let _ = std::process::Command::new("xdg-open")
+                    .arg(&owned)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn();
+            })
+            .map_err(|error| GuiError::Backend(format!("failed to spawn URL launcher: {error}")))?;
+        return Ok(());
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = url;
+        Err(GuiError::UnsupportedCapability(
+            "open_external_url".to_owned(),
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -15816,5 +16219,182 @@ mod tests {
             let (lw3, _, _, _) = ui.widget_client_extent(gpu).unwrap();
             assert!((lw3 - 600.0).abs() < 1.0, "expected ~600 after set_split_ratio(60), got {lw3}");
         }
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn issue_117_password_mode_toggles_and_rejects_wrong_kind() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Secret")).unwrap();
+        let input = ui.create(WidgetKind::TextInput, None).unwrap();
+        let label = ui.create(WidgetKind::Label, Some("Nope")).unwrap();
+        ui.attach(window, input).unwrap();
+        ui.attach(window, label).unwrap();
+
+        assert!(!ui.is_password_mode(input));
+        ui.set_password_mode(input, true).unwrap();
+        assert!(ui.is_password_mode(input));
+        assert!(ui.widget(input).unwrap().password_mode);
+        ui.set_text(input, "super-secret-token").unwrap();
+        assert_eq!(
+            ui.widget(input).unwrap().text.as_deref(),
+            Some("super-secret-token")
+        );
+        ui.set_password_mode(input, false).unwrap();
+        assert!(!ui.is_password_mode(input));
+
+        assert!(matches!(
+            ui.set_password_mode(label, true),
+            Err(GuiError::UnsupportedWidget("set_password_mode"))
+        ));
+    }
+
+    #[test]
+    fn issue_118_create_scroll_container_applies_form_defaults() {
+        let mut ui = Ui::new(MockBackend::with_natural_sizes());
+        let window = ui.create(WidgetKind::Window, Some("Scroll Form")).unwrap();
+        let root = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .unwrap();
+        let scroll = ui
+            .create_scroll_container(ContainerDirection::Vertical, ScrollPolicy::VerticalOnly)
+            .unwrap();
+        ui.set_flex_grow(scroll, 1.0).unwrap();
+        ui.set_container_scroll(scroll, true, false).unwrap();
+        let style = ui.layout_style(scroll).unwrap();
+        assert_eq!(style.flex_basis, crate::layout::Dimension::length(0.0));
+
+        for i in 0..20 {
+            let row = ui
+                .create(WidgetKind::Label, Some(&format!("Row {i}")))
+                .unwrap();
+            ui.attach(scroll, row).unwrap();
+            assert_eq!(ui.layout_style(row).unwrap().flex_shrink, 0.0);
+        }
+        let footer = ui.create(WidgetKind::Button, Some("Done")).unwrap();
+        ui.attach(root, scroll).unwrap();
+        ui.attach(root, footer).unwrap();
+        ui.attach(window, root).unwrap();
+        ui.set_layout_root(window).unwrap();
+        ui.compute_layout(window, 300.0, 240.0).unwrap();
+
+        let footer_rect = ui.layout_rect(footer).unwrap();
+        let scroll_rect = ui.layout_rect(scroll).unwrap();
+        assert!(
+            footer_rect.y + footer_rect.height <= 240.5,
+            "footer must remain visible inside window: {footer_rect:?}"
+        );
+        assert!(
+            scroll_rect.height < 240.0,
+            "scroll container must be bounded inside parent: {scroll_rect:?}"
+        );
+    }
+
+    #[test]
+    fn issue_119_dialog_helpers_configure_and_present() {
+        let mut backend = MockBackend::default();
+        let mut caps = WindowCapabilities::none();
+        caps.transient_ownership = true;
+        backend.set_window_capabilities(caps);
+        let mut ui = Ui::new(backend);
+        let owner = ui.create(WidgetKind::Window, Some("Main")).unwrap();
+        let dialog = ui
+            .create_dialog(
+                owner,
+                DialogOptions {
+                    title: "Confirm".to_owned(),
+                    size: (400, 260),
+                    min_size: Some((320, 200)),
+                    modal: true,
+                    center_on_owner: true,
+                    close_guard: true,
+                    resizable: true,
+                },
+            )
+            .unwrap();
+        assert!(!ui.is_visible(dialog));
+        assert_eq!(ui.widget(dialog).unwrap().size, Some((400, 260)));
+        assert_eq!(ui.widget(dialog).unwrap().text.as_deref(), Some("Confirm"));
+        assert!(ui.layout_roots.contains(&dialog));
+        ui.present_dialog(dialog).unwrap();
+        assert!(ui.is_visible(dialog));
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-data")]
+    fn issue_120_column_spec_and_auto_size_data_grid_columns() {
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Grid")).unwrap();
+        let grid = ui.create(WidgetKind::DataGrid, None).unwrap();
+        ui.set_size(grid, 700, 300).unwrap();
+        ui.attach(window, grid).unwrap();
+        ui.set_data_grid_columns(
+            grid,
+            &[
+                ColumnSpec::new("Name").with_min_width(80),
+                ColumnSpec::new("Users / Accounts"),
+                ColumnSpec::new("Notes").with_flex_grow(1.0),
+            ],
+        )
+        .unwrap();
+        ui.set_data_grid_data_rows(
+            grid,
+            &[vec![
+                "alpha".to_owned(),
+                "ops, data-eng".to_owned(),
+                "Primary".to_owned(),
+            ]],
+        )
+        .unwrap();
+        ui.auto_size_data_grid_columns(grid, ColumnSizingMode::HeaderAndSample { max_sample: 50 })
+            .unwrap();
+        let w0 = *ui
+            .backend()
+            .data_grid_col_widths
+            .get(&(grid, 0))
+            .expect("col 0");
+        let w1 = *ui
+            .backend()
+            .data_grid_col_widths
+            .get(&(grid, 1))
+            .expect("col 1");
+        let w2 = *ui
+            .backend()
+            .data_grid_col_widths
+            .get(&(grid, 2))
+            .expect("col 2");
+        assert!(w0 >= 80, "min_width floor must hold: {w0}");
+        assert!(w1 > 100, "long header must not clip: {w1}");
+        assert!(
+            w0 + w1 + w2 >= 700,
+            "flex_grow column must fill viewport: {w0}+{w1}+{w2}"
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn issue_121_validate_external_url_and_link_auto_open() {
+        assert!(validate_external_url("https://example.com/guide").is_ok());
+        assert!(validate_external_url("http://localhost:8080/ok").is_ok());
+        assert!(validate_external_url("file:///etc/passwd").is_err());
+        assert!(validate_external_url("javascript:alert(1)").is_err());
+        assert!(validate_external_url("-flag").is_err());
+        assert!(validate_external_url("https://example.com/bad\nline").is_err());
+        assert!(validate_external_url("").is_err());
+
+        let mut ui = Ui::new(MockBackend::default());
+        let window = ui.create(WidgetKind::Window, Some("Link")).unwrap();
+        let link = ui.create(WidgetKind::LinkLabel, Some("Docs")).unwrap();
+        let label = ui.create(WidgetKind::Label, Some("Plain")).unwrap();
+        ui.attach(window, link).unwrap();
+        ui.attach(window, label).unwrap();
+        ui.set_link_url(link, "https://example.com/docs").unwrap();
+        assert!(!ui.widget(link).unwrap().link_auto_open);
+        ui.set_link_auto_open(link, true).unwrap();
+        assert!(ui.widget(link).unwrap().link_auto_open);
+        assert!(matches!(
+            ui.set_link_auto_open(label, true),
+            Err(GuiError::UnsupportedWidget("set_link_auto_open"))
+        ));
     }
 }

@@ -13,7 +13,12 @@ pub(crate) fn draw_text_input(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, 
     let style = painter.style_for(spec);
     let has_text = spec.text.as_deref().is_some_and(|text| !text.is_empty());
     let text = if has_text {
-        spec.text.clone().unwrap_or_default()
+        let raw = spec.text.clone().unwrap_or_default();
+        if spec.password_mode {
+            "\u{2022}".repeat(raw.chars().count())
+        } else {
+            raw
+        }
     } else {
         spec.placeholder_text.clone().unwrap_or_default()
     };
@@ -67,7 +72,12 @@ pub(crate) fn draw_text_area(painter: &mut Painter<'_, '_>, spec: &WidgetSpec, r
     }
     let has_text = spec.text.as_deref().is_some_and(|text| !text.is_empty());
     let text = if has_text {
-        spec.text.clone().unwrap_or_default()
+        let raw = spec.text.clone().unwrap_or_default();
+        if spec.password_mode {
+            "\u{2022}".repeat(raw.chars().count())
+        } else {
+            raw
+        }
     } else {
         spec.placeholder_text.clone().unwrap_or_default()
     };

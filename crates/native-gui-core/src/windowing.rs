@@ -146,6 +146,39 @@ impl Default for WindowOptions {
     }
 }
 
+/// Options for creating a secondary/dialog window via [`crate::Ui::create_dialog`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DialogOptions {
+    /// Window title.
+    pub title: String,
+    /// Logical client-area size `(width, height)`.
+    pub size: (i32, i32),
+    /// Optional minimum logical client-area size `(width, height)`.
+    pub min_size: Option<(u32, u32)>,
+    /// Whether the dialog should request transient ownership relative to its owner.
+    pub modal: bool,
+    /// Whether to center the dialog over its owner window when presented.
+    pub center_on_owner: bool,
+    /// Whether closing the dialog hides it instead of destroying it (reusable dialog).
+    pub close_guard: bool,
+    /// Whether the dialog window is user-resizable.
+    pub resizable: bool,
+}
+
+impl Default for DialogOptions {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            size: (480, 320),
+            min_size: None,
+            modal: false,
+            center_on_owner: true,
+            close_guard: true,
+            resizable: true,
+        }
+    }
+}
+
 /// Why a popup session was dismissed by the user or window system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PopupDismissReason {

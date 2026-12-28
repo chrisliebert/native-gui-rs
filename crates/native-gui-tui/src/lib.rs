@@ -2645,6 +2645,11 @@ impl Backend for TuiBackend {
         Ok(())
     }
 
+    fn set_password_mode(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        self.spec_mut(widget_id)?.password_mode = enabled;
+        Ok(())
+    }
+
     fn set_rich_text_runs(&mut self, widget_id: WidgetId, runs: &[TextRun]) -> GuiResult<()> {
         self.spec_mut(widget_id)?.rich_text_runs = runs.to_vec();
         Ok(())

@@ -2630,6 +2630,29 @@ impl Backend for MockBackend {
         Ok(())
     }
 
+    fn set_password_mode(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(spec) = self.created.get_mut(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        spec.ensure_property(WidgetProperty::PasswordMode)?;
+        spec.password_mode = enabled;
+        Ok(())
+    }
+
+    fn center_window_on(&mut self, window: WidgetId, owner: WidgetId) -> GuiResult<()> {
+        if !self.created.contains_key(&window) {
+            return Err(GuiError::WidgetNotFound(window.0));
+        }
+        if !self.created.contains_key(&owner) {
+            return Err(GuiError::WidgetNotFound(owner.0));
+        }
+        Ok(())
+    }
+
+    fn open_external_url(&self, url: &str) -> GuiResult<()> {
+        native_gui_core::validate_external_url(url)
+    }
+
     fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
         let Some(spec) = self.created.get_mut(&widget_id) else {
             return Err(GuiError::WidgetNotFound(widget_id.0));

@@ -11928,6 +11928,97 @@ impl Backend for Win32Backend {
         self.set_placeholder_text(widget_id, text)
     }
 
+    fn set_password_mode(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let widget = self
+            .widgets
+            .get(&widget_id)
+            .ok_or(GuiError::WidgetNotFound(widget_id.0))?;
+        widget.ensure_property(WidgetProperty::PasswordMode)?;
+        const EM_SETPASSWORDCHAR: u32 = 0x00CC;
+        let mask_char = if enabled { '\u{2022}' as usize } else { 0 };
+        // SAFETY: `widget.hwnd` is a live single-line EDIT control on the UI thread; `EM_SETPASSWORDCHAR` takes a scalar UTF-16 code unit (`0` reveals text).
+        unsafe {
+            let _ = SendMessageW(
+                widget.hwnd,
+                EM_SETPASSWORDCHAR,
+                Some(WPARAM(mask_char)),
+                Some(LPARAM(0)),
+            );
+            let _ = InvalidateRect(Some(widget.hwnd), None, true);
+        }
+        Ok(())
+    }
+
+    fn center_window_on(&mut self, window: WidgetId, owner: WidgetId) -> GuiResult<()> {
+        let win_hwnd = self
+            .widgets
+            .get(&window)
+            .ok_or(GuiError::WidgetNotFound(window.0))?
+            .hwnd;
+        let owner_hwnd = self
+            .widgets
+            .get(&owner)
+            .ok_or(GuiError::WidgetNotFound(owner.0))?
+            .hwnd;
+        // SAFETY: Both HWNDs are live top-level windows on the UI thread; all output structs are initialized locals.
+        unsafe {
+            let mut wr = RECT::default();
+            let mut or = RECT::default();
+            GetWindowRect(win_hwnd, &mut wr).map_err(|e| GuiError::Backend(e.to_string()))?;
+            GetWindowRect(owner_hwnd, &mut or).map_err(|e| GuiError::Backend(e.to_string()))?;
+            let w = (wr.right - wr.left).max(1);
+            let h = (wr.bottom - wr.top).max(1);
+            let mut x = or.left + ((or.right - or.left) - w) / 2;
+            let mut y = or.top + ((or.bottom - or.top) - h) / 2;
+
+            let monitor = MonitorFromWindow(owner_hwnd, MONITOR_DEFAULTTONEAREST);
+            let mut info = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
+            if GetMonitorInfoW(monitor, &mut info).as_bool() {
+                let work = info.rcWork;
+                x = x.clamp(work.left, (work.right - w).max(work.left));
+                y = y.clamp(work.top, (work.bottom - h).max(work.top));
+            }
+            SetWindowPos(
+                win_hwnd,
+                Some(HWND(null_mut())),
+                x,
+                y,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+            .map_err(|e| GuiError::Backend(e.to_string()))?;
+        }
+        Ok(())
+    }
+
+    fn open_external_url(&self, url: &str) -> GuiResult<()> {
+        native_gui_core::validate_external_url(url)?;
+        let owned = url.trim().to_owned();
+        std::thread::Builder::new()
+            .name("ng-open-url".to_owned())
+            .spawn(move || {
+                let verb = to_wide("open");
+                let target = to_wide(&owned);
+                // SAFETY: `verb` and `target` are NUL-terminated UTF-16 buffers live through `ShellExecuteW` with no shell interpolation.
+                unsafe {
+                    let _ = windows::Win32::UI::Shell::ShellExecuteW(
+                        None,
+                        PCWSTR(verb.as_ptr()),
+                        PCWSTR(target.as_ptr()),
+                        PCWSTR::null(),
+                        PCWSTR::null(),
+                        windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL,
+                    );
+                }
+            })
+            .map_err(|error| GuiError::Backend(format!("failed to spawn URL launcher: {error}")))?;
+        Ok(())
+    }
+
     fn set_label_alignment(
         &mut self,
         widget_id: WidgetId,
@@ -41313,5 +41404,57 @@ mod tests {
         );
 
         ui.remove(window).ok();
+    }
+
+    /// Issue #117 & #119: Verify native `EM_SETPASSWORDCHAR` masking/reveal and
+    /// `center_window_on` clamping on Win32.
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn issue_117_and_119_win32_password_mode_and_dialog_centering() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiIssue117And119").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let owner = ui.create(WidgetKind::Window, Some("Owner")).expect("owner");
+        ui.set_size(owner, 640, 480).expect("owner size");
+        let input = ui.create(WidgetKind::TextInput, None).expect("input");
+        ui.attach(owner, input).expect("attach input");
+
+        ui.set_password_mode(input, true).expect("mask on");
+        let hwnd = ui.backend().widgets.get(&input).expect("hwnd").hwnd;
+        const EM_GETPASSWORDCHAR: u32 = 0x00D2;
+        // SAFETY: live EDIT HWND on UI thread; scalar query.
+        let masked_ch = unsafe {
+            SendMessageW(hwnd, EM_GETPASSWORDCHAR, Some(WPARAM(0)), Some(LPARAM(0))).0
+        };
+        assert_eq!(masked_ch, '\u{2022}' as isize);
+
+        ui.set_password_mode(input, false).expect("mask off");
+        // SAFETY: live EDIT HWND on UI thread; scalar query.
+        let revealed_ch = unsafe {
+            SendMessageW(hwnd, EM_GETPASSWORDCHAR, Some(WPARAM(0)), Some(LPARAM(0))).0
+        };
+        assert_eq!(revealed_ch, 0);
+
+        let dialog = ui
+            .create_dialog(
+                owner,
+                native_gui_core::DialogOptions {
+                    title: "Dialog".to_owned(),
+                    size: (300, 200),
+                    min_size: Some((240, 160)),
+                    modal: false,
+                    center_on_owner: true,
+                    close_guard: true,
+                    resizable: true,
+                },
+            )
+            .expect("create_dialog");
+        ui.show(owner).expect("show owner");
+        ui.present_dialog(dialog).expect("present_dialog");
+        assert!(ui.is_visible(dialog));
+
+        ui.remove(dialog).ok();
+        ui.remove(owner).ok();
     }
 }

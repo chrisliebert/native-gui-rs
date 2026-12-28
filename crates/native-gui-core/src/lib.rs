@@ -176,8 +176,8 @@ pub use toolbar::{
 };
 pub use tray::{TrayEvent, TrayIconId, TrayIconSpec};
 pub use ui::{
-    Backend, Capability, InputMode, LoopFlow, MetalCanvasHandle, Operation, RunStop, Ui,
-    VulkanCanvasHandle,
+    validate_external_url, Backend, Capability, InputMode, LoopFlow, MetalCanvasHandle, Operation,
+    RunStop, Ui, VulkanCanvasHandle,
 };
 pub use events::{
     cocoa_key_name, gtk_key_name, normalize_key_name, win32_virtual_key_name,
@@ -190,10 +190,10 @@ pub use widgets::{
     abstractable_widget_types, apply_row_ops_to_cells, apply_row_ops_to_items,
     apply_row_ops_to_rows, diff_row_ops, AlertLevel, CalendarDate, CalendarFirstDayOfWeek,
     CalendarSelectionMode, CanvasPrimitive, CanvasRect, CanvasScene, CanvasSurface, Color,
-    ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, GpuDegradationPolicy,
-    GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, LabelWrapMode, RichTextImage,
-    RowDelta, RowKey, RowOp, RowSet, TextRun, TextStyle, TreeItem, WidgetId, WidgetKind,
-    WidgetProperty, WidgetSpec,
+    ColumnSizingMode, ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode,
+    GpuDegradationPolicy, GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap,
+    LabelWrapMode, RichTextImage, RowDelta, RowKey, RowOp, RowSet, ScrollPolicy, TextRun,
+    TextStyle, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 #[cfg(feature = "window-state")]
 pub use window_state::{clamp_to_displays, RectGeometry, WindowGeometry, WindowShowState};
@@ -202,8 +202,8 @@ pub use window_state::{
     get_window_state_path, load_window_geometry_from_path, save_window_geometry_to_path,
 };
 pub use windowing::{
-    AnchorEdge, PopupDismissReason, ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy,
-    WindowOptions, WindowPlacement, WindowRole, WindowShape,
+    AnchorEdge, DialogOptions, PopupDismissReason, ShowEffect, Stacking, WindowCapabilities,
+    WindowFocusPolicy, WindowOptions, WindowPlacement, WindowRole, WindowShape,
 };
 
 // ---------------------------------------------------------------------------

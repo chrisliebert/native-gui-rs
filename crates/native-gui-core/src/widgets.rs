@@ -399,6 +399,10 @@ pub enum WidgetProperty {
     /// First-pane split ratio (`SplitPane`).
     #[cfg(feature = "widgets-containers")]
     SplitRatio,
+    /// Native password/secret masking mode (`TextInput`).
+    PasswordMode,
+    /// Opt-in automatic browser opening on link activation (`LinkLabel`).
+    LinkAutoOpen,
 }
 
 impl WidgetProperty {
@@ -467,6 +471,8 @@ impl WidgetProperty {
         WidgetProperty::RowIcons,
         #[cfg(feature = "widgets-containers")]
         WidgetProperty::SplitRatio,
+        WidgetProperty::PasswordMode,
+        WidgetProperty::LinkAutoOpen,
     ];
 
     /// The kinds this property accepts — the single source of truth for every
@@ -742,6 +748,14 @@ impl WidgetProperty {
             WidgetProperty::RowIcons => &[],
             #[cfg(feature = "widgets-containers")]
             WidgetProperty::SplitRatio => &[WidgetKind::SplitPane],
+            #[cfg(feature = "widgets-text")]
+            WidgetProperty::PasswordMode => &[WidgetKind::TextInput],
+            #[cfg(not(feature = "widgets-text"))]
+            WidgetProperty::PasswordMode => &[],
+            #[cfg(feature = "widgets-text")]
+            WidgetProperty::LinkAutoOpen => &[WidgetKind::LinkLabel],
+            #[cfg(not(feature = "widgets-text"))]
+            WidgetProperty::LinkAutoOpen => &[],
         }
     }
 
@@ -812,6 +826,8 @@ impl WidgetProperty {
             WidgetProperty::RowIcons => "set_row_icons",
             #[cfg(feature = "widgets-containers")]
             WidgetProperty::SplitRatio => "set_split_ratio",
+            WidgetProperty::PasswordMode => "set_password_mode",
+            WidgetProperty::LinkAutoOpen => "set_link_auto_open",
         }
     }
 
@@ -1555,19 +1571,51 @@ impl TreeItem {
     }
 }
 
+/// Scroll-bar policy for [`crate::Ui::create_scroll_container`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ScrollPolicy {
+    /// No scrollbars on either axis.
+    None,
+    /// Scroll vertically only (typical sidebar / multi-row form).
+    #[default]
+    VerticalOnly,
+    /// Scroll horizontally only.
+    HorizontalOnly,
+    /// Scroll on both axes.
+    Both,
+}
+
+/// Strategy used by [`crate::Ui::auto_size_data_grid_columns`] to compute
+/// preferred column widths from the grid's active font and DPI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ColumnSizingMode {
+    /// Measure header text only (fast, bounded).
+    #[default]
+    Header,
+    /// Measure header plus up to `max_sample` leading rows.
+    HeaderAndSample { max_sample: usize },
+    /// Measure header and all loaded rows (best for small tables).
+    AllContent,
+}
+
 /// One column of a columned collection widget.
 ///
 /// This is the shared column vocabulary for `WidgetKind::ListView`'s
 /// columned contract; the tree-grid and `TreeView` deepening
 /// designs adopt the same type, so one column list describes any of them.
 /// Cells are plain strings, mirroring `WidgetSpec::data_grid_rows`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ColumnSpec {
     /// Header text.
     pub title: String,
     /// Preferred column width in logical pixels; `None` lets the lane pick
     /// its default (most lanes size to the header and cell content).
     pub width: Option<i32>,
+    /// Minimum column width floor in logical pixels; `None` uses no extra floor.
+    pub min_width: Option<i32>,
+    /// Relative share of leftover viewport width absorbed by this column
+    /// (`0.0` = fixed/auto; `> 0.0` = flex fill).
+    pub flex_grow: f32,
 }
 
 impl ColumnSpec {
@@ -1576,6 +1624,8 @@ impl ColumnSpec {
         Self {
             title: title.into(),
             width: None,
+            min_width: None,
+            flex_grow: 0.0,
         }
     }
 
@@ -1584,6 +1634,24 @@ impl ColumnSpec {
     /// size semantics elsewhere.
     pub fn with_width(mut self, width: i32) -> Self {
         self.width = if width > 0 { Some(width) } else { None };
+        self
+    }
+
+    /// Sets a minimum column width floor in logical pixels. Non-positive values
+    /// clear the minimum.
+    pub fn with_min_width(mut self, min_width: i32) -> Self {
+        self.min_width = if min_width > 0 { Some(min_width) } else { None };
+        self
+    }
+
+    /// Sets the flex-grow weight used to absorb leftover viewport width
+    /// (`0.0` disables expansion; negative/NaN values clamp to `0.0`).
+    pub fn with_flex_grow(mut self, flex_grow: f32) -> Self {
+        self.flex_grow = if flex_grow.is_finite() && flex_grow > 0.0 {
+            flex_grow
+        } else {
+            0.0
+        };
         self
     }
 }
@@ -2723,6 +2791,10 @@ pub struct WidgetSpec {
     pub font: Option<FontDescriptor>,
     /// Per-row stock-art icon roles for `DataList` and `ListView` controls.
     pub row_icons: Vec<Option<IconRole>>,
+    /// Native password/secret masking mode for `WidgetKind::TextInput`.
+    pub password_mode: bool,
+    /// Opt-in automatic external browser opening on `WidgetKind::LinkLabel` activation.
+    pub link_auto_open: bool,
 }
 
 impl WidgetSpec {
@@ -2817,6 +2889,8 @@ impl WidgetSpec {
             monospace: false,
             font: None,
             row_icons: Vec::new(),
+            password_mode: false,
+            link_auto_open: false,
         }
     }
 
@@ -3885,6 +3959,8 @@ mod tests {
             WidgetProperty::RowIcons => 60,
             #[cfg(feature = "widgets-containers")]
             WidgetProperty::SplitRatio => 61,
+            WidgetProperty::PasswordMode => 62,
+            WidgetProperty::LinkAutoOpen => 63,
         }
     }
 

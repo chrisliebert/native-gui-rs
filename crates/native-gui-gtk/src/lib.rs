@@ -10285,6 +10285,20 @@ impl Backend for GtkBackend {
         self.set_placeholder_text(widget_id, text)
     }
 
+    fn set_password_mode(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let Some(widget) = self.widgets.get(&widget_id) else {
+            return Err(GuiError::WidgetNotFound(widget_id.0));
+        };
+        widget.ensure_property(WidgetProperty::PasswordMode)?;
+        #[cfg(feature = "widgets-text")]
+        if let NativeWidget::TextInput(entry) = widget {
+            entry.set_visibility(!enabled);
+            return Ok(());
+        }
+        let _ = enabled;
+        Err(GuiError::UnsupportedWidget("set_password_mode"))
+    }
+
     fn set_monospace(&mut self, widget_id: WidgetId, monospace: bool) -> GuiResult<()> {
         self.set_monospace(widget_id, monospace)
     }
