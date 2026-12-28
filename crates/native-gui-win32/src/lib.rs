@@ -3539,6 +3539,7 @@ impl Win32Backend {
             return (width, height);
         }
 
+        let mut button_has_icon = false;
         let (pad_x, pad_y) = match widget.kind {
             #[cfg(feature = "widgets-containers")]
             WidgetKind::AlertDialog => (
@@ -3571,6 +3572,7 @@ impl Win32Backend {
                     answer.0 != 0 && image_list.himl.0 != 0
                 };
                 if has_icon {
+                    button_has_icon = widget.kind == WidgetKind::Button;
                     px += (24.0 * dpi_scale).round() as i32;
                 }
                 (px, py)
@@ -3591,6 +3593,7 @@ impl Win32Backend {
                     answer.0 != 0 && image_list.himl.0 != 0
                 };
                 if has_icon {
+                    button_has_icon = true;
                     px += (24.0 * dpi_scale).round() as i32;
                 }
                 (px, py)
@@ -3606,6 +3609,13 @@ impl Win32Backend {
         // SAFETY: The leaf_size helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
         unsafe { window_text(widget.hwnd) };
         if text.is_empty() {
+            // An icon-only button should size compactly around its icon plus
+            // standard padding (~36x40 at 96 DPI) instead of forcing the 96px
+            // labeled-button default width (issue #116).
+            if button_has_icon {
+                let icon_w = (36.0 * dpi_scale).round() as i32;
+                return (icon_w.max(1), height);
+            }
             return (width, height);
         }
         if let Some((text_width, text_height)) =
@@ -3875,7 +3885,11 @@ impl Win32Backend {
                     | WidgetKind::DataGrid
                     | WidgetKind::TreeView => true,
                     #[cfg(feature = "widgets-text")]
-                    WidgetKind::RichText | WidgetKind::TextArea | WidgetKind::TextInput => true,
+                    WidgetKind::RichText | WidgetKind::TextArea => true,
+                    // Single-line edits stretch horizontally inside vertical
+                    // containers, never vertically inside horizontal rows (issue #115).
+                    #[cfg(feature = "widgets-text")]
+                    WidgetKind::TextInput => !horizontal,
                     _ => false,
                 };
             if anchored.is_none() {
@@ -41140,6 +41154,163 @@ mod tests {
         // SAFETY: synthetic thread message with null HWND and zero params; reads no pointers.
         let wake_event = unsafe { ui.backend_mut().map_message_to_event(&wake_msg) };
         assert!(matches!(wake_event, Some(UiEvent::TasksPending)));
+
+        ui.remove(window).ok();
+    }
+
+    /// Issue #115: Single-line `TextInput` must not stretch vertically inside a
+    /// horizontal row (nor crush a sibling `DataList`), while still stretching
+    /// horizontally inside a vertical container.
+    #[test]
+    #[cfg(all(feature = "widgets-text", feature = "widgets-data"))]
+    fn issue_115_text_input_does_not_stretch_vertically_in_horizontal_row() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiIssue115TextInputCross").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 115"))
+            .expect("window");
+        ui.set_size(window, 560, 420).expect("window size");
+
+        let root = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("root");
+        ui.set_container_padding(root, 12).expect("padding");
+        ui.set_container_gap(root, 8).expect("gap");
+        ui.attach(window, root).expect("attach root");
+
+        let list = ui.create(WidgetKind::DataList, None).expect("list");
+        ui.set_flex_grow(list, 1.0).expect("list flex");
+        ui.set_data_list_items(list, &["Item 1".into(), "Item 2".into(), "Item 3".into()])
+            .expect("list items");
+        ui.attach(root, list).expect("attach list");
+
+        let row = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .expect("row");
+        ui.set_container_gap(row, 6).expect("row gap");
+
+        let input = ui.create(WidgetKind::TextInput, None).expect("input");
+        let _ = ui.set_placeholder_text(input, "New category...");
+        ui.set_flex_grow(input, 1.0).expect("input flex");
+        ui.set_min_size(input, 120, 30).expect("input min");
+
+        let add_btn = ui.create(WidgetKind::Button, Some("+ Add")).expect("add");
+        let del_btn = ui.create(WidgetKind::Button, Some("- Remove")).expect("del");
+        ui.attach(row, input).expect("attach input");
+        ui.attach(row, add_btn).expect("attach add");
+        ui.attach(row, del_btn).expect("attach del");
+        ui.attach(root, row).expect("attach row");
+
+        // Also place a single-line TextInput inside a vertical container to verify
+        // horizontal cross-axis stretching stays intact (#112).
+        let v_input = ui.create(WidgetKind::TextInput, None).expect("v_input");
+        ui.attach(root, v_input).expect("attach v_input");
+
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+        ui.compute_layout(window, 560.0, 420.0).expect("layout");
+
+        let input_f = ui.backend().native_frame(input).expect("input frame");
+        let row_f = ui.backend().native_frame(row).expect("row frame");
+        let list_f = ui.backend().native_frame(list).expect("list frame");
+        let v_input_f = ui.backend().native_frame(v_input).expect("v_input frame");
+        eprintln!(
+            "issue_115 frames: list={list_f:?} row={row_f:?} input={input_f:?} v_input={v_input_f:?}"
+        );
+
+        assert!(
+            input_f.3 <= 60,
+            "single-line TextInput stretched vertically in horizontal row: h={}",
+            input_f.3
+        );
+        assert!(
+            row_f.3 <= 60,
+            "horizontal row stretched vertically by TextInput: h={}",
+            row_f.3
+        );
+        assert!(
+            list_f.3 >= 200,
+            "sibling DataList was crushed vertically: h={}",
+            list_f.3
+        );
+        assert!(
+            v_input_f.2 >= 450,
+            "single-line TextInput must still stretch horizontally in vertical container: w={}",
+            v_input_f.2
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Issue #116: Icon-only `WidgetKind::Button` (empty text with attached
+    /// image list) should size compactly around its icon instead of forcing
+    /// the 96px labeled-button default width.
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn issue_116_icon_only_button_sizes_compactly() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiIssue116IconBtn").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 116"))
+            .expect("window");
+        ui.set_size(window, 560, 180).expect("window size");
+
+        let row = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Horizontal);
+            })
+            .expect("row");
+        ui.set_container_padding(row, 12).expect("padding");
+        ui.set_container_gap(row, 8).expect("gap");
+        ui.attach(window, row).expect("attach row");
+
+        let input = ui.create(WidgetKind::TextInput, None).expect("input");
+        ui.set_flex_grow(input, 1.0).expect("input flex");
+        ui.attach(row, input).expect("attach input");
+
+        let icon_btn = ui.create(WidgetKind::Button, Some("")).expect("icon_btn");
+        ui.set_icon(icon_btn, Some(IconRole::Search))
+            .expect("set icon");
+        ui.attach(row, icon_btn).expect("attach icon_btn");
+
+        let labeled_btn = ui.create(WidgetKind::Button, Some("Go")).expect("labeled_btn");
+        ui.attach(row, labeled_btn).expect("attach labeled_btn");
+
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+        ui.compute_layout(window, 560.0, 180.0).expect("layout");
+
+        let input_f = ui.backend().native_frame(input).expect("input frame");
+        let icon_f = ui.backend().native_frame(icon_btn).expect("icon frame");
+        let labeled_f = ui.backend().native_frame(labeled_btn).expect("labeled frame");
+        eprintln!(
+            "issue_116 frames: input={input_f:?} icon_btn={icon_f:?} labeled_btn={labeled_f:?}"
+        );
+
+        assert!(
+            icon_f.2 <= 64,
+            "icon-only button should be compact (~36-40px at 96 DPI), got w={}",
+            icon_f.2
+        );
+        assert!(
+            icon_f.2 < labeled_f.2,
+            "icon-only button (w={}) should be narrower than labeled button (w={})",
+            icon_f.2,
+            labeled_f.2
+        );
+        assert!(
+            input_f.3 <= 60,
+            "sibling TextInput must not stretch vertically in horizontal row: h={}",
+            input_f.3
+        );
 
         ui.remove(window).ok();
     }
