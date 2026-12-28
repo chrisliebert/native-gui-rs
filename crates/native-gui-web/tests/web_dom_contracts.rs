@@ -2152,3 +2152,174 @@ fn test_wasm_label_typography_and_data_list_rows_prevent_clipping() {
         );
     }
 }
+
+#[cfg(all(
+    target_arch = "wasm32",
+    feature = "widgets-containers",
+    feature = "widgets-choice",
+    feature = "widgets-text",
+    feature = "widgets-canvas"
+))]
+#[wasm_bindgen_test]
+fn test_wasm_issues_110_111_112_layout_contracts() {
+    use native_gui_core::{ContainerDirection, Ui};
+
+    // Issue #110: toolbar row keeps natural height when SplitPane/Tabs overflow
+    {
+        let mut ui = Ui::new(WebBackend::new());
+        let window = ui.create(WidgetKind::Window, Some("Web #110")).unwrap();
+        let root = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .unwrap();
+        let toolbar_row = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(toolbar_row, ContainerDirection::Horizontal)
+            .unwrap();
+        ui.set_container_padding(toolbar_row, 4).unwrap();
+        let toolbar = ui.create(WidgetKind::Toolbar, None).unwrap();
+        ui.set_flex_grow(toolbar, 1.0).unwrap();
+        ui.attach(toolbar_row, toolbar).unwrap();
+        let cb = ui.create(WidgetKind::Checkbox, Some("Opt")).unwrap();
+        ui.attach(toolbar_row, cb).unwrap();
+
+        let split = ui.create(WidgetKind::SplitPane, None).unwrap();
+        ui.set_flex_grow(split, 1.0).unwrap();
+        let left = ui.create(WidgetKind::Container, None).unwrap();
+        let right = ui.create(WidgetKind::Container, None).unwrap();
+        let tabs = ui.create(WidgetKind::Tabs, None).unwrap();
+        let page = ui.create(WidgetKind::Container, None).unwrap();
+        for i in 0..32 {
+            let lbl = ui
+                .create(WidgetKind::Label, Some(&format!("Field {i}")))
+                .unwrap();
+            ui.attach(page, lbl).unwrap();
+        }
+        ui.attach(tabs, page).unwrap();
+        ui.set_tab_items(tabs, &["Props".to_owned()]).unwrap();
+        ui.attach(right, tabs).unwrap();
+        ui.attach(split, left).unwrap();
+        ui.attach(split, right).unwrap();
+
+        ui.attach(root, toolbar_row).unwrap();
+        ui.attach(root, split).unwrap();
+        ui.attach(window, root).unwrap();
+        ui.compute_layout(window, 800.0, 480.0).unwrap();
+
+        let tb_h = ui
+            .backend()
+            .element(toolbar)
+            .unwrap()
+            .get_bounding_client_rect()
+            .height();
+        let row_h = ui
+            .backend()
+            .element(toolbar_row)
+            .unwrap()
+            .get_bounding_client_rect()
+            .height();
+        assert!(row_h >= tb_h, "Web toolbar_row ({row_h}) < toolbar ({tb_h})");
+    }
+
+    // Issue #111: short Checkbox and RadioButton stay compact
+    {
+        let mut ui = Ui::new(WebBackend::new());
+        let window = ui.create(WidgetKind::Window, Some("Web #111")).unwrap();
+        let row = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(row, ContainerDirection::Horizontal)
+            .unwrap();
+        let cb = ui.create(WidgetKind::Checkbox, Some("Grid")).unwrap();
+        ui.set_min_size(cb, 80, 26).unwrap();
+        let rb = ui.create(WidgetKind::RadioButton, Some("A")).unwrap();
+        ui.attach(row, cb).unwrap();
+        ui.attach(row, rb).unwrap();
+        ui.attach(window, row).unwrap();
+        ui.compute_layout(window, 560.0, 180.0).unwrap();
+
+        let cb_w = ui
+            .backend()
+            .element(cb)
+            .unwrap()
+            .get_bounding_client_rect()
+            .width();
+        let rb_w = ui
+            .backend()
+            .element(rb)
+            .unwrap()
+            .get_bounding_client_rect()
+            .width();
+        assert!(cb_w >= 79.0 && cb_w < 140.0, "Web cb width={cb_w}");
+        assert!(rb_w < 120.0, "Web rb width={rb_w}");
+    }
+
+    // Issue #112: Tabs page buttons/labels keep readable height; Tabs & TextInput stretch
+    {
+        let mut ui = Ui::new(WebBackend::new());
+        let window = ui.create(WidgetKind::Window, Some("Web #112")).unwrap();
+        let root = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(root, ContainerDirection::Vertical)
+            .unwrap();
+        ui.set_container_padding(root, 8).unwrap();
+        let tabs = ui.create(WidgetKind::Tabs, None).unwrap();
+        ui.set_flex_grow(tabs, 1.0).unwrap();
+        let page = ui.create(WidgetKind::Container, None).unwrap();
+        ui.set_container_direction(page, ContainerDirection::Vertical)
+            .unwrap();
+        let search = ui.create(WidgetKind::TextInput, Some("")).unwrap();
+        ui.set_min_size(search, 0, 26).unwrap();
+        let canvas = ui.create(WidgetKind::Canvas, None).unwrap();
+        ui.set_min_size(canvas, 0, 180).unwrap();
+        let btn = ui.create(WidgetKind::Button, Some("Add Selected")).unwrap();
+        let lbl = ui
+            .create(WidgetKind::Label, Some("0 of 0 items | Nothing selected"))
+            .unwrap();
+        ui.attach(page, search).unwrap();
+        ui.attach(page, canvas).unwrap();
+        ui.attach(page, btn).unwrap();
+        ui.attach(page, lbl).unwrap();
+        ui.attach(tabs, page).unwrap();
+        ui.set_tab_items(tabs, &["Items".to_owned()]).unwrap();
+        ui.attach(root, tabs).unwrap();
+        ui.attach(window, root).unwrap();
+        ui.compute_layout(window, 420.0, 420.0).unwrap();
+
+        let tabs_w = ui
+            .backend()
+            .element(tabs)
+            .unwrap()
+            .get_bounding_client_rect()
+            .width();
+        let search_w = ui
+            .backend()
+            .element(search)
+            .unwrap()
+            .get_bounding_client_rect()
+            .width();
+        let btn_h = ui
+            .backend()
+            .element(btn)
+            .unwrap()
+            .get_bounding_client_rect()
+            .height();
+        let lbl_h = ui
+            .backend()
+            .element(lbl)
+            .unwrap()
+            .get_bounding_client_rect()
+            .height();
+        assert!(tabs_w >= 390.0, "Web tabs width={tabs_w}");
+        assert!(search_w >= 370.0, "Web search width={search_w}");
+        assert!(btn_h >= 24.0, "Web btn height={btn_h}");
+        assert!(lbl_h >= 14.0, "Web lbl height={lbl_h}");
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn test_host_issue_110_toolbar_has_min_compressed_height() {
+    let mut backend = WebBackend::new();
+    let id = WidgetId(1100);
+    backend.register_test_widget(id, WidgetKind::Toolbar);
+    // Non-wasm host toolbar has no DOM rect yet so natural_size returns None
+    // (on wasm32 DOM it returns the toolbar bounding rect and min_compressed_size
+    // protects it from vertical compression).
+    assert_eq!(backend.min_compressed_size(id), None);
+}

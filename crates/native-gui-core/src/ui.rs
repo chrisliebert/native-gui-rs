@@ -5995,11 +5995,17 @@ impl<B: Backend> Ui<B> {
             } else {
                 None
             };
-            // Only button rows (toolbars, action rows) propagate: a button
-            // paints as one block and vanishes when its row is clipped,
-            // while a label/field row compresses gracefully.
-            if compressed_floor.is_some()
-                && self.widgets.get(&id).map(|spec| spec.kind) == Some(WidgetKind::Button)
+            let is_non_chrome_toolbar = is_toolbar && !is_chrome_toolbar;
+            let is_button = self
+                .widgets
+                .get(&id)
+                .is_some_and(|spec| spec.kind == WidgetKind::Button);
+            // Keep button/toolbar rows from compressing below their direct
+            // control's floor (issue #110, #112). Single-line Labels opt in
+            // per backend via `Backend::min_compressed_size` (Web, TUI, Win32)
+            // so backends without a compression floor keep compressing labels.
+            if (is_button && (compressed_floor.is_some() || !in_split_pane))
+                || (is_non_chrome_toolbar && !in_split_pane)
             {
                 floored.insert(node);
             }
@@ -6040,18 +6046,26 @@ impl<B: Backend> Ui<B> {
                     0.0
                 }
                 .max(app_min_height as f32);
+                let has_natural_height_floor =
+                    is_single_line_field || is_non_chrome_toolbar || is_button;
                 let min_height = if is_leaf
                     && !is_hidden
                     && !in_split_pane
-                    && is_single_line_field
+                    && has_natural_height_floor
                     && app_min_height == 0
                 {
                     if let Some((_, nat_h)) = natural {
-                        let floor = match next.size.height {
-                            crate::layout::Dimension::Length(px) => nat_h.min(px.max(0.0) as i32),
-                            _ => nat_h,
-                        };
-                        min_height.max(floor.max(0) as f32)
+                        if nat_h > 0 {
+                            let floor = match next.size.height {
+                                crate::layout::Dimension::Length(px) => {
+                                    nat_h.min(px.max(0.0) as i32)
+                                }
+                                _ => nat_h,
+                            };
+                            min_height.max(floor.max(0) as f32)
+                        } else {
+                            min_height
+                        }
                     } else {
                         min_height
                     }

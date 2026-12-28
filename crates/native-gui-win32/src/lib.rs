@@ -3255,6 +3255,13 @@ impl Win32Backend {
                     }
                     continue;
                 }
+                if child.kind == WidgetKind::Toolbar {
+                    return true;
+                }
+                #[cfg(feature = "widgets-choice")]
+                if matches!(child.kind, WidgetKind::Checkbox | WidgetKind::RadioButton) {
+                    return true;
+                }
                 #[cfg(feature = "widgets-text")]
                 if child.kind == WidgetKind::TextInput {
                     return true;
@@ -3604,7 +3611,14 @@ impl Win32Backend {
             // SAFETY: The leaf_size helper uses backend-owned native state for the duration of this synchronous call; output storage is initialized locally, pointer results are checked before dereference, and no borrowed pointer escapes.
             unsafe { measure_text(widget.hwnd, &text) }
         {
-            if widget.kind == WidgetKind::Label {
+            #[cfg(feature = "widgets-choice")]
+            let is_compact_text_control = matches!(
+                widget.kind,
+                WidgetKind::Label | WidgetKind::Checkbox | WidgetKind::RadioButton
+            );
+            #[cfg(not(feature = "widgets-choice"))]
+            let is_compact_text_control = widget.kind == WidgetKind::Label;
+            if is_compact_text_control {
                 width = (text_width + pad_x).max(1);
             } else {
                 width = width.max(text_width + pad_x);
@@ -3852,13 +3866,15 @@ impl Win32Backend {
             let fills_cross_axis = Self::is_layout_container(widget.kind)
                 || in_split_pane
                 || match widget.kind {
+                    #[cfg(feature = "widgets-containers")]
+                    WidgetKind::Tabs => true,
                     #[cfg(feature = "widgets-data")]
                     WidgetKind::ListView
                     | WidgetKind::DataList
                     | WidgetKind::DataGrid
                     | WidgetKind::TreeView => true,
                     #[cfg(feature = "widgets-text")]
-                    WidgetKind::RichText | WidgetKind::TextArea => true,
+                    WidgetKind::RichText | WidgetKind::TextArea | WidgetKind::TextInput => true,
                     _ => false,
                 };
             if anchored.is_none() {
@@ -5306,6 +5322,34 @@ impl Win32Backend {
             }
         }
         Ok(())
+    }
+
+    /// Returns the native window rect `(x, y, width, height)` in screen
+    /// pixels (client-relative when parented to a live HWND). Verification
+    /// hook for cross-platform contract tests; `None` for unknown widgets.
+    #[doc(hidden)]
+    pub fn native_frame(&self, widget_id: WidgetId) -> Option<(i32, i32, i32, i32)> {
+        let widget = self.widgets.get(&widget_id)?;
+        let mut rect = RECT::default();
+        // SAFETY: `widget.hwnd` is a live HWND on the UI thread; output structs are initialized locals.
+        unsafe {
+            GetWindowRect(widget.hwnd, &mut rect).ok()?;
+            let mut origin = POINT {
+                x: rect.left,
+                y: rect.top,
+            };
+            if let Ok(parent) = GetParent(widget.hwnd) {
+                if !parent.0.is_null() {
+                    let _ = ScreenToClient(parent, &mut origin);
+                }
+            }
+            Some((
+                origin.x,
+                origin.y,
+                rect.right - rect.left,
+                rect.bottom - rect.top,
+            ))
+        }
     }
 
     /// Returns true if a native drag source is registered for the widget.
@@ -12974,6 +13018,26 @@ impl Backend for Win32Backend {
             );
         }
         Ok(())
+    }
+
+    fn min_compressed_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {
+        // Keep single-line Labels, Buttons, and Toolbars from being compressed
+        // below their measured text/control height (issues #110, #112). Width
+        // stays 0 so rows and labels can still narrow horizontally.
+        let widget = self.widgets.get(&widget_id)?;
+        let is_single_line_label = widget.kind == WidgetKind::Label
+            && self
+                .label_states
+                .get(&widget_id)
+                .is_none_or(|state| state.wrap == LabelWrap::None);
+        if !is_single_line_label && !matches!(widget.kind, WidgetKind::Button | WidgetKind::Toolbar)
+        {
+            return None;
+        }
+        let scale = hwnd_layout_scale(widget.hwnd);
+        let (_, height) = Self::leaf_size(self, widget);
+        let height_logical = device_to_logical_ceil(height, scale);
+        (height_logical > 0).then_some((0, height_logical))
     }
 
     fn natural_size(&self, widget_id: WidgetId) -> Option<(i32, i32)> {

@@ -4641,7 +4641,10 @@ impl Backend for WebBackend {
         // leaves at their natural height; long lists, text areas and
         // canvases still give space back to a small window.
         let kind = *self.widget_kinds.get(&widget_id)?;
-        let one_line = matches!(kind, WidgetKind::Label | WidgetKind::Button)
+        let one_line = matches!(
+            kind,
+            WidgetKind::Label | WidgetKind::Button | WidgetKind::Toolbar
+        )
             || {
                 #[cfg(feature = "widgets-choice")]
                 {

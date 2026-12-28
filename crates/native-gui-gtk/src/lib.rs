@@ -5274,6 +5274,28 @@ impl GtkBackend {
         Ok(())
     }
 
+    /// Returns the native allocation `(x, y, width, height)` relative to the
+    /// widget's parent (or window). In GTK4 `widget.allocation()` includes the
+    /// widget's border box, while `widget.width()`/`height()` omit Adwaita's
+    /// 4px focus/padding ring on check/radio buttons.
+    #[doc(hidden)]
+    #[allow(deprecated)]
+    pub fn native_frame(&self, widget_id: WidgetId) -> Option<(i32, i32, i32, i32)> {
+        let widget = self.widgets.get(&widget_id)?.widget();
+        let alloc = widget.allocation();
+        let (x, y) = widget
+            .parent()
+            .and_then(|parent| widget.compute_point(&parent, &gtk::graphene::Point::new(0.0, 0.0)))
+            .map(|p| (p.x().round() as i32, p.y().round() as i32))
+            .unwrap_or((alloc.x(), alloc.y()));
+        Some((
+            x,
+            y,
+            alloc.width().max(widget.width()),
+            alloc.height().max(widget.height()),
+        ))
+    }
+
     /// Captures a GTK widget by widget id to RGBA pixels without external tools.
     pub fn capture_widget_rgba(&self, widget_id: WidgetId) -> GuiResult<(u32, u32, Vec<u8>)> {
         let Some(native) = self.widgets.get(&widget_id) else {
