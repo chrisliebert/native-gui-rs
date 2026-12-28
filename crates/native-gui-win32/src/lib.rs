@@ -2315,7 +2315,7 @@ fn is_fixed_height_control(kind: WidgetKind) -> bool {
         #[cfg(feature = "widgets-range")]
         WidgetKind::SpinBox | WidgetKind::Slider | WidgetKind::ProgressBar => true,
         #[cfg(feature = "widgets-text")]
-        WidgetKind::TextInput => true,
+        WidgetKind::TextInput | WidgetKind::LinkLabel => true,
         _ => false,
     }
 }
@@ -3203,6 +3203,41 @@ impl Win32Backend {
         false
     }
 
+    /// Whether `widget_id` itself or an ancestor without an explicit bound on
+    /// the queried axis scrolls along that axis (`horizontal == true` checks
+    /// horizontal scrolling; `false` checks vertical scrolling).
+    ///
+    /// Stops climbing at any container with an explicit positive size on that
+    /// axis so a fixed-height nested panel still bounds its own children.
+    fn scrolls_axis_or_ancestor(&self, widget_id: WidgetId, horizontal: bool) -> bool {
+        let mut current = Some(widget_id);
+        let mut hops = 0;
+        while let Some(id) = current {
+            if self
+                .container_scrolls
+                .get(&id)
+                .is_some_and(|&(vertical, horiz)| if horizontal { horiz } else { vertical })
+            {
+                return true;
+            }
+            if self.explicit_sizes.get(&id).is_some_and(|&(w, h)| {
+                if horizontal {
+                    w > 0
+                } else {
+                    h > 0
+                }
+            }) {
+                return false;
+            }
+            hops += 1;
+            if hops > 256 {
+                break;
+            }
+            current = self.widget_parents.get(&id).copied();
+        }
+        false
+    }
+
     /// Whether any ancestor of `widget_id` is a page hosted by a `Tabs` control.
     #[cfg(feature = "widgets-containers")]
     fn has_tab_page_ancestor(&self, widget_id: WidgetId) -> bool {
@@ -3264,7 +3299,7 @@ impl Win32Backend {
                     return true;
                 }
                 #[cfg(feature = "widgets-text")]
-                if child.kind == WidgetKind::TextInput {
+                if matches!(child.kind, WidgetKind::TextInput | WidgetKind::LinkLabel) {
                     return true;
                 }
                 #[cfg(feature = "widgets-choice")]
@@ -3683,6 +3718,8 @@ impl Win32Backend {
             .copied()
             .unwrap_or(ContainerWrap::NoWrap);
         let is_wrap = wrap == ContainerWrap::Wrap || wrap == ContainerWrap::WrapReverse;
+        let scrolls_main_axis = self.scrolls_axis_or_ancestor(parent_id, horizontal_flow);
+        let scrolls_cross_axis = self.scrolls_axis_or_ancestor(parent_id, !horizontal_flow);
 
         // The container's uniform flow spacing and content inset.
         // Top-level windows always default to AUTO_LAYOUT_GAP. Containers with
@@ -3898,7 +3935,7 @@ impl Win32Backend {
                     // explicit size fill the assigned cross axis.
                     if horizontal {
                         let cross = available_height.max(1);
-                        height = if is_wrap {
+                        height = if is_wrap || scrolls_cross_axis {
                             height
                         } else if fills_cross_axis && !explicit_size {
                             cross
@@ -3907,7 +3944,9 @@ impl Win32Backend {
                         };
                     } else {
                         let cross = available_width.max(1);
-                        width = if fills_cross_axis && !explicit_size {
+                        width = if is_wrap || scrolls_cross_axis {
+                            width
+                        } else if fills_cross_axis && !explicit_size {
                             cross
                         } else {
                             width.min(cross).max(1)
@@ -4182,18 +4221,9 @@ impl Win32Backend {
         // combined size (plus gaps) exceeds the space the parent assigned,
         // staying at >= 1 px each. Anchored children are never resized.
         let will_wrap = is_wrap && inner_available.is_some();
-        // A scrolling container keeps its children at full size along the
-        // scroll axis; the scroll bar covers the overflow.
-        let scrolls_main_axis =
-            self.container_scrolls
-                .get(&parent_id)
-                .is_some_and(|&(vertical, horizontal)| {
-                    if horizontal_flow {
-                        horizontal
-                    } else {
-                        vertical
-                    }
-                });
+        // A scrolling container (and any unbounded nested container along the
+        // same axis) keeps its children at full size along the scroll axis;
+        // the scroll bar covers the overflow.
         if !will_wrap && !scrolls_main_axis {
             if let Some((available_width, available_height)) = inner_available {
                 #[allow(unused_mut)]
@@ -41456,5 +41486,168 @@ mod tests {
 
         ui.remove(dialog).ok();
         ui.remove(owner).ok();
+    }
+
+    /// Issue #94 (comment 8167678403): nested sections and `LinkLabel` controls
+    /// inside a vertical scroll container must keep their full unshrunk height
+    /// instead of collapsing to 1 px when content exceeds the viewport.
+    #[test]
+    #[cfg(feature = "widgets-text")]
+    fn issue_94_link_labels_inside_nested_scroll_section_keep_natural_height() {
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiIssue94LinkLabelScroll").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create_with(WidgetKind::Window, |s| {
+                s.text = Some("LinkLabel Scroll Height Repro".to_owned());
+                s.focusable = Some(true);
+            })
+            .expect("window");
+        ui.set_size(window, 420, 440).expect("window size");
+
+        let root = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("root");
+        ui.set_container_gap(root, 8).expect("root gap");
+        ui.set_container_padding(root, 12).expect("root pad");
+        ui.attach(window, root).expect("attach root");
+
+        let header = ui
+            .create(WidgetKind::Label, Some("Header"))
+            .expect("header");
+        ui.attach(root, header).expect("attach header");
+
+        let scroll = ui
+            .create_scroll_container(
+                ContainerDirection::Vertical,
+                native_gui_core::ScrollPolicy::VerticalOnly,
+            )
+            .expect("scroll");
+        ui.set_container_gap(scroll, 6).expect("scroll gap");
+        ui.set_flex_grow(scroll, 1.0).expect("scroll flex");
+        ui.attach(root, scroll).expect("attach scroll");
+
+        let section = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("section");
+        ui.set_container_gap(section, 4).expect("section gap");
+        ui.attach(scroll, section).expect("attach section");
+
+        let no_shrink = |ui: &mut Ui<Win32Backend>, id: WidgetId| {
+            let mut style = ui.layout_style(id).expect("style");
+            style.flex_shrink = 0.0;
+            ui.set_layout_style(id, style).expect("set style");
+        };
+
+        let section_hdr = ui
+            .create(WidgetKind::Label, Some("FILTERS"))
+            .expect("section_hdr");
+        no_shrink(&mut ui, section_hdr);
+        ui.attach(section, section_hdr).expect("attach section_hdr");
+
+        for i in 1..=12 {
+            let input = ui.create(WidgetKind::TextInput, None).expect("input");
+            let _ = ui.set_placeholder_text(input, &format!("Filter field {i}"));
+            no_shrink(&mut ui, input);
+            ui.attach(section, input).expect("attach input");
+        }
+
+        let link_1 = ui
+            .create(WidgetKind::LinkLabel, Some("State Reference"))
+            .expect("link_1");
+        ui.set_link_url(link_1, "https://example.com/states")
+            .expect("url 1");
+        no_shrink(&mut ui, link_1);
+        ui.attach(section, link_1).expect("attach link_1");
+
+        let link_2 = ui
+            .create(WidgetKind::LinkLabel, Some("Reason Reference"))
+            .expect("link_2");
+        ui.set_link_url(link_2, "https://example.com/reasons")
+            .expect("url 2");
+        no_shrink(&mut ui, link_2);
+        ui.attach(section, link_2).expect("attach link_2");
+
+        let footer_section = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("footer_section");
+        ui.set_container_gap(footer_section, 4).expect("footer gap");
+        let footer_hdr = ui
+            .create(WidgetKind::Label, Some("NEXT SECTION"))
+            .expect("footer_hdr");
+        ui.attach(footer_section, footer_hdr)
+            .expect("attach footer_hdr");
+        ui.attach(scroll, footer_section)
+            .expect("attach footer_section");
+
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+        ui.compute_layout(window, 420.0, 440.0).expect("layout");
+
+        let rect_of = |id: WidgetId| -> RECT {
+            let hwnd = ui.backend().widgets.get(&id).expect("hwnd").hwnd;
+            let mut rect = RECT::default();
+            // SAFETY: live child HWND on UI thread.
+            unsafe {
+                let _ = GetWindowRect(hwnd, &mut rect);
+            }
+            rect
+        };
+
+        let scroll_r = rect_of(scroll);
+        let section_r = rect_of(section);
+        let link_1_r = rect_of(link_1);
+        let link_2_r = rect_of(link_2);
+        let footer_r = rect_of(footer_section);
+
+        let link_1_h = link_1_r.bottom - link_1_r.top;
+        let link_2_h = link_2_r.bottom - link_2_r.top;
+        let section_h = section_r.bottom - section_r.top;
+        let scroll_h = scroll_r.bottom - scroll_r.top;
+
+        assert!(
+            link_1_h >= 20,
+            "link_1 must keep natural height, got {link_1_h}px"
+        );
+        assert!(
+            link_2_h >= 20,
+            "link_2 must keep natural height, got {link_2_h}px"
+        );
+        assert!(
+            link_1_r.bottom <= link_2_r.top,
+            "link_1 ({link_1_r:?}) overlaps link_2 ({link_2_r:?})"
+        );
+        assert!(
+            link_2_r.bottom <= section_r.bottom,
+            "link_2 ({link_2_r:?}) overflows section ({section_r:?})"
+        );
+        assert!(
+            section_r.bottom <= footer_r.top,
+            "section ({section_r:?}) overlaps footer_section ({footer_r:?})"
+        );
+        assert!(
+            section_h > scroll_h,
+            "nested section ({section_h}px) must stay unshrunk past scroll viewport ({scroll_h}px)"
+        );
+
+        let expected_section = ui
+            .backend()
+            .layout_plan(section, None)
+            .expect("unconstrained section plan")
+            .1
+             .1;
+        assert_eq!(
+            section_h, expected_section,
+            "section height ({section_h}px) must match unconstrained content height ({expected_section}px)"
+        );
+
+        ui.remove(window).ok();
     }
 }
