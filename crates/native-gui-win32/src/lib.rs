@@ -1738,7 +1738,8 @@ fn utf16_units_for_byte_offset(text: &str, byte_offset: usize) -> usize {
 const WM_DPICHANGED: u32 = 0x02E0;
 /// Thread message posted by `Backend::wake_handle` when a `UiProxy` queues a
 /// background command; `Ui` translates it into an internal drain marker.
-const WM_TASK_WAKE: u32 = 0x800D;
+/// Distinct from `WM_BRIDGED_HSCROLL` (`0x800D`, issue #114) and `tray.rs` (`0x8030..`).
+const WM_TASK_WAKE: u32 = 0x8029;
 const VK_RETURN: usize = 0x0D;
 const VK_SPACE: usize = 0x20;
 
@@ -6902,11 +6903,15 @@ unsafe extern "system" fn control_subclass_proc(
             }
         }
 
-        // `SysTabControl32`'s default procedure swallows `WM_COMMAND` from
-        // controls hosted inside tab pages; forward it up to the parent chain
-        // so it reaches the root window's `WM_BRIDGED_COMMAND` pump (issue #98).
+        // `SysTabControl32`'s default procedure swallows `WM_COMMAND` and
+        // `WM_HSCROLL` from controls hosted inside tab pages; forward them up
+        // to the parent chain so they reach the root window's bridged pump
+        // (issues #98, #114).
         #[cfg(feature = "widgets-containers")]
-        if msg == WM_COMMAND && lparam.0 != hwnd.0 as isize && is_tab_control_hwnd(hwnd) {
+        if (msg == WM_COMMAND || msg == WM_HSCROLL)
+            && lparam.0 != hwnd.0 as isize
+            && is_tab_control_hwnd(hwnd)
+        {
             let parent = GetParent(hwnd).unwrap_or_default();
             if !parent.0.is_null() {
                 return SendMessageW(parent, msg, Some(wparam), Some(lparam));
@@ -40980,6 +40985,161 @@ mod tests {
             ui.layout_rect(left).expect("left after drag").width
                 < ui.layout_rect(right).expect("right after drag").width
         );
+
+        ui.remove(window).ok();
+    }
+
+    /// Issue #114: `WM_TASK_WAKE` and `WM_BRIDGED_HSCROLL` previously collided
+    /// on `0x800D`, swallowing every `Slider` `UiEvent::ValueChanged` as
+    /// `UiEvent::TasksPending`.
+    #[test]
+    #[cfg(all(feature = "widgets-range", feature = "widgets-containers"))]
+    fn issue_114_slider_emits_value_changed_and_wm_task_wake_is_distinct() {
+        assert_ne!(
+            WM_TASK_WAKE, WM_BRIDGED_HSCROLL,
+            "WM_TASK_WAKE must not collide with WM_BRIDGED_HSCROLL"
+        );
+        // Also ensure no collision with other custom messages in the module.
+        let ids = [
+            WM_BRIDGED_COMMAND,
+            WM_BRIDGED_TEXT_SUBMIT,
+            WM_BRIDGED_DROP,
+            WM_BRIDGED_GRID_SELECT,
+            WM_BRIDGED_GRID_ACTIVATE,
+            WM_BRIDGED_POINTER_DOWN,
+            WM_BRIDGED_POINTER_MOVE,
+            WM_BRIDGED_POINTER_UP,
+            WM_BRIDGED_KEY_DOWN,
+            WM_BRIDGED_KEY_UP,
+            WM_BRIDGED_GRID_EDIT_FINISHED,
+            WM_BRIDGED_GRID_EDIT_CANCELED,
+            WM_BRIDGED_HSCROLL,
+            WM_BRIDGED_TAB_SELECT,
+            WM_BRIDGED_DATE_CHANGE,
+            WM_BRIDGED_FOCUS_IN,
+            WM_BRIDGED_FOCUS_OUT,
+            WM_BRIDGED_CHAR,
+            WM_BRIDGED_IME_START,
+            WM_BRIDGED_IME_UPDATE,
+            WM_BRIDGED_IME_END,
+            WM_BRIDGED_IME_COMMIT,
+            WM_BRIDGED_CLOSE_REQUEST,
+            WM_BRIDGED_RESIZE,
+            WM_BRIDGED_DPI_CHANGE,
+            WM_BRIDGED_TOOLBAR_DROPDOWN,
+            WM_BRIDGED_TOOLBAR_HOVER,
+            WM_BRIDGED_TOOLBAR_CONTEXT,
+            WM_BRIDGED_DRAG_START,
+            WM_BRIDGED_GRID_CELLS,
+            WM_BRIDGED_CALENDAR_SELECT,
+            WM_BRIDGED_CALENDAR_MONTH_CHANGE,
+            WM_BRIDGED_RICH_EDIT_SELCHANGE,
+            WM_BRIDGED_NATIVE_DRAG_START,
+            WM_BRIDGED_NATIVE_DROP,
+            WM_BRIDGED_NATIVE_DRAG_CANCEL,
+            WM_BRIDGED_TREE_SELECT,
+            WM_BRIDGED_TREE_TOGGLE,
+            WM_BRIDGED_TREE_ACTIVATE,
+            WM_BRIDGED_POINTER_SCROLL,
+            WM_TASK_WAKE,
+            tray::WM_TRAY_CALLBACK,
+            tray::WM_BRIDGED_TRAY_EVENT,
+            tray::WM_BRIDGED_TASKBAR_CREATED,
+            window::WM_BRIDGED_POPUP_DISMISSED,
+        ];
+        let unique: HashSet<u32> = ids.iter().copied().collect();
+        assert_eq!(unique.len(), ids.len(), "custom WM_APP message IDs must be unique");
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiIssue114SliderHScroll").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 114"))
+            .expect("window");
+        ui.set_size(window, 460, 260).expect("window size");
+
+        let root = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("root");
+        let outer_slider = ui.create(WidgetKind::Slider, None).expect("outer slider");
+        ui.set_range(outer_slider, 0, 100).expect("outer range");
+        ui.set_value(outer_slider, 50).expect("outer value");
+        ui.attach(root, outer_slider).expect("attach outer slider");
+
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        let page = ui
+            .create_with(WidgetKind::Container, |s| {
+                s.container_direction = Some(ContainerDirection::Vertical);
+            })
+            .expect("page");
+        let inner_slider = ui.create(WidgetKind::Slider, None).expect("inner slider");
+        ui.set_range(inner_slider, 0, 100).expect("inner range");
+        ui.set_value(inner_slider, 50).expect("inner value");
+        ui.attach(page, inner_slider).expect("attach inner slider");
+        ui.attach(tabs, page).expect("attach page");
+        ui.set_tab_items(tabs, &["Tab 1".to_owned()])
+            .expect("tab items");
+        ui.set_selected_index(tabs, 0).expect("select tab 0");
+        ui.attach(root, tabs).expect("attach tabs");
+        ui.attach(window, root).expect("attach root");
+        ui.show(window).expect("show");
+
+        // Drain initial layout/focus events.
+        while ui.poll_event().unwrap().is_some() {}
+
+        use windows::Win32::UI::WindowsAndMessaging::WM_HSCROLL;
+        const TBM_SETPOS: u32 = 0x0405;
+        let mut outer_val = None;
+        let mut inner_val = None;
+
+        for (slider, target, slot) in [
+            (outer_slider, 60isize, &mut outer_val),
+            (inner_slider, 70isize, &mut inner_val),
+        ] {
+            let hwnd = ui.backend().widgets.get(&slider).expect("slider").hwnd;
+            // SAFETY: live trackbar HWND on UI thread; simulates a user drag/key notifying its parent via WM_HSCROLL.
+            unsafe {
+                SendMessageW(hwnd, TBM_SETPOS, Some(WPARAM(1)), Some(LPARAM(target)));
+                let parent = GetParent(hwnd).unwrap_or_default();
+                assert!(!parent.0.is_null());
+                SendMessageW(
+                    parent,
+                    WM_HSCROLL,
+                    Some(WPARAM(0)),
+                    Some(LPARAM(hwnd.0 as isize)),
+                );
+            }
+            for _ in 0..32 {
+                let Some(ev) = ui.poll_event().expect("poll") else {
+                    continue;
+                };
+                if let UiEvent::ValueChanged { widget_id, value } = ev {
+                    if widget_id == slider {
+                        *slot = Some(value);
+                        break;
+                    }
+                }
+            }
+        }
+
+        assert_eq!(outer_val, Some(60), "outer slider must emit ValueChanged(60)");
+        assert_eq!(inner_val, Some(70), "inner Tabs slider must emit ValueChanged(70)");
+
+        // Confirm WM_TASK_WAKE still maps to TasksPending.
+        let wake_msg = MSG {
+            hwnd: HWND(null_mut()),
+            message: WM_TASK_WAKE,
+            wParam: WPARAM(0),
+            lParam: LPARAM(0),
+            time: 0,
+            pt: POINT::default(),
+        };
+        // SAFETY: synthetic thread message with null HWND and zero params; reads no pointers.
+        let wake_event = unsafe { ui.backend_mut().map_message_to_event(&wake_msg) };
+        assert!(matches!(wake_event, Some(UiEvent::TasksPending)));
 
         ui.remove(window).ok();
     }
