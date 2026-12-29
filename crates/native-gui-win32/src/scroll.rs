@@ -11,7 +11,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::InvalidateRect;
 use windows::Win32::UI::Controls::SetScrollInfo;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetScrollInfo, GetWindowLongW, ScrollWindowEx, GWL_STYLE, SB_HORZ, SB_VERT,
+    GetParent, GetScrollInfo, GetWindowLongW, ScrollWindowEx, GWL_STYLE, SB_HORZ, SB_VERT,
     SCROLLBAR_CONSTANTS, SCROLLINFO, SCROLL_WINDOW_FLAGS, SIF_ALL, SIF_PAGE, SIF_POS, SIF_RANGE,
     WS_CHILD, WS_HSCROLL, WS_VSCROLL,
 };
@@ -20,6 +20,33 @@ pub(crate) const WM_HSCROLL: u32 = 0x0114;
 pub(crate) const WM_VSCROLL: u32 = 0x0115;
 pub(crate) const WM_MOUSEWHEEL: u32 = 0x020A;
 const WM_MOUSEHWHEEL: u32 = 0x020E;
+
+/// Walks parent windows starting from `hwnd` to find the nearest enclosing
+/// child container with a native scroll bar on the requested axis.
+///
+/// # Safety
+/// `hwnd` must be a live window.
+pub(crate) unsafe fn find_scroll_ancestor(hwnd: HWND, vertical: bool) -> Option<HWND> {
+    let needed = if vertical { WS_VSCROLL.0 } else { WS_HSCROLL.0 };
+    // SAFETY: GetParent and GetWindowLongW are read-only window queries on live HWNDs.
+    let mut cur = unsafe { GetParent(hwnd) }.ok()?;
+    while !cur.0.is_null() {
+        // SAFETY: cur is a live ancestor returned by GetParent.
+        let style = unsafe { GetWindowLongW(cur, GWL_STYLE) } as u32;
+        if style & WS_CHILD.0 == 0 {
+            return None;
+        }
+        if style & needed != 0 {
+            return Some(cur);
+        }
+        // SAFETY: cur is a live child window.
+        cur = match unsafe { GetParent(cur) } {
+            Ok(parent) => parent,
+            Err(_) => return None,
+        };
+    }
+    None
+}
 
 /// Pixels per scroll-bar line step and per wheel notch (three lines).
 const LINE_STEP: i32 = 20;

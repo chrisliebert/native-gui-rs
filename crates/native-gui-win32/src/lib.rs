@@ -2155,6 +2155,10 @@ pub struct Win32Backend {
     theme_font_points: HashMap<WidgetId, f32>,
     /// Explicit widget font descriptors set through `set_font`.
     custom_fonts: HashMap<WidgetId, FontDescriptor>,
+    /// Widgets pinned to the monospace font via `set_monospace(id, true)` so
+    /// theme switches and DPI refreshes keep Consolas instead of reverting to
+    /// the proportional UI font (issue #124).
+    monospace_widgets: HashSet<WidgetId>,
     /// Per-row ArtProvider icon roles recorded through `set_row_icons`.
     #[allow(dead_code)]
     row_icons: HashMap<WidgetId, Vec<Option<IconRole>>>,
@@ -2480,6 +2484,7 @@ impl Win32Backend {
                 theme_fonts: HashMap::new(),
                 theme_font_points: HashMap::new(),
                 custom_fonts: HashMap::new(),
+                monospace_widgets: HashSet::new(),
                 row_icons: HashMap::new(),
                 window_dpis: HashMap::new(),
                 theme_overrides: HashMap::new(),
@@ -7294,6 +7299,27 @@ unsafe extern "system" fn control_subclass_proc(
             let _ = ReleaseCapture();
             let _ = PostMessageW(Some(hwnd), WM_BRIDGED_POINTER_UP, WPARAM(button), lparam);
             return LRESULT(0);
+        }
+        #[cfg(feature = "widgets-choice")]
+        if matches!(msg, WM_MOUSEWHEEL_MSG | WM_MOUSEHWHEEL_MSG) {
+            const CB_GETDROPPEDSTATE: u32 = 0x0157;
+            let mut class_buf = [0u16; 16];
+            let len = GetClassNameW(hwnd, &mut class_buf) as usize;
+            let is_combobox = len == 8
+                && class_buf[..len]
+                    .iter()
+                    .zip(b"COMBOBOX")
+                    .all(|(&w, &b)| (w as u8).eq_ignore_ascii_case(&b));
+            if is_combobox
+                && SendMessageW(hwnd, CB_GETDROPPEDSTATE, Some(WPARAM(0)), Some(LPARAM(0))).0 == 0
+            {
+                let vertical = msg == WM_MOUSEWHEEL_MSG;
+                if let Some(ancestor) = scroll::find_scroll_ancestor(hwnd, vertical) {
+                    if let Some(result) = scroll::handle_message(ancestor, msg, wparam, lparam) {
+                        return result;
+                    }
+                }
+            }
         }
         if matches!(msg, WM_MOUSEWHEEL_MSG | WM_MOUSEHWHEEL_MSG)
             && !GetPropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE")).0.is_null()
@@ -12666,20 +12692,11 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::Monospace)?;
         let hwnd = widget.hwnd;
         if monospace {
-            // SAFETY: The HWND is live; make_monospace_font creates an owned HFONT for Consolas.
-            let font = unsafe { make_monospace_font(hwnd)? };
-            if let Some(previous) = self.theme_fonts.insert(widget_id, font) {
-                // SAFETY: The replaced GDI object was created by this backend and is deleted after replacement.
-                unsafe {
-                    let _ = DeleteObject(HGDIOBJ(previous.0));
-                }
-            }
-            // SAFETY: The HWND and font are live; apply_control_font sends WM_SETFONT and SetPropW stores it.
-            unsafe {
-                apply_control_font(hwnd, font);
-                let _ = SetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"), Some(HANDLE(font.0)));
-            }
+            self.custom_fonts.remove(&widget_id);
+            self.monospace_widgets.insert(widget_id);
+            self.apply_monospace_font(widget_id, hwnd)?;
         } else {
+            self.monospace_widgets.remove(&widget_id);
             self.apply_default_font(widget_id, hwnd)?;
         }
         Ok(())
@@ -12699,12 +12716,15 @@ impl Backend for Win32Backend {
 
         match font {
             Some(descriptor) => {
+                self.monospace_widgets.remove(&widget_id);
                 self.custom_fonts.insert(widget_id, descriptor.clone());
                 self.apply_custom_font(widget_id, hwnd, descriptor)?;
             }
             None => {
                 self.custom_fonts.remove(&widget_id);
-                if let Some(points) = self.theme_font_points.get(&widget_id).copied() {
+                if self.monospace_widgets.contains(&widget_id) {
+                    self.apply_monospace_font(widget_id, hwnd)?;
+                } else if let Some(points) = self.theme_font_points.get(&widget_id).copied() {
                     self.apply_widget_font(widget_id, hwnd, points)?;
                 } else {
                     self.apply_default_font(widget_id, hwnd)?;
@@ -16315,6 +16335,7 @@ impl Backend for Win32Backend {
         self.pending_high_surrogates.remove(&widget_id);
         self.label_states.remove(&widget_id);
         self.custom_fonts.remove(&widget_id);
+        self.monospace_widgets.remove(&widget_id);
         self.row_icons.remove(&widget_id);
         #[cfg(feature = "widgets-data")]
         {
@@ -20671,6 +20692,8 @@ impl Win32Backend {
     ) -> GuiResult<()> {
         if let Some(descriptor) = self.custom_fonts.get(&widget_id).cloned() {
             self.apply_custom_font(widget_id, hwnd, &descriptor)?;
+        } else if self.monospace_widgets.contains(&widget_id) {
+            self.apply_monospace_font(widget_id, hwnd)?;
         } else if default_font_kind(kind) {
             self.apply_default_font(widget_id, hwnd)?;
         }
@@ -20975,7 +20998,7 @@ impl Win32Backend {
             }
         }
 
-        if default_font_kind(kind) {
+        if default_font_kind(kind) && !self.monospace_widgets.contains(&widget_id) {
             // Every text-bearing control takes the theme body size, so lists,
             // trees, combo boxes, tabs and the grid match labels and buttons
             // (they used to keep the 9 pt message font while labels grew).
@@ -21225,6 +21248,10 @@ impl Win32Backend {
                 let _ = self.apply_custom_font(*id, *hwnd, &descriptor);
                 continue;
             }
+            if self.monospace_widgets.contains(id) {
+                let _ = self.apply_monospace_font(*id, *hwnd);
+                continue;
+            }
             if !self.theme_fonts.contains_key(id) {
                 continue;
             }
@@ -21283,6 +21310,26 @@ impl Win32Backend {
                     | windows::Win32::Graphics::Gdi::RDW_ALLCHILDREN,
             );
         }
+    }
+
+    /// Applies the DPI-scaled monospace font (`Consolas`) to one widget and
+    /// keeps the GDI handle alive for the widget's lifetime.
+    fn apply_monospace_font(&mut self, widget_id: WidgetId, hwnd: HWND) -> GuiResult<()> {
+        // SAFETY: The HWND is live; make_monospace_font creates an owned HFONT for Consolas.
+        let font = unsafe { make_monospace_font(hwnd)? };
+        self.theme_font_points.remove(&widget_id);
+        if let Some(previous) = self.theme_fonts.insert(widget_id, font) {
+            // SAFETY: The replaced GDI object was created by this backend and is deleted after replacement.
+            unsafe {
+                let _ = DeleteObject(HGDIOBJ(previous.0));
+            }
+        }
+        // SAFETY: The HWND and font are live; apply_control_font sends WM_SETFONT and SetPropW stores it.
+        unsafe {
+            apply_control_font(hwnd, font);
+            let _ = SetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"), Some(HANDLE(font.0)));
+        }
+        Ok(())
     }
 
     /// Applies the system message font to one widget and keeps the GDI
@@ -41993,6 +42040,148 @@ mod tests {
             b2_r.right,
             btn_row_r.right
         );
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn issue_124_monospace_survives_theme_mode_switch() {
+        use windows::Win32::Graphics::Gdi::GetObjectW;
+
+        let mut ui = Ui::new(Win32Backend::new("Issue124Test").expect("backend"));
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 124"))
+            .expect("window");
+        ui.set_size(window, 480, 260).expect("size");
+        let label = ui
+            .create(WidgetKind::Label, Some("ColA  ColB\niii   1\nwww   1"))
+            .expect("label");
+        ui.attach(window, label).expect("attach");
+        ui.set_monospace(label, true).expect("set_monospace");
+
+        let read_face = |hwnd: HWND| -> String {
+            const WM_GETFONT: u32 = 0x0031;
+            // SAFETY: hwnd is a live Label on the UI thread; GetObjectW writes into a local LOGFONTW.
+            unsafe {
+                let hfont = HFONT(SendMessageW(hwnd, WM_GETFONT, None, None).0 as *mut _);
+                assert!(!hfont.0.is_null(), "label should have a non-null HFONT");
+                let mut lf = LOGFONTW::default();
+                let copied = GetObjectW(
+                    HGDIOBJ(hfont.0),
+                    size_of::<LOGFONTW>() as i32,
+                    Some(&mut lf as *mut _ as *mut _),
+                );
+                assert!(copied > 0, "GetObjectW should read LOGFONTW");
+                let end = lf
+                    .lfFaceName
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(lf.lfFaceName.len());
+                String::from_utf16_lossy(&lf.lfFaceName[..end])
+            }
+        };
+
+        let hwnd = ui.backend().widgets.get(&label).expect("hwnd").hwnd;
+        assert_eq!(read_face(hwnd), "Consolas", "monospace set before theme");
+
+        let _ = ui.set_theme_mode(ThemeMode::Light);
+        assert_eq!(
+            read_face(hwnd),
+            "Consolas",
+            "monospace must survive set_theme_mode(Light)"
+        );
+
+        let _ = ui.set_theme_mode(ThemeMode::Dark);
+        assert_eq!(
+            read_face(hwnd),
+            "Consolas",
+            "monospace must survive set_theme_mode(Dark)"
+        );
+
+        ui.set_monospace(label, false).expect("unset monospace");
+        assert_ne!(
+            read_face(hwnd),
+            "Consolas",
+            "set_monospace(false) should restore default UI font"
+        );
+
+        // Explicit set_font overrides monospace and clears persistence.
+        ui.set_monospace(label, true).expect("re-enable monospace");
+        assert_eq!(read_face(hwnd), "Consolas");
+        let custom = FontDescriptor {
+            family: "Segoe UI".to_string(),
+            size_pt: 11.0,
+            weight: FontWeight::Regular,
+            italic: false,
+        };
+        ui.set_font(label, Some(&custom)).expect("set_font");
+        assert_eq!(read_face(hwnd), "Segoe UI");
+        let _ = ui.set_theme_mode(ThemeMode::Light);
+        assert_eq!(read_face(hwnd), "Segoe UI");
+
+        ui.remove(window).ok();
+    }
+
+    #[cfg(feature = "widgets-choice")]
+    #[test]
+    fn issue_125_closed_combobox_forwards_wheel_to_scroll_container() {
+        let mut ui = Ui::new(Win32Backend::new("Issue125Test").expect("backend"));
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 125"))
+            .expect("window");
+        ui.set_size(window, 420, 220).expect("size");
+
+        let scroll = ui
+            .create_scroll_container(
+                ContainerDirection::Vertical,
+                native_gui_core::ScrollPolicy::VerticalOnly,
+            )
+            .expect("scroll container");
+        ui.set_container_padding(scroll, 12).expect("padding");
+        ui.set_container_gap(scroll, 8).expect("gap");
+        ui.attach(window, scroll).expect("attach scroll");
+
+        let combo = ui
+            .create_combo_box(&["Option A", "Option B", "Option C"])
+            .expect("combo");
+        ui.set_selected_index(combo, 0).expect("select A");
+        ui.attach(scroll, combo).expect("attach combo");
+
+        for i in 0..16 {
+            let lbl = ui
+                .create(WidgetKind::Label, Some(&format!("Spacer row {i}")))
+                .expect("spacer");
+            ui.set_min_size(lbl, 360, 28).expect("min size");
+            ui.attach(scroll, lbl).expect("attach spacer");
+        }
+
+        ui.set_layout_root(window).expect("layout root");
+        ui.compute_layout(window, 420.0, 220.0).expect("layout");
+
+        let scroll_hwnd = ui.backend().widgets.get(&scroll).expect("scroll hwnd").hwnd;
+        let combo_hwnd = ui.backend().widgets.get(&combo).expect("combo hwnd").hwnd;
+        // SAFETY: scroll_hwnd and combo_hwnd are live windows on the UI thread.
+        unsafe {
+            let _ = scroll::update_range(scroll_hwnd, true, 600, 220);
+            let before_pos = scroll::position(scroll_hwnd, true);
+            assert_eq!(before_pos, 0, "scroll container starts at top");
+
+            // Send two downward wheel notches (-240) directly to the closed ComboBox.
+            let wheel_down = WPARAM((((-240i16) as u16) as usize) << 16);
+            SendMessageW(combo_hwnd, WM_MOUSEWHEEL_MSG, Some(wheel_down), Some(LPARAM(0)));
+
+            let after_pos = scroll::position(scroll_hwnd, true);
+            const CB_GETCURSEL: u32 = 0x0147;
+            let selected = SendMessageW(combo_hwnd, CB_GETCURSEL, None, None).0 as i32;
+            assert_eq!(
+                selected, 0,
+                "closed ComboBox must not change selection on wheel inside scroll container"
+            );
+            assert!(
+                after_pos > before_pos,
+                "enclosing scroll container must scroll down (before={before_pos}, after={after_pos})"
+            );
+        }
 
         ui.remove(window).ok();
     }
