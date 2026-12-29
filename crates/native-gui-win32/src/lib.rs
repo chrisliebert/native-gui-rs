@@ -3927,6 +3927,16 @@ impl Win32Backend {
                     // containers, never vertically inside horizontal rows (issue #115).
                     #[cfg(feature = "widgets-text")]
                     WidgetKind::TextInput => !horizontal,
+                    // Wrapped labels fill the cross axis in vertical containers so
+                    // widening re-wraps them against the full available width instead
+                    // of ratcheting to the previous narrow line length (issue #123).
+                    WidgetKind::Label => {
+                        !horizontal
+                            && self
+                                .label_states
+                                .get(&child_id)
+                                .is_some_and(|state| state.wrap != LabelWrap::None)
+                    }
                     _ => false,
                 };
             if anchored.is_none() {
@@ -3992,10 +4002,15 @@ impl Win32Backend {
                 min_height
             };
             let min_height = if widget.kind == WidgetKind::Label {
-                min_height.max(
-                    self.wrapped_label_min_height(child_id, widget.hwnd, width)
-                        .unwrap_or(0),
-                )
+                if let Some(wrapped_h) = self.wrapped_label_min_height(child_id, widget.hwnd, width)
+                {
+                    if !explicit_size {
+                        height = wrapped_h;
+                    }
+                    min_height.max(wrapped_h)
+                } else {
+                    min_height
+                }
             } else {
                 min_height
             };
@@ -4538,6 +4553,29 @@ impl Win32Backend {
         };
 
         if !Self::is_layout_container(widget.kind) {
+            if widget.kind == WidgetKind::Label {
+                if let Some(state) = self.label_states.get(&widget_id) {
+                    if state.wrap != LabelWrap::None && !state.text.is_empty() {
+                        // Measure the unwrapped source text rather than the
+                        // HWND's baked `\n` text so widening never ratchets to
+                        // the previous narrow wrap width (issue #123).
+                        let dpi = data_grid_window_dpi(widget.hwnd);
+                        let dpi_scale = (dpi as f32) / 96.0;
+                        let (_, default_h) = Self::default_widget_size(widget.kind);
+                        let mut height = logical_to_device(default_h, f64::from(dpi_scale));
+                        let pad_x = (10.0 * dpi_scale).round() as i32;
+                        let pad_y = (10.0 * dpi_scale).round() as i32;
+                        // SAFETY: `widget.hwnd` is a live STATIC label on the UI thread.
+                        if let Some((text_w, text_h)) =
+                            unsafe { measure_text(widget.hwnd, &state.text) }
+                        {
+                            let width = (text_w + pad_x).max(1);
+                            height = height.max(text_h + pad_y);
+                            return Ok((width, height));
+                        }
+                    }
+                }
+            }
             return Ok(self.leaf_size(widget));
         }
 
@@ -13412,22 +13450,32 @@ impl Backend for Win32Backend {
         if self.explicit_sizes.contains_key(&widget_id) {
             return Ok(());
         }
-        if self.has_native_scrolling_ancestor(widget_id) || self.is_split_pane_child(widget_id) {
+        if self.has_native_scrolling_ancestor(widget_id)
+            || self.is_split_pane_child(widget_id)
+            || self.has_tab_page_ancestor(widget_id)
+        {
             self.core_sizes.remove(&widget_id);
-            // The native flow places descendants of a scrolling container or
-            // SplitPane (which owns its divider ratio and 8 px sash gap), but
-            // it still needs to know which ones grow (a task list filling
-            // its column); `layout_plan` reads these sizes.
+            // The native flow places descendants of a scrolling container,
+            // SplitPane (which owns its divider ratio and 8 px sash gap), or
+            // Tabs page (issue #122), but it still needs to know which ones
+            // grow (a task list filling its column); `layout_plan` reads these
+            // sizes.
             let flex = (expand_width || expand_height).then_some((
                 expand_width.then_some(width.max(1)),
                 expand_height.then_some(height.max(1)),
             ));
-            // Reflow only when which axes grow changes: comparing the sizes
-            // too re-flowed the whole list once per child on every core
-            // layout pass (the log viewer's 2000-row burst took 30 s).
+            // Reflow from the root only when which axes grow changes: calling
+            // `reflow_from` for every size delta re-flowed the whole list once
+            // per child on every core layout pass (the log viewer's 2000-row
+            // burst took 30 s). When only sizes change inside a small
+            // non-scrolling parent (e.g. a horizontal button row inside a
+            // scroll container, issue #123), reflow just that parent's
+            // children so flex_grow siblings expand/shrink immediately.
             let axes =
                 |f: Option<(Option<i32>, Option<i32>)>| f.map(|(w, h)| (w.is_some(), h.is_some()));
-            let changed = axes(self.flex_sizes.get(&widget_id).copied()) != axes(flex);
+            let prev = self.flex_sizes.get(&widget_id).copied();
+            let axes_changed = axes(prev) != axes(flex);
+            let sizes_changed = prev != flex;
             match flex {
                 Some(sizes) => {
                     self.flex_sizes.insert(widget_id, sizes);
@@ -13436,10 +13484,21 @@ impl Backend for Win32Backend {
                     self.flex_sizes.remove(&widget_id);
                 }
             }
-            if changed {
+            if axes_changed {
                 self.invalidate_flow_caches(widget_id);
                 if let Some(&parent) = self.widget_parents.get(&widget_id) {
                     self.reflow_from(parent)?;
+                }
+            } else if sizes_changed {
+                if let Some(&parent) = self.widget_parents.get(&widget_id) {
+                    if !self.container_scrolls.contains_key(&parent)
+                        && self
+                            .child_order
+                            .get(&parent)
+                            .is_some_and(|children| children.len() <= 64)
+                    {
+                        self.reflow_children(parent)?;
+                    }
                 }
             }
             return Ok(());
@@ -15633,6 +15692,8 @@ impl Backend for Win32Backend {
         {
             self.invalidate_flow_caches(parent);
             self.laid_out_containers.remove(&parent);
+            #[cfg(feature = "widgets-containers")]
+            self.mark_enclosing_tab_page_dirty(parent);
             self.reflow_container_contents(parent)?;
         }
 
@@ -41646,6 +41707,291 @@ mod tests {
         assert_eq!(
             section_h, expected_section,
             "section height ({section_h}px) must match unconstrained content height ({expected_section}px)"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Issue #122: Resizing a window containing a `Tabs` page must not let
+    /// `set_layout_size` resize tab-page descendants directly with
+    /// `SWP_NOMOVE` while `set_layout_position` skips them, which caused a
+    /// `flex_grow` `TextArea` and sibling `Button`s to overlap.
+    #[test]
+    fn win32_tab_page_textarea_and_siblings_do_not_overlap_on_resize() {
+        let _guard = native_test_guard();
+
+        let backend = Win32Backend::new("NativeGuiIssue122TabResize").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Tab TextArea Overlap Repro"))
+            .expect("window");
+        ui.set_size(window, 1280, 720).expect("window size");
+
+        let main_split = ui.create(WidgetKind::SplitPane, None).expect("main_split");
+        ui.set_split_ratio(main_split, 70).expect("ratio");
+        ui.attach(window, main_split).expect("attach main_split");
+
+        let left = ui.create(WidgetKind::Container, None).expect("left");
+        ui.attach(main_split, left).expect("attach left");
+
+        let right_split = ui.create(WidgetKind::SplitPane, None).expect("right_split");
+        ui.set_container_direction(right_split, ContainerDirection::Vertical)
+            .expect("right_split dir");
+        ui.set_split_ratio(right_split, 48).expect("right ratio");
+        ui.attach(main_split, right_split)
+            .expect("attach right_split");
+
+        let top_panel = ui.create(WidgetKind::Container, None).expect("top_panel");
+        ui.attach(right_split, top_panel).expect("attach top_panel");
+
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        ui.attach(right_split, tabs).expect("attach tabs");
+
+        let page = ui.create(WidgetKind::Container, None).expect("page");
+        ui.set_container_direction(page, ContainerDirection::Vertical)
+            .expect("page dir");
+        ui.set_container_padding(page, 6).expect("page pad");
+        ui.set_container_gap(page, 4).expect("page gap");
+        ui.set_text(page, "Script").expect("page title");
+
+        let header = ui
+            .create(WidgetKind::Label, Some("Script Editor (sample content)"))
+            .expect("header");
+        ui.attach(page, header).expect("attach header");
+
+        let editor = ui
+            .create(
+                WidgetKind::TextArea,
+                Some("part = box(4, 2, 0.4)\n  | chamfer(0.1)\n  | cut(cyl(0.5, 1))\n"),
+            )
+            .expect("editor");
+        ui.set_min_size(editor, 0, 96).expect("editor min");
+        ui.set_flex_grow(editor, 1.0).expect("editor flex");
+        ui.attach(page, editor).expect("attach editor");
+
+        let unit_row = ui.create(WidgetKind::Container, None).expect("unit_row");
+        ui.set_container_direction(unit_row, ContainerDirection::Horizontal)
+            .expect("unit_row dir");
+        ui.set_container_gap(unit_row, 4).expect("unit_row gap");
+        let unit_lbl = ui.create(WidgetKind::Label, Some("Unit")).expect("unit_lbl");
+        let _ = ui.set_size(unit_lbl, 36, 22);
+        let unit_combo = ui.create(WidgetKind::ComboBox, None).expect("unit_combo");
+        ui.set_items(unit_combo, &["m", "cm", "mm", "in", "ft"])
+            .expect("items");
+        let _ = ui.set_selected_index(unit_combo, 0);
+        ui.set_min_size(unit_combo, 80, 24).expect("combo min");
+        ui.set_flex_grow(unit_combo, 1.0).expect("combo flex");
+        ui.attach(unit_row, unit_lbl).expect("attach unit_lbl");
+        ui.attach(unit_row, unit_combo).expect("attach unit_combo");
+        ui.attach(page, unit_row).expect("attach unit_row");
+
+        let btn_row = ui.create(WidgetKind::Container, None).expect("btn_row");
+        ui.set_container_direction(btn_row, ContainerDirection::Horizontal)
+            .expect("btn_row dir");
+        ui.set_container_gap(btn_row, 4).expect("btn_row gap");
+        let btn_run = ui
+            .create(WidgetKind::Button, Some("Run Script"))
+            .expect("btn_run");
+        ui.set_flex_grow(btn_run, 1.3).expect("btn_run flex");
+        let btn_check = ui
+            .create(WidgetKind::Button, Some("Check"))
+            .expect("btn_check");
+        ui.set_flex_grow(btn_check, 0.8).expect("btn_check flex");
+        ui.attach(btn_row, btn_run).expect("attach btn_run");
+        ui.attach(btn_row, btn_check).expect("attach btn_check");
+        ui.attach(page, btn_row).expect("attach btn_row");
+
+        let status = ui.create(WidgetKind::Label, Some("Ready")).expect("status");
+        ui.attach(page, status).expect("attach status");
+
+        ui.attach(tabs, page).expect("attach page");
+
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+        ui.compute_layout(window, 1280.0, 720.0).expect("init layout");
+
+        // Widen then shrink back (exact sequence from #122).
+        ui.set_size(window, 1850, 820).expect("widen window");
+        ui.compute_layout(window, 1850.0, 820.0).expect("wide layout");
+        ui.set_size(window, 1296, 779).expect("shrink window");
+        ui.compute_layout(window, 1296.0, 779.0)
+            .expect("shrunk layout");
+
+        let rect_of = |id: WidgetId| -> RECT {
+            let hwnd = ui.backend().widgets.get(&id).expect("hwnd").hwnd;
+            let mut rect = RECT::default();
+            // SAFETY: live child HWND on UI thread.
+            unsafe {
+                let _ = GetWindowRect(hwnd, &mut rect);
+            }
+            rect
+        };
+
+        let editor_r = rect_of(editor);
+        let unit_row_r = rect_of(unit_row);
+        let btn_row_r = rect_of(btn_row);
+        let btn_run_r = rect_of(btn_run);
+        let btn_check_r = rect_of(btn_check);
+        let status_r = rect_of(status);
+
+        assert!(
+            editor_r.bottom <= unit_row_r.top,
+            "TextArea ({editor_r:?}) must not overlap unit_row ({unit_row_r:?})"
+        );
+        assert!(
+            unit_row_r.bottom <= btn_row_r.top,
+            "unit_row ({unit_row_r:?}) must not overlap btn_row ({btn_row_r:?})"
+        );
+        assert!(
+            btn_run_r.right <= btn_check_r.left,
+            "btn_run ({btn_run_r:?}) must not overlap btn_check ({btn_check_r:?})"
+        );
+        assert!(
+            btn_row_r.bottom <= status_r.top,
+            "btn_row ({btn_row_r:?}) must not overlap status ({status_r:?})"
+        );
+
+        ui.remove(window).ok();
+    }
+
+    /// Issue #123: Widening a vertical scroll container after an initial narrow
+    /// layout must re-wrap `LabelWrap::Word` labels to the wider width and
+    /// reflow `flex_grow` buttons inside a horizontal row.
+    #[test]
+    fn win32_wrapped_label_and_flex_buttons_reflow_when_scroll_container_widens() {
+        let _guard = native_test_guard();
+
+        let backend = Win32Backend::new("NativeGuiIssue123ScrollWiden").expect("backend");
+        let mut ui = Ui::new(backend);
+
+        let window = ui
+            .create(WidgetKind::Window, Some("Wrapped Label Width Repro"))
+            .expect("window");
+        ui.set_size(window, 240, 320).expect("window size");
+
+        let tabs = ui.create(WidgetKind::Tabs, None).expect("tabs");
+        ui.attach(window, tabs).expect("attach tabs");
+
+        let page = ui.create(WidgetKind::Container, None).expect("page");
+        ui.set_container_direction(page, ContainerDirection::Vertical)
+            .expect("page dir");
+        ui.set_container_padding(page, 6).expect("page pad");
+        ui.set_container_gap(page, 4).expect("page gap");
+        ui.set_text(page, "Settings").expect("page title");
+
+        let scroll = ui
+            .create_scroll_container(
+                ContainerDirection::Vertical,
+                native_gui_core::ScrollPolicy::VerticalOnly,
+            )
+            .expect("scroll");
+        ui.set_container_padding(scroll, 4).expect("scroll pad");
+        ui.set_container_gap(scroll, 6).expect("scroll gap");
+        ui.set_flex_grow(scroll, 1.0).expect("scroll flex");
+        ui.attach(page, scroll).expect("attach scroll");
+
+        let lbl_top = ui
+            .create(
+                WidgetKind::Label,
+                Some("Backend: vulkan | Sample Adapter Name | HDR: On | MSAA: 4x | Mode: Fast | Aniso: 16x | Count: 2"),
+            )
+            .expect("lbl_top");
+        ui.set_label_wrap(lbl_top, LabelWrap::Word)
+            .expect("lbl_top wrap");
+        ui.attach(scroll, lbl_top).expect("attach lbl_top");
+
+        let btn_row = ui.create(WidgetKind::Container, None).expect("btn_row");
+        ui.set_container_direction(btn_row, ContainerDirection::Horizontal)
+            .expect("btn_row dir");
+        ui.set_container_gap(btn_row, 6).expect("btn_row gap");
+        let b1 = ui
+            .create(WidgetKind::Button, Some("Reset Defaults"))
+            .expect("b1");
+        ui.set_flex_grow(b1, 1.0).expect("b1 flex");
+        let b2 = ui
+            .create(WidgetKind::Button, Some("Apply Changes"))
+            .expect("b2");
+        ui.set_flex_grow(b2, 1.0).expect("b2 flex");
+        ui.attach(btn_row, b1).expect("attach b1");
+        ui.attach(btn_row, b2).expect("attach b2");
+        ui.attach(scroll, btn_row).expect("attach btn_row");
+
+        let lbl_hint = ui
+            .create(
+                WidgetKind::Label,
+                Some("Drag across the preview area (left button applies, right button inverts) or enable live mode."),
+            )
+            .expect("lbl_hint");
+        ui.set_label_wrap(lbl_hint, LabelWrap::Word)
+            .expect("lbl_hint wrap");
+        ui.attach(scroll, lbl_hint).expect("attach lbl_hint");
+
+        ui.attach(tabs, page).expect("attach page");
+
+        ui.set_layout_root(window).expect("layout root");
+        ui.show(window).expect("show");
+        ui.compute_layout(window, 240.0, 320.0)
+            .expect("narrow layout");
+
+        let narrow_top_r = {
+            let hwnd = ui.backend().widgets.get(&lbl_top).expect("hwnd").hwnd;
+            let mut rect = RECT::default();
+            // SAFETY: live child HWND on UI thread.
+            unsafe {
+                let _ = GetWindowRect(hwnd, &mut rect);
+            }
+            rect
+        };
+        let narrow_top_w = narrow_top_r.right - narrow_top_r.left;
+        let narrow_top_h = narrow_top_r.bottom - narrow_top_r.top;
+
+        // Widen window from 240x320 to 460x320.
+        ui.set_size(window, 460, 320).expect("widen window");
+        ui.compute_layout(window, 460.0, 320.0)
+            .expect("wide layout");
+
+        let rect_of = |id: WidgetId| -> RECT {
+            let hwnd = ui.backend().widgets.get(&id).expect("hwnd").hwnd;
+            let mut rect = RECT::default();
+            // SAFETY: live child HWND on UI thread.
+            unsafe {
+                let _ = GetWindowRect(hwnd, &mut rect);
+            }
+            rect
+        };
+
+        let wide_top_r = rect_of(lbl_top);
+        let wide_top_w = wide_top_r.right - wide_top_r.left;
+        let wide_top_h = wide_top_r.bottom - wide_top_r.top;
+        let wide_hint_r = rect_of(lbl_hint);
+        let wide_hint_w = wide_hint_r.right - wide_hint_r.left;
+        let btn_row_r = rect_of(btn_row);
+        let btn_row_w = btn_row_r.right - btn_row_r.left;
+        let b1_r = rect_of(b1);
+        let b2_r = rect_of(b2);
+
+        assert!(
+            wide_top_w > narrow_top_w + 100 && (btn_row_w - wide_top_w).abs() <= 4,
+            "lbl_top must widen to match row width (narrow={narrow_top_w}, wide={wide_top_w}, btn_row={btn_row_w})"
+        );
+        assert!(
+            wide_top_h <= narrow_top_h,
+            "lbl_top height must not grow when widened (narrow={narrow_top_h}, wide={wide_top_h})"
+        );
+        assert!(
+            (btn_row_w - wide_hint_w).abs() <= 4,
+            "lbl_hint must widen to match row width (wide_hint={wide_hint_w}, btn_row={btn_row_w})"
+        );
+        assert!(
+            b1_r.right <= b2_r.left,
+            "b1 ({b1_r:?}) must not overlap b2 ({b2_r:?})"
+        );
+        assert!(
+            (btn_row_r.right - b2_r.right).abs() <= 10,
+            "flex_grow buttons must fill widened btn_row (b2.right={}, btn_row.right={})",
+            b2_r.right,
+            btn_row_r.right
         );
 
         ui.remove(window).ok();
