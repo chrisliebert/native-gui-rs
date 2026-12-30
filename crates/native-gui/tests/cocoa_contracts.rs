@@ -5849,7 +5849,185 @@ fn cocoa_open_issues_parity_contract(ui: &mut Ui<MacosBackend>) {
         ui.remove(win).unwrap();
     }
 
-    eprintln!("PASS Cocoa open-issues parity contract (#111, #116, #117, #119, #121, #128)");
+    // #130: Non-layout-managed Label set_text in a multi-window tree with a
+    // scroll container uses child_order and local reflow instead of scanning
+    // all widgets recursively.
+    {
+        use native_gui::widgets::{ContainerDirection, ScrollPolicy};
+        let win = ui
+            .create(WidgetKind::Window, Some("Reflow Perf #130"))
+            .unwrap();
+        ui.set_size(win, 800, 600).unwrap();
+        let scroll = ui
+            .create_scroll_container(ContainerDirection::Vertical, ScrollPolicy::VerticalOnly)
+            .unwrap();
+        ui.attach(win, scroll).unwrap();
+        let target = ui.create(WidgetKind::Label, Some("Status: ready")).unwrap();
+        ui.attach(scroll, target).unwrap();
+        for i in 0..180 {
+            let lbl = ui
+                .create(WidgetKind::Label, Some(&format!("Item {i}")))
+                .unwrap();
+            ui.attach(scroll, lbl).unwrap();
+        }
+        let mut hidden_dialogs = Vec::new();
+        for d in 0..6 {
+            let dlg = ui
+                .create(WidgetKind::Window, Some(&format!("Hidden Dialog {d}")))
+                .unwrap();
+            ui.set_size(dlg, 640, 480).unwrap();
+            let box_v = ui
+                .create_with(WidgetKind::Container, |s| {
+                    s.container_direction = Some(ContainerDirection::Vertical);
+                })
+                .unwrap();
+            ui.attach(dlg, box_v).unwrap();
+            for j in 0..80 {
+                let l = ui
+                    .create(WidgetKind::Label, Some(&format!("Field {d}-{j}")))
+                    .unwrap();
+                ui.attach(box_v, l).unwrap();
+            }
+            ui.hide(dlg).unwrap();
+            hidden_dialogs.push(dlg);
+        }
+        let start = std::time::Instant::now();
+        for i in 0..10 {
+            ui.set_text(target, &format!("Updated {i}")).unwrap();
+        }
+        let elapsed = start.elapsed();
+        eprintln!("INFO #130 10x set_text with 660+ widgets took {elapsed:?}");
+        assert_eq!(ui.text(target).unwrap(), "Updated 9");
+        for dlg in hidden_dialogs {
+            ui.remove(dlg).unwrap();
+        }
+        ui.remove(win).unwrap();
+    }
+
+    // #131: Attaching a menu bar without an Edit menu installs a default Edit
+    // menu wired to responder-chain editing shortcuts, skipping keys already
+    // claimed by the app's own menus.
+    {
+        let win = ui.create(WidgetKind::Window, Some("Edit Menu #131")).unwrap();
+        let menu = ui.create_menu().unwrap();
+        let file = ui.add_submenu(menu, "File").unwrap();
+        ui.add_menu_item_with_shortcut(file, "Custom Copy", Some("Ctrl+C"))
+            .unwrap();
+        ui.add_menu_item(file, "Quit").unwrap();
+        ui.attach_menu_to_window(win, menu).unwrap();
+
+        let bar = ui.backend().native_main_menu();
+        let titles: Vec<&str> = bar.iter().map(|(title, _)| title.as_str()).collect();
+        assert_eq!(
+            &titles[1..],
+            &["File", "Edit"],
+            "#131: default Edit menu must be appended when app omits it, got {titles:?}"
+        );
+        let edit_entries = &bar[2].1;
+        let find = |name: &str| {
+            edit_entries
+                .iter()
+                .find(|(title, _)| title == name)
+                .unwrap_or_else(|| panic!("{name} missing from default Edit menu {edit_entries:?}"))
+        };
+        assert_eq!(find("Undo").1, "z");
+        assert_eq!(find("Redo").1, "z");
+        assert_eq!(find("Cut").1, "x");
+        assert_eq!(find("Copy").1, "", "Command-C belongs to app's Custom Copy");
+        assert_eq!(find("Paste").1, "v");
+        assert_eq!(find("Select All").1, "a");
+        ui.remove(win).unwrap();
+    }
+
+    // #132: DataGrid selected cells pair selectedControlColor background with
+    // selectedControlTextColor foreground instead of keeping dark attr.text_color.
+    {
+        use native_gui::widgets::{Color, DataGridModel, GridCellAttr};
+        struct ContrastModel;
+        impl DataGridModel for ContrastModel {
+            fn row_count(&self) -> usize {
+                3
+            }
+            fn col_count(&self) -> usize {
+                2
+            }
+            fn value_at(&self, row: usize, col: usize) -> String {
+                format!("R{row}C{col}")
+            }
+            fn get_attr(&self, row: usize, col: usize) -> Option<GridCellAttr> {
+                if row > 0 && col == 1 {
+                    Some(GridCellAttr {
+                        text_color: Some(Color::rgb(30, 58, 95)),
+                        bg_color: Some(Color::rgb(226, 232, 240)),
+                        ..Default::default()
+                    })
+                } else {
+                    None
+                }
+            }
+        }
+        let win = ui
+            .create(WidgetKind::Window, Some("Grid Contrast #132"))
+            .unwrap();
+        let grid = ui.create(WidgetKind::DataGrid, None).unwrap();
+        ui.attach(win, grid).unwrap();
+        ui.set_data_grid_model(grid, Box::new(ContrastModel))
+            .unwrap();
+        ui.set_data_grid_selection(grid, &[(1, 1)]).unwrap();
+
+        let selected = ui.backend().native_grid_cell_contract(grid, 1, 1).unwrap();
+        let unselected = ui.backend().native_grid_cell_contract(grid, 2, 1).unwrap();
+        assert_eq!(
+            unselected.text_color,
+            Some((30, 58, 95)),
+            "#132: unselected cell keeps GridCellAttr.text_color"
+        );
+        assert_ne!(
+            selected.text_color,
+            Some((30, 58, 95)),
+            "#132: selected cell must not keep dark attr.text_color over selectedControlColor"
+        );
+        assert!(
+            selected.text_color.is_some(),
+            "#132: selected cell must set selectedControlTextColor"
+        );
+        ui.remove(win).unwrap();
+    }
+
+    // #133: center_window_on updates cached frame origin so a later set_size
+    // does not snap the dialog back to its default position.
+    {
+        let owner = ui.create(WidgetKind::Window, Some("Owner #133")).unwrap();
+        ui.set_size(owner, 900, 650).unwrap();
+        let dialog = ui
+            .create_dialog(
+                owner,
+                native_gui::DialogOptions {
+                    title: "Dialog #133".to_owned(),
+                    size: (320, 200),
+                    min_size: Some((200, 120)),
+                    modal: false,
+                    center_on_owner: true,
+                    close_guard: true,
+                    resizable: true,
+                },
+            )
+            .unwrap();
+        ui.center_window_on(dialog, owner).unwrap();
+        let (dx, dy, _, _) = ui.backend().native_window_frame(dialog).unwrap();
+        ui.set_size(dialog, 360, 240).unwrap();
+        let (dx2, dy2, _, _) = ui.backend().native_window_frame(dialog).unwrap();
+        assert!(
+            (dx2 - dx).abs() <= 2.0 && (dy2 - dy).abs() <= 2.0,
+            "#133: set_size must preserve centered origin ({dx}, {dy}), got ({dx2}, {dy2})"
+        );
+        ui.remove(dialog).unwrap();
+        ui.remove(owner).unwrap();
+    }
+
+    eprintln!(
+        "PASS Cocoa open-issues parity contract (#111, #116, #117, #119, #121, #128, #130, #131, #132, #133)"
+    );
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]

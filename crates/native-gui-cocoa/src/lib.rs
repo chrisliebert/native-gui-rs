@@ -2738,6 +2738,88 @@ unsafe fn application_menu_item(menu_bar: id) -> id {
     }
 }
 
+/// Returns whether `menu_bar` already contains a top-level submenu matching
+/// `target_title` (ASCII case-insensitive), ignoring access-key markers.
+unsafe fn has_submenu_titled(menu_bar: id, target_title: &str) -> bool {
+    // SAFETY: Caller keeps AppKit on the main thread and `menu_bar` is a live `NSMenu`.
+    unsafe {
+        let count: i64 = msg_send![menu_bar, numberOfItems];
+        for index in 0..count {
+            let item: id = msg_send![menu_bar, itemAtIndex: index];
+            if item == nil {
+                continue;
+            }
+            let submenu: id = msg_send![item, submenu];
+            if submenu == nil {
+                continue;
+            }
+            let title_ns: id = msg_send![item, title];
+            let title = nsstring_to_string(title_ns);
+            let plain = native_gui_core::menus::translate_access_keys(
+                &title,
+                native_gui_core::menus::AccessKeyStyle::Plain,
+            );
+            if plain.eq_ignore_ascii_case(target_title) {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// Builds the standard macOS `Edit` menu (Undo, Redo, Cut, Copy, Paste, Select
+/// All) wired to the responder chain so `Cmd+Z` / `Cmd+Shift+Z` / `Cmd+X` /
+/// `Cmd+C` / `Cmd+V` / `Cmd+A` work inside `NSTextField` and `NSTextView`
+/// even when the application does not define its own `Edit` menu. Shortcuts
+/// already claimed by the app's own menus are left alone.
+/// Returns a +1 retained item.
+unsafe fn default_edit_menu_item(menu_bar: id) -> id {
+    // SAFETY: Callers keep AppKit on the main thread; every object created here is either released below or handed to the caller with a +1 retain.
+    unsafe {
+        let mut used = HashSet::new();
+        collect_key_equivalents(menu_bar, &mut used);
+
+        let bar_item: id = msg_send![class!(NSMenuItem), new];
+        let edit_title = make_nsstring("Edit");
+        let _: () = msg_send![bar_item, setTitle: edit_title];
+        let edit_menu: id = msg_send![class!(NSMenu), alloc];
+        let edit_menu: id = msg_send![edit_menu, initWithTitle: edit_title];
+        release_object(edit_title);
+
+        let command = NSEventModifierFlags::Command;
+        let command_shift = NSEventModifierFlags::Command | NSEventModifierFlags::Shift;
+        let entries: [(&str, Sel, &str, NSEventModifierFlags); 6] = [
+            ("Undo", sel!(undo:), "z", command),
+            ("Redo", sel!(redo:), "z", command_shift),
+            ("Cut", sel!(cut:), "x", command),
+            ("Copy", sel!(copy:), "c", command),
+            ("Paste", sel!(paste:), "v", command),
+            ("Select All", sel!(selectAll:), "a", command),
+        ];
+        for (index, (title, action, key, modifiers)) in entries.into_iter().enumerate() {
+            if index == 2 || index == 5 {
+                let separator: id = msg_send![class!(NSMenuItem), separatorItem];
+                let _: () = msg_send![edit_menu, addItem: separator];
+            }
+            let taken =
+                !key.is_empty() && used.contains(&(key.to_owned(), modifiers.bits() as u64));
+            let title = make_nsstring(title);
+            let key = make_nsstring(if taken { "" } else { key });
+            let item: id = msg_send![class!(NSMenuItem), alloc];
+            let item: id =
+                msg_send![item, initWithTitle: title, action: action, keyEquivalent: key];
+            release_object(title);
+            release_object(key);
+            let _: () = msg_send![item, setKeyEquivalentModifierMask: modifiers];
+            let _: () = msg_send![edit_menu, addItem: item];
+            release_object(item);
+        }
+        let _: () = msg_send![bar_item, setSubmenu: edit_menu];
+        release_object(edit_menu);
+        bar_item
+    }
+}
+
 fn remove_submenu_tree(backend: &mut MacosBackend, menu_id: MenuId) {
     let children: Vec<(MenuId, id)> = backend
         .submenu_parents
@@ -7110,12 +7192,12 @@ unsafe fn grid_cell_attribute_font(
 
 /// `NativeGuiTableBridge` delegate: configure cell highlight and formatting before
 /// drawing. Provides native cell/range selection highlighting for `DataGrid`
-/// and applies the model's `GridCellAttr` with the same precedence
-/// the GTK/Win32 painters use: the selection background wins over the
-/// attribute background, while the text colour, alignment, and font always
-/// come from the attribute when it sets them and fall back to the lane
-/// default otherwise. Every branch rewrites the whole set, so a reused
-/// `NSTableColumn` data cell never inherits the previous row's formatting.
+/// and applies the model's `GridCellAttr` when unselected. When selected,
+/// AppKit's `selectedControlColor` background and `selectedControlTextColor`
+/// foreground are both applied so dark custom `text_color` values never lose
+/// contrast against the selection highlight. Every branch rewrites the whole
+/// set, so a reused `NSTableColumn` data cell never inherits the previous
+/// row's formatting.
 unsafe extern "C-unwind" fn table_will_display_cell(
     this: id,
     _cmd: Sel,
@@ -7165,18 +7247,17 @@ unsafe extern "C-unwind" fn table_will_display_cell(
                 }
             }
         }
-        let default_text: id = if is_selected {
+        // When selected, selection background overrides `attr.bg_color`, so
+        // pair it with `selectedControlTextColor` to keep contrast readable.
+        // For unselected cells, the portable `Color` channels are sRGB bytes
+        // matching the GTK/Win32 painters.
+        let text_color: id = if is_selected {
             msg_send![class!(NSColor), selectedControlTextColor]
         } else {
-            msg_send![class!(NSColor), controlTextColor]
-        };
-        // The portable `Color` channels are the sRGB bytes the GTK/Win32
-        // painters write straight to their surfaces, so both attribute
-        // colours convert through the sRGB space rather than the calibrated
-        // one (a round trip then returns the exact bytes).
-        let text_color: id = match attr.as_ref().and_then(|attr| attr.text_color) {
-            Some(color) => rgba_to_ns_color(Rgba::new(color.r, color.g, color.b, 255)),
-            None => default_text,
+            match attr.as_ref().and_then(|attr| attr.text_color) {
+                Some(color) => rgba_to_ns_color(Rgba::new(color.r, color.g, color.b, 255)),
+                None => msg_send![class!(NSColor), controlTextColor],
+            }
         };
         let _: () = msg_send![cell, setTextColor: text_color];
         let alignment = attr
@@ -9671,6 +9752,21 @@ impl MacosBackend {
                 object: nil
             ];
             release_object(notification_name);
+            // Install a minimal default menu bar (app menu + Edit menu) if
+            // none exists yet so Cmd+A/C/V/X/Z work in text inputs even for
+            // apps that never call `attach_menu_to_window`.
+            let existing_menu: id = msg_send![app, mainMenu];
+            if existing_menu == nil {
+                let default_bar: id = msg_send![class!(NSMenu), new];
+                let app_item = application_menu_item(default_bar);
+                let _: () = msg_send![default_bar, addItem: app_item];
+                release_object(app_item);
+                let edit_item = default_edit_menu_item(default_bar);
+                let _: () = msg_send![default_bar, addItem: edit_item];
+                release_object(edit_item);
+                let _: () = msg_send![app, setMainMenu: default_bar];
+                release_object(default_bar);
+            }
             Ok(Self {
                 app,
                 run_loop_mode,
@@ -11113,6 +11209,30 @@ impl MacosBackend {
         self.reflow_tree(root);
     }
 
+    /// Reflows only the immediate flow parent after a non-layout-managed
+    /// `Label`/`Button` changes text, escalating to `reflow_from` only if a
+    /// wrapping container's cross-axis extent changed or the parent is a
+    /// split pane.
+    fn reflow_leaf_text(&mut self, widget_id: WidgetId) {
+        let Some(parent_id) = self.widgets.get(&widget_id).and_then(|entry| entry.parent) else {
+            return;
+        };
+        let Some(parent_kind) = self.widgets.get(&parent_id).map(|entry| entry.kind) else {
+            return;
+        };
+        if is_flow_parent(parent_kind) && !self.layout_managed.contains(&parent_id) {
+            let wrapped_cross_changed = self.reflow_children(parent_id);
+            if wrapped_cross_changed {
+                self.reflow_from(parent_id);
+            }
+        } else {
+            #[cfg(feature = "widgets-containers")]
+            if parent_kind == WidgetKind::SplitPane {
+                self.reflow_from(parent_id);
+            }
+        }
+    }
+
     fn update_scroll_document_size(&self, widget_id: WidgetId) -> bool {
         let Some(entry) = self.widgets.get(&widget_id) else {
             return false;
@@ -11121,11 +11241,15 @@ impl MacosBackend {
             return false;
         };
         let child_frames: Vec<Frame> = self
-            .widgets
-            .values()
-            .filter(|child| child.parent == Some(widget_id))
-            .map(|child| child.frame)
-            .collect();
+            .child_order
+            .get(&widget_id)
+            .map(|order| {
+                order
+                    .iter()
+                    .filter_map(|child_id| self.widgets.get(child_id).map(|child| child.frame))
+                    .collect()
+            })
+            .unwrap_or_default();
         let (width, height) = scroll_document_size(
             entry.frame,
             &child_frames,
@@ -11233,8 +11357,13 @@ impl MacosBackend {
                 {
                     let _: () = msg_send![view, setContentSize: size];
                 }
-                let _: () =
-                    msg_send![view, setFrameOrigin: NSPoint::new(frame.x as f64, frame.y as f64)];
+                let current_win_frame: NSRect = msg_send![view, frame];
+                if (current_win_frame.origin.x - frame.x as f64).abs() > 0.5
+                    || (current_win_frame.origin.y - frame.y as f64).abs() > 0.5
+                {
+                    let _: () =
+                        msg_send![view, setFrameOrigin: NSPoint::new(frame.x as f64, frame.y as f64)];
+                }
             } else {
                 if is_tab_page {
                     let parent_view = self.widgets.get(&parent.unwrap()).unwrap().view;
@@ -11253,9 +11382,14 @@ impl MacosBackend {
                     // the field. Keep its native height and center it in the
                     // slot the layout gave it.
                     let (size, center_inset) = fixed_height_fit(view, kind, size);
-                    let _: () = msg_send![view, setFrameSize: size];
-                    if kind == WidgetKind::Button {
-                        apply_list_row_button_bezel(view, size);
+                    let current_frame: NSRect = msg_send![view, frame];
+                    let size_changed = (current_frame.size.width - size.width).abs() > 0.5
+                        || (current_frame.size.height - size.height).abs() > 0.5;
+                    if size_changed {
+                        let _: () = msg_send![view, setFrameSize: size];
+                        if kind == WidgetKind::Button {
+                            apply_list_row_button_bezel(view, size);
+                        }
                     }
                     let origin = match parent {
                         Some(parent_id) => {
@@ -11292,7 +11426,11 @@ impl MacosBackend {
                         None => NSPoint::new(frame.x as f64, frame.y as f64),
                     };
                     let origin = NSPoint::new(origin.x, origin.y + center_inset);
-                    let _: () = msg_send![view, setFrameOrigin: origin];
+                    if (current_frame.origin.x - origin.x).abs() > 0.5
+                        || (current_frame.origin.y - origin.y).abs() > 0.5
+                    {
+                        let _: () = msg_send![view, setFrameOrigin: origin];
+                    }
                     #[cfg(feature = "widgets-canvas")]
                     if matches!(kind, WidgetKind::MetalCanvas | WidgetKind::GpuCanvas) {
                         let layer: id = msg_send![view, layer];
@@ -11322,11 +11460,10 @@ impl MacosBackend {
 
         self.update_scroll_document_size(widget_id);
         let children: Vec<WidgetId> = self
-            .widgets
-            .iter()
-            .filter(|(_, w)| w.parent == Some(widget_id))
-            .map(|(id, _)| *id)
-            .collect();
+            .child_order
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
         for child_id in &children {
             self.apply_frame_with_split_sync(*child_id, false, false);
         }
@@ -11355,11 +11492,10 @@ impl MacosBackend {
                 {
                     self.update_scroll_document_size(parent_id);
                     let siblings: Vec<WidgetId> = self
-                        .widgets
-                        .iter()
-                        .filter(|(_, child)| child.parent == Some(parent_id))
-                        .map(|(id, _)| *id)
-                        .collect();
+                        .child_order
+                        .get(&parent_id)
+                        .cloned()
+                        .unwrap_or_default();
                     for sibling_id in siblings {
                         self.apply_frame_with_split_sync(sibling_id, false, false);
                     }
@@ -14449,6 +14585,11 @@ impl Backend for MacosBackend {
                 let app_item = application_menu_item(menu);
                 let _: () = msg_send![menu, insertItem: app_item, atIndex: 0_i64];
                 release_object(app_item);
+                if !has_submenu_titled(menu, "Edit") {
+                    let edit_item = default_edit_menu_item(menu);
+                    let _: () = msg_send![menu, addItem: edit_item];
+                    release_object(edit_item);
+                }
             }
             let _: () = msg_send![self.app, setMainMenu: menu];
         }
@@ -14607,7 +14748,7 @@ impl Backend for MacosBackend {
         if matches!(kind, WidgetKind::Label | WidgetKind::Button)
             && !self.layout_managed.contains(&widget_id)
         {
-            self.reflow_from(widget_id);
+            self.reflow_leaf_text(widget_id);
         }
         Ok(())
     }
@@ -17998,6 +18139,10 @@ impl Backend for MacosBackend {
                 y = y.clamp(vis.origin.y, max_y);
             }
             let _: () = msg_send![win_view, setFrameOrigin: NSPoint::new(x, y)];
+            if let Some(entry) = self.widgets.get_mut(&window) {
+                entry.frame.x = x.round() as i32;
+                entry.frame.y = y.round() as i32;
+            }
         }
         Ok(())
     }
