@@ -1556,6 +1556,9 @@ const WM_BRIDGED_TREE_ACTIVATE: u32 = 0x8027;
 /// Canvas / VulkanCanvas mouse-wheel scroll (`WM_MOUSEWHEEL` / `WM_MOUSEHWHEEL`),
 /// bridged with client coordinates in `lParam` and packed delta/modifiers in `wParam`.
 const WM_BRIDGED_POINTER_SCROLL: u32 = 0x8028;
+/// Interactive `SplitPane` divider drag bridged from `window_proc` with
+/// client coordinates in `lParam` (issue #127).
+const WM_BRIDGED_SPLIT_DRAG: u32 = 0x802A;
 
 const WHEEL_DELTA_UNITS: f32 = 120.0;
 const WM_MOUSEWHEEL_MSG: u32 = 0x020A;
@@ -5709,6 +5712,10 @@ unsafe extern "system" fn window_proc(
         const WM_NOTIFY: u32 = 0x004E;
         const WM_DROPFILES: u32 = 0x0233;
         const WM_SIZE: u32 = 0x0005;
+        const WM_SETCURSOR: u32 = 0x0020;
+        const WM_CAPTURECHANGED: u32 = 0x0215;
+        const WM_ENTERSIZEMOVE: u32 = 0x0231;
+        const WM_EXITSIZEMOVE: u32 = 0x0232;
 
         if matches!(
             msg,
@@ -5982,6 +5989,19 @@ unsafe extern "system" fn window_proc(
         if msg == WM_SIZE {
             webview::resize_host(hwnd);
         }
+        if msg == WM_ENTERSIZEMOVE {
+            let top_level = GetParent(hwnd)
+                .map(|parent| parent.0.is_null())
+                .unwrap_or(true);
+            if top_level {
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NATIVE_GUI_IN_SIZEMOVE"),
+                    Some(HANDLE(1 as *mut core::ffi::c_void)),
+                );
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SIZEMOVE_RESIZED"));
+            }
+        }
         if msg == WM_SIZE {
             // `WM_SIZE` is a sent message, so the pump never dequeues it; re-post
             // it as a bridged message from top-level windows so the pump can
@@ -5993,6 +6013,13 @@ unsafe extern "system" fn window_proc(
                 .map(|parent| parent.0.is_null())
                 .unwrap_or(true);
             if top_level {
+                if !GetPropW(hwnd, w!("NATIVE_GUI_IN_SIZEMOVE")).0.is_null() {
+                    let _ = SetPropW(
+                        hwnd,
+                        w!("NATIVE_GUI_SIZEMOVE_RESIZED"),
+                        Some(HANDLE(1 as *mut core::ffi::c_void)),
+                    );
+                }
                 let width = (lparam.0 as u32 & 0xFFFF) as i32;
                 let height = ((lparam.0 as u32 >> 16) & 0xFFFF) as i32;
                 let _ = PostMessageW(
@@ -6001,6 +6028,36 @@ unsafe extern "system" fn window_proc(
                     WPARAM(width as usize),
                     LPARAM(height as isize),
                 );
+            }
+        }
+        if msg == WM_EXITSIZEMOVE {
+            let top_level = GetParent(hwnd)
+                .map(|parent| parent.0.is_null())
+                .unwrap_or(true);
+            if top_level {
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_IN_SIZEMOVE"));
+                let resized = !GetPropW(hwnd, w!("NATIVE_GUI_SIZEMOVE_RESIZED"))
+                    .0
+                    .is_null();
+                let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SIZEMOVE_RESIZED"));
+                if resized {
+                    // During Win32's modal sizing loop, `WM_BRIDGED_RESIZE`
+                    // messages queued earlier are dispatched to `window_proc`
+                    // and dropped before the app event pump resumes (issue #126).
+                    // Re-post one final resize with the live client rect so the
+                    // pump reflows and emits `UiEvent::WindowResized`.
+                    let mut rect = RECT::default();
+                    if GetClientRect(hwnd, &mut rect).is_ok() {
+                        let width = (rect.right - rect.left).max(0);
+                        let height = (rect.bottom - rect.top).max(0);
+                        let _ = PostMessageW(
+                            Some(hwnd),
+                            WM_BRIDGED_RESIZE,
+                            WPARAM(width as usize),
+                            LPARAM(height as isize),
+                        );
+                    }
+                }
             }
         }
 
@@ -6102,6 +6159,51 @@ unsafe extern "system" fn window_proc(
                     WPARAM(packed),
                     LPARAM(target.0 as isize),
                 );
+            }
+        }
+
+        #[cfg(feature = "widgets-containers")]
+        {
+            let split_prop = GetPropW(hwnd, w!("NATIVE_GUI_SPLIT_PANE")).0 as usize;
+            if split_prop != 0 {
+                let horizontal = split_prop == 1;
+                if msg == WM_SETCURSOR && (lparam.0 & 0xFFFF) == 1 {
+                    use windows::Win32::UI::WindowsAndMessaging::{IDC_SIZENS, IDC_SIZEWE};
+                    let cursor_id = if horizontal { IDC_SIZEWE } else { IDC_SIZENS };
+                    if let Ok(cursor) = LoadCursorW(None, cursor_id) {
+                        let _ = SetCursor(Some(cursor));
+                    }
+                    return LRESULT(1);
+                }
+                if msg == WM_LBUTTONDOWN {
+                    let _ = SetPropW(
+                        hwnd,
+                        w!("NATIVE_GUI_SPLIT_DRAG"),
+                        Some(HANDLE(1 as *mut core::ffi::c_void)),
+                    );
+                    let _ = SetCapture(hwnd);
+                    return LRESULT(0);
+                }
+                if msg == WM_MOUSEMOVE
+                    && !GetPropW(hwnd, w!("NATIVE_GUI_SPLIT_DRAG")).0.is_null()
+                {
+                    let _ = PostMessageW(Some(hwnd), WM_BRIDGED_SPLIT_DRAG, wparam, lparam);
+                    return LRESULT(0);
+                }
+                if msg == WM_LBUTTONUP
+                    && !GetPropW(hwnd, w!("NATIVE_GUI_SPLIT_DRAG")).0.is_null()
+                {
+                    let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SPLIT_DRAG"));
+                    let _ = ReleaseCapture();
+                    let _ = PostMessageW(Some(hwnd), WM_BRIDGED_SPLIT_DRAG, wparam, lparam);
+                    return LRESULT(0);
+                }
+                if msg == WM_CAPTURECHANGED
+                    && !GetPropW(hwnd, w!("NATIVE_GUI_SPLIT_DRAG")).0.is_null()
+                {
+                    let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SPLIT_DRAG"));
+                    return LRESULT(0);
+                }
             }
         }
 
@@ -6573,6 +6675,10 @@ unsafe extern "system" fn window_proc(
             }
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_WHEEL_BRIDGE"));
             let _ = RemovePropW(hwnd, w!("NATIVE_GUI_FOCUSABLE"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_IN_SIZEMOVE"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SIZEMOVE_RESIZED"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SPLIT_PANE"));
+            let _ = RemovePropW(hwnd, w!("NATIVE_GUI_SPLIT_DRAG"));
             clear_list_row_icons_prop(hwnd);
             // Release the toolbar tooltip table attached by `apply_toolbar_items`.
             let tips_prop = GetPropW(hwnd, w!("NATIVE_GUI_TOOLBAR_TIPS"));
@@ -10940,6 +11046,20 @@ impl Backend for Win32Backend {
 
             #[cfg(feature = "widgets-containers")]
             if spec.kind == WidgetKind::SplitPane {
+                let direction = spec
+                    .container_direction
+                    .unwrap_or(ContainerDirection::Horizontal);
+                let axis_flag = if direction == ContainerDirection::Horizontal {
+                    1usize
+                } else {
+                    2usize
+                };
+                // hwnd is a live SplitPane; NATIVE_GUI_SPLIT_PANE is an integer axis tag cleaned up on WM_DESTROY.
+                let _ = SetPropW(
+                    hwnd,
+                    w!("NATIVE_GUI_SPLIT_PANE"),
+                    Some(HANDLE(axis_flag as *mut core::ffi::c_void)),
+                );
                 if let Some(ratio) = spec.split_ratio {
                     // Creation-time metadata (there is no ratio setter yet),
                     // clamped so a raw `>100` spec cannot overrun the extent.
@@ -11489,6 +11609,32 @@ impl Backend for Win32Backend {
         let confirmed = result == IDYES;
         self.pending_events
             .push_back(UiEvent::DialogResponse { token, confirmed });
+        Ok(())
+    }
+
+    fn show_file_dialog(
+        &mut self,
+        token: u64,
+        request: &native_gui_core::file_dialog::FileDialog,
+    ) -> GuiResult<()> {
+        request.validate()?;
+        let parent = self.last_window_hwnd.unwrap_or(HWND(null_mut()));
+        let paths = match request.mode {
+            FileChooserMode::OpenFile => {
+                // SAFETY: parent is null or a live HWND; all UTF-16 dialog buffers remain live until GetOpenFileNameW returns.
+                unsafe { choose_open_file_dialog(parent, request) }
+            }
+            FileChooserMode::SaveFile => {
+                // SAFETY: parent is null or a live HWND; all UTF-16 dialog buffers remain live until GetSaveFileNameW returns.
+                unsafe { choose_save_file_dialog(parent, request) }
+            }
+            FileChooserMode::PickFolder => {
+                // SAFETY: parent is null or a live HWND; all UTF-16 dialog buffers remain live until SHBrowseForFolderW returns.
+                unsafe { choose_folder_dialog(parent, request) }
+            }
+        };
+        self.pending_events
+            .push_back(UiEvent::FileDialogResponse { token, paths });
         Ok(())
     }
 
@@ -15364,6 +15510,24 @@ impl Backend for Win32Backend {
         widget.ensure_property(WidgetProperty::ContainerDirection)?;
 
         self.container_directions.insert(widget_id, direction);
+        #[cfg(feature = "widgets-containers")]
+        if let Some(widget) = self.widgets.get(&widget_id) {
+            if widget.kind == WidgetKind::SplitPane {
+                let axis_flag = if direction == ContainerDirection::Horizontal {
+                    1usize
+                } else {
+                    2usize
+                };
+                // SAFETY: widget.hwnd is a live SplitPane; NATIVE_GUI_SPLIT_PANE is an integer axis tag cleaned up on WM_DESTROY.
+                unsafe {
+                    let _ = SetPropW(
+                        widget.hwnd,
+                        w!("NATIVE_GUI_SPLIT_PANE"),
+                        Some(HANDLE(axis_flag as *mut core::ffi::c_void)),
+                    );
+                }
+            }
+        }
         self.invalidate_flow_caches(widget_id);
         self.reflow_container_contents(widget_id)?;
 
@@ -21312,6 +21476,76 @@ impl Win32Backend {
         }
     }
 
+    /// Updates a `SplitPane`'s ratio from an interactive pointer drag in
+    /// client coordinates, clamping against both panes' minimum sizes and
+    /// reflowing immediately (issue #127).
+    #[cfg(feature = "widgets-containers")]
+    fn apply_split_pane_drag(
+        &mut self,
+        widget_id: WidgetId,
+        hwnd: HWND,
+        x: i32,
+        y: i32,
+    ) -> GuiResult<()> {
+        let mut rect = RECT::default();
+        // SAFETY: hwnd is a live SplitPane on the UI thread; GetClientRect writes to a local RECT.
+        unsafe {
+            let _ = GetClientRect(hwnd, &mut rect);
+        }
+        let scale = hwnd_layout_scale(hwnd);
+        let padding = logical_to_device(
+            self.container_paddings
+                .get(&widget_id)
+                .copied()
+                .unwrap_or(0)
+                .max(0),
+            scale,
+        );
+        let gap = logical_to_device(
+            self.container_gaps
+                .get(&widget_id)
+                .copied()
+                .unwrap_or(AUTO_LAYOUT_GAP)
+                .max(0),
+            scale,
+        );
+        let direction = self
+            .container_directions
+            .get(&widget_id)
+            .copied()
+            .unwrap_or(ContainerDirection::Horizontal);
+        let horizontal = direction == ContainerDirection::Horizontal;
+        let extent = if horizontal {
+            (rect.right - rect.left - 2 * padding).max(1)
+        } else {
+            (rect.bottom - rect.top - 2 * padding).max(1)
+        };
+        let (first_floor, second_floor) = self
+            .child_order
+            .get(&widget_id)
+            .filter(|children| children.len() == 2)
+            .map(|children| {
+                let floor = |id: WidgetId| {
+                    let min = self.min_sizes.get(&id).copied().unwrap_or((0, 0));
+                    let raw = if horizontal { min.0 } else { min.1 };
+                    raw.max(1)
+                };
+                (floor(children[0]), floor(children[1]))
+            })
+            .unwrap_or((1, 1));
+        let raw_pos = if horizontal { x - padding } else { y - padding } - gap / 2;
+        let first_main = if first_floor.saturating_add(gap).saturating_add(second_floor) > extent {
+            raw_pos.clamp(1, (extent - gap - 1).max(1))
+        } else {
+            raw_pos.clamp(first_floor, (extent - gap - second_floor).max(first_floor))
+        };
+        let ratio = ((first_main.saturating_mul(100) + extent / 2) / extent).clamp(0, 100) as u8;
+        self.split_ratios.insert(widget_id, ratio);
+        self.invalidate_flow_caches(widget_id);
+        self.reflow_children(widget_id)?;
+        Ok(())
+    }
+
     /// Applies the DPI-scaled monospace font (`Consolas`) to one widget and
     /// keeps the GDI handle alive for the widget's lifetime.
     fn apply_monospace_font(&mut self, widget_id: WidgetId, hwnd: HWND) -> GuiResult<()> {
@@ -22372,6 +22606,19 @@ impl Win32Backend {
                     }
                     return Some(UiEvent::Activated { widget_id, index });
                 }
+            }
+
+            if msg.message == WM_BRIDGED_SPLIT_DRAG {
+                #[cfg(feature = "widgets-containers")]
+                if let Some((widget_id, native)) = self.find_widget_by_hwnd(msg.hwnd) {
+                    if native.kind == WidgetKind::SplitPane {
+                        let x = (msg.lParam.0 as u32 & 0xFFFF) as i16 as i32;
+                        let y = ((msg.lParam.0 as u32 >> 16) & 0xFFFF) as i16 as i32;
+                        let _ = self.apply_split_pane_drag(widget_id, msg.hwnd, x, y);
+                        return self.pending_events.pop_front();
+                    }
+                }
+                return None;
             }
 
             if matches!(
@@ -25025,6 +25272,198 @@ fn picker_for_mode(mode: FileChooserMode) -> FilePicker {
         FileChooserMode::OpenFile => FilePicker::OpenFile,
         FileChooserMode::PickFolder => FilePicker::Folder,
         FileChooserMode::SaveFile => FilePicker::SaveFile,
+    }
+}
+
+/// Encodes `FileFilter` entries into Win32's double-NUL-terminated filter string.
+fn build_win32_filter_string(filters: &[native_gui_core::file_dialog::FileFilter]) -> Vec<u16> {
+    if filters.is_empty() {
+        return "All Files (*.*)\0*.*\0\0".encode_utf16().collect();
+    }
+    let mut out = String::new();
+    for filter in filters {
+        let display = filter.patterns.join(", ");
+        let spec = filter.patterns.join(";");
+        out.push_str(&filter.name);
+        if !display.is_empty() {
+            out.push_str(" (");
+            out.push_str(&display);
+            out.push(')');
+        }
+        out.push('\0');
+        out.push_str(&spec);
+        out.push('\0');
+    }
+    out.push('\0');
+    out.encode_utf16().collect()
+}
+
+/// Parses a Win32 `GetOpenFileNameW` output buffer into full paths (handling
+/// both single-file and `OFN_ALLOWMULTISELECT` double-NUL-terminated results).
+fn parse_open_file_buffer(buf: &[u16], multiple: bool) -> Vec<std::path::PathBuf> {
+    if !multiple {
+        let len = buf.iter().position(|&c| c == 0).unwrap_or(0);
+        return if len == 0 {
+            Vec::new()
+        } else {
+            vec![std::path::PathBuf::from(String::from_utf16_lossy(
+                &buf[..len],
+            ))]
+        };
+    }
+    let mut parts: Vec<String> = Vec::new();
+    let mut start = 0;
+    while start < buf.len() {
+        let Some(rel_end) = buf[start..].iter().position(|&c| c == 0) else {
+            break;
+        };
+        if rel_end == 0 {
+            break;
+        }
+        parts.push(String::from_utf16_lossy(&buf[start..start + rel_end]));
+        start += rel_end + 1;
+    }
+    match parts.len() {
+        0 => Vec::new(),
+        1 => vec![std::path::PathBuf::from(&parts[0])],
+        _ => {
+            let dir = std::path::PathBuf::from(&parts[0]);
+            parts[1..].iter().map(|name| dir.join(name)).collect()
+        }
+    }
+}
+
+unsafe fn choose_open_file_dialog(
+    owner_hint: HWND,
+    request: &native_gui_core::file_dialog::FileDialog,
+) -> Vec<std::path::PathBuf> {
+    use windows::Win32::UI::Controls::Dialogs::OFN_ALLOWMULTISELECT;
+    // SAFETY: owner is null or a live HWND; all UTF-16 buffers stay allocated until GetOpenFileNameW returns.
+    unsafe {
+        let owner = top_level_window(owner_hint);
+        let cap = if request.multiple { 65536 } else { 4096 };
+        let mut file_buffer = vec![0u16; cap];
+        let filter = build_win32_filter_string(&request.filters);
+        let title_w = request.title.as_deref().map(to_wide);
+        let folder_w = request
+            .folder
+            .as_ref()
+            .map(|p| to_wide(&p.to_string_lossy()));
+        let mut flags = OFN_EXPLORER | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+        if request.multiple {
+            flags |= OFN_ALLOWMULTISELECT;
+        }
+        let mut open = OPENFILENAMEW {
+            lStructSize: size_of::<OPENFILENAMEW>() as u32,
+            hwndOwner: owner,
+            lpstrFile: PWSTR(file_buffer.as_mut_ptr()),
+            nMaxFile: file_buffer.len() as u32,
+            lpstrFilter: PCWSTR(filter.as_ptr()),
+            lpstrTitle: title_w
+                .as_ref()
+                .map(|w| PCWSTR(w.as_ptr()))
+                .unwrap_or(PCWSTR::null()),
+            lpstrInitialDir: folder_w
+                .as_ref()
+                .map(|w| PCWSTR(w.as_ptr()))
+                .unwrap_or(PCWSTR::null()),
+            Flags: flags,
+            ..Default::default()
+        };
+        if !GetOpenFileNameW(&mut open).as_bool() {
+            return Vec::new();
+        }
+        parse_open_file_buffer(&file_buffer, request.multiple)
+    }
+}
+
+unsafe fn choose_save_file_dialog(
+    owner_hint: HWND,
+    request: &native_gui_core::file_dialog::FileDialog,
+) -> Vec<std::path::PathBuf> {
+    // SAFETY: owner is null or a live HWND; all UTF-16 buffers stay allocated until GetSaveFileNameW returns.
+    unsafe {
+        let owner = top_level_window(owner_hint);
+        let mut file_buffer = vec![0u16; 4096];
+        if let Some(suggested) = request.suggested_name.as_deref() {
+            let wide: Vec<u16> = suggested.encode_utf16().collect();
+            let copy_len = wide.len().min(file_buffer.len() - 1);
+            file_buffer[..copy_len].copy_from_slice(&wide[..copy_len]);
+        }
+        let filter = build_win32_filter_string(&request.filters);
+        let title_w = request.title.as_deref().map(to_wide);
+        let folder_w = request
+            .folder
+            .as_ref()
+            .map(|p| to_wide(&p.to_string_lossy()));
+        let mut save = OPENFILENAMEW {
+            lStructSize: size_of::<OPENFILENAMEW>() as u32,
+            hwndOwner: owner,
+            lpstrFile: PWSTR(file_buffer.as_mut_ptr()),
+            nMaxFile: file_buffer.len() as u32,
+            lpstrFilter: PCWSTR(filter.as_ptr()),
+            lpstrTitle: title_w
+                .as_ref()
+                .map(|w| PCWSTR(w.as_ptr()))
+                .unwrap_or(PCWSTR::null()),
+            lpstrInitialDir: folder_w
+                .as_ref()
+                .map(|w| PCWSTR(w.as_ptr()))
+                .unwrap_or(PCWSTR::null()),
+            Flags: OFN_EXPLORER | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST,
+            ..Default::default()
+        };
+        if !GetSaveFileNameW(&mut save).as_bool() {
+            return Vec::new();
+        }
+        parse_open_file_buffer(&file_buffer, false)
+    }
+}
+
+unsafe fn choose_folder_dialog(
+    owner_hint: HWND,
+    request: &native_gui_core::file_dialog::FileDialog,
+) -> Vec<std::path::PathBuf> {
+    // SAFETY: owner is null or a live HWND; title and display_name buffers stay allocated until SHBrowseForFolderW returns.
+    unsafe {
+        use crate::lazy_dll::{OleInitialize, SHBrowseForFolderW, SHGetPathFromIDListW};
+        use windows::Win32::System::Com::CoTaskMemFree;
+        use windows::Win32::UI::Shell::{BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS, BROWSEINFOW};
+
+        let owner = top_level_window(owner_hint);
+        let com_initialized = OleInitialize(None).is_ok();
+        let title = to_wide(request.title.as_deref().unwrap_or("Select Folder"));
+        let mut display_name = vec![0u16; 260];
+        let browse = BROWSEINFOW {
+            hwndOwner: owner,
+            pszDisplayName: PWSTR(display_name.as_mut_ptr()),
+            lpszTitle: PCWSTR(title.as_ptr()),
+            ulFlags: BIF_RETURNONLYFSDIRS
+                | if com_initialized {
+                    BIF_NEWDIALOGSTYLE
+                } else {
+                    0
+                },
+            ..Default::default()
+        };
+        let pidl = SHBrowseForFolderW(&browse);
+        if pidl.is_null() {
+            return Vec::new();
+        }
+        let mut path = [0u16; 260];
+        let ok = SHGetPathFromIDListW(pidl, &mut path).as_bool();
+        CoTaskMemFree(Some(pidl as *const core::ffi::c_void));
+        if !ok {
+            return Vec::new();
+        }
+        let len = path.iter().position(|&value| value == 0).unwrap_or(0);
+        if len == 0 {
+            Vec::new()
+        } else {
+            vec![std::path::PathBuf::from(String::from_utf16_lossy(
+                &path[..len],
+            ))]
+        }
     }
 }
 
@@ -42184,5 +42623,179 @@ mod tests {
         }
 
         ui.remove(window).ok();
+    }
+
+    #[test]
+    fn issue_126_exit_sizemove_reposts_bridged_resize() {
+        const WM_ENTERSIZEMOVE: u32 = 0x0231;
+        const WM_EXITSIZEMOVE: u32 = 0x0232;
+        const WM_SIZE: u32 = 0x0005;
+
+        let mut ui = Ui::new(Win32Backend::new("Issue126Test").expect("backend"));
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 126"))
+            .expect("window");
+        ui.set_size(window, 480, 320).expect("size");
+        let hwnd = ui.backend().widgets.get(&window).expect("hwnd").hwnd;
+
+        // SAFETY: hwnd is a live top-level window on the UI thread.
+        unsafe {
+            // Drain any creation messages.
+            let mut msg = MSG::default();
+            while PeekMessageW(&mut msg, Some(hwnd), 0, 0, PM_REMOVE).as_bool() {}
+
+            // Simulate modal sizing loop: WM_ENTERSIZEMOVE -> WM_SIZE -> WM_EXITSIZEMOVE.
+            SendMessageW(hwnd, WM_ENTERSIZEMOVE, None, None);
+            let lparam = LPARAM((480 | (320 << 16)) as isize);
+            SendMessageW(hwnd, WM_SIZE, Some(WPARAM(0)), Some(lparam));
+            // Drop any WM_BRIDGED_RESIZE as the modal loop does.
+            while PeekMessageW(
+                &mut msg,
+                Some(hwnd),
+                WM_BRIDGED_RESIZE,
+                WM_BRIDGED_RESIZE,
+                PM_REMOVE,
+            )
+            .as_bool()
+            {}
+            SendMessageW(hwnd, WM_EXITSIZEMOVE, None, None);
+
+            // WM_EXITSIZEMOVE must have re-posted WM_BRIDGED_RESIZE.
+            let found = PeekMessageW(
+                &mut msg,
+                Some(hwnd),
+                WM_BRIDGED_RESIZE,
+                WM_BRIDGED_RESIZE,
+                PM_REMOVE,
+            )
+            .as_bool();
+            assert!(found, "WM_EXITSIZEMOVE must re-post WM_BRIDGED_RESIZE");
+
+            // A pure move (no WM_SIZE inside modal loop) must NOT post WM_BRIDGED_RESIZE.
+            SendMessageW(hwnd, WM_ENTERSIZEMOVE, None, None);
+            SendMessageW(hwnd, WM_EXITSIZEMOVE, None, None);
+            let spurious = PeekMessageW(
+                &mut msg,
+                Some(hwnd),
+                WM_BRIDGED_RESIZE,
+                WM_BRIDGED_RESIZE,
+                PM_REMOVE,
+            )
+            .as_bool();
+            assert!(
+                !spurious,
+                "pure move without WM_SIZE must not post WM_BRIDGED_RESIZE"
+            );
+        }
+
+        ui.remove(window).ok();
+    }
+
+    #[cfg(feature = "widgets-containers")]
+    #[test]
+    fn issue_127_split_pane_drag_updates_ratio_clamps_and_emits_event() {
+        let mut ui = Ui::new(Win32Backend::new("Issue127Test").expect("backend"));
+        let window = ui
+            .create(WidgetKind::Window, Some("Issue 127"))
+            .expect("window");
+        ui.set_size(window, 640, 360).expect("size");
+        let split = ui
+            .create_with(WidgetKind::SplitPane, |s| {
+                s.split_ratio = Some(65);
+            })
+            .expect("split");
+        ui.set_container_direction(split, ContainerDirection::Horizontal)
+            .expect("dir");
+        let left = ui.create(WidgetKind::Container, None).expect("left");
+        ui.set_min_size(left, 120, 120).expect("left min");
+        let right = ui.create(WidgetKind::Container, None).expect("right");
+        ui.set_min_size(right, 120, 120).expect("right min");
+        ui.attach(split, left).expect("attach left");
+        ui.attach(split, right).expect("attach right");
+        ui.attach(window, split).expect("attach split");
+        ui.set_layout_root(window).expect("layout root");
+        ui.compute_layout(window, 640.0, 360.0).expect("layout");
+
+        let split_hwnd = ui.backend().widgets.get(&split).expect("split hwnd").hwnd;
+        let _ = ui
+            .backend_mut()
+            .apply_split_pane_drag(split, split_hwnd, 296, 180);
+        let ratio = *ui.backend().split_ratios.get(&split).expect("ratio");
+        assert!(
+            (44..=48).contains(&ratio),
+            "drag to x=296 in 640px SplitPane should update ratio near 46%, got {ratio}"
+        );
+
+        // Clamp against left min_size (120px).
+        let _ = ui
+            .backend_mut()
+            .apply_split_pane_drag(split, split_hwnd, 10, 180);
+        let clamped_left = *ui.backend().split_ratios.get(&split).expect("ratio");
+        assert!(
+            clamped_left >= 18,
+            "drag past left min_size must clamp ratio >= 18%, got {clamped_left}"
+        );
+
+        // Verify SplitPaneMoved was emitted.
+        let mut saw_moved = false;
+        while let Some(ev) = ui.backend_mut().pending_events.pop_front() {
+            if matches!(ev, UiEvent::SplitPaneMoved { widget_id, .. } if widget_id == split) {
+                saw_moved = true;
+            }
+        }
+        assert!(saw_moved, "SplitPane drag must emit UiEvent::SplitPaneMoved");
+
+        ui.remove(window).ok();
+    }
+
+    #[test]
+    fn issue_128_file_dialog_filter_and_buffer_parsing() {
+        use native_gui_core::file_dialog::{FileDialog, FileFilter};
+
+        let empty_filter = build_win32_filter_string(&[]);
+        assert_eq!(
+            String::from_utf16_lossy(&empty_filter),
+            "All Files (*.*)\0*.*\0\0"
+        );
+
+        let filters = vec![
+            FileFilter {
+                name: "JSON".to_owned(),
+                patterns: vec!["*.json".to_owned()],
+            },
+            FileFilter {
+                name: "Images".to_owned(),
+                patterns: vec!["*.png".to_owned(), "*.jpg".to_owned()],
+            },
+        ];
+        let encoded = build_win32_filter_string(&filters);
+        assert_eq!(
+            String::from_utf16_lossy(&encoded),
+            "JSON (*.json)\0*.json\0Images (*.png, *.jpg)\0*.png;*.jpg\0\0"
+        );
+
+        let single: Vec<u16> = "C:\\tmp\\foo.txt\0\0".encode_utf16().collect();
+        assert_eq!(
+            parse_open_file_buffer(&single, false),
+            vec![std::path::PathBuf::from("C:\\tmp\\foo.txt")]
+        );
+        assert_eq!(
+            parse_open_file_buffer(&single, true),
+            vec![std::path::PathBuf::from("C:\\tmp\\foo.txt")]
+        );
+
+        let multi: Vec<u16> = "C:\\tmp\0a.txt\0b.txt\0\0".encode_utf16().collect();
+        assert_eq!(
+            parse_open_file_buffer(&multi, true),
+            vec![
+                std::path::PathBuf::from("C:\\tmp\\a.txt"),
+                std::path::PathBuf::from("C:\\tmp\\b.txt"),
+            ]
+        );
+
+        // Invalid request (embedded NUL) must be rejected before opening a dialog.
+        let mut backend = Win32Backend::new("Issue128Test").expect("backend");
+        let bad = FileDialog::open().title("bad\0title");
+        assert!(backend.show_file_dialog(1, &bad).is_err());
     }
 }
