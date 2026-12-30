@@ -1793,36 +1793,12 @@ fn push_bridged_event(event: UiEvent) {
     BRIDGED_EVENTS.with(|queue| queue.borrow_mut().push_back(event));
 }
 
-fn link_action_event(
-    widget_id: u64,
-    open_url: impl FnOnce(&str) -> Result<(), String>,
-) -> Option<UiEvent> {
+fn link_action_event(widget_id: u64) -> Option<UiEvent> {
     let url = LINK_URLS.with(|urls| urls.borrow().get(&widget_id).cloned())?;
-    if let Err(error) = open_url(&url) {
-        eprintln!("Cocoa LinkLabel could not open {url:?}: {error}");
-    }
     Some(UiEvent::LinkActivated {
         widget_id: WidgetId(widget_id),
         url,
     })
-}
-
-fn open_link_url(url: &str) -> Result<(), String> {
-    // SAFETY: AppKit calls this on its main thread, ownership is balanced, and selectors match their ABI.
-    unsafe {
-        let url_string = make_nsstring(url);
-        let native_url: id = msg_send![class!(NSURL), URLWithString: url_string];
-        release_object(url_string);
-        if native_url == nil {
-            return Err("NSURL rejected the destination".to_owned());
-        }
-        let workspace: id = msg_send![class!(NSWorkspace), sharedWorkspace];
-        let opened: Bool = msg_send![workspace, openURL: native_url];
-        if opened == NO {
-            return Err("NSWorkspace did not open the destination".to_owned());
-        }
-        Ok(())
-    }
 }
 
 fn drain_bridged_events() -> Vec<UiEvent> {
@@ -1880,7 +1856,9 @@ unsafe extern "C-unwind" fn handle_action(this: id, _cmd: Sel, sender: id) {
             ACTION_KIND_TRAY_CLICK => UiEvent::Clicked {
                 widget_id: WidgetId(first),
             },
-            ACTION_KIND_LINK => match link_action_event(first, open_link_url) {
+            // Issue #121: Emit `LinkActivated` only; `Ui::dispatch_event` owns
+            // opt-in `link_auto_open` and `validate_external_url`.
+            ACTION_KIND_LINK => match link_action_event(first) {
                 Some(event) => event,
                 None => return,
             },
@@ -3299,6 +3277,131 @@ unsafe fn run_save_panel() -> Option<String> {
         let _: () = msg_send![panel, release];
         selected
     }
+}
+
+/// Extracts lowercase file extensions from `FileDialog` filter glob patterns.
+/// Returns `None` when no filters are supplied or when any filter requests an
+/// unrestricted wildcard (`*` or `*.*`), matching desktop file-picker UX (#128).
+fn file_dialog_extensions(
+    filters: &[native_gui_core::file_dialog::FileFilter],
+) -> Option<Vec<String>> {
+    if filters.is_empty() {
+        return None;
+    }
+    let mut extensions = Vec::new();
+    for filter in filters {
+        for pattern in &filter.patterns {
+            let trimmed = pattern.trim();
+            if trimmed == "*" || trimmed == "*.*" {
+                return None;
+            }
+            let ext = trimmed
+                .strip_prefix("*.")
+                .or_else(|| trimmed.strip_prefix('.'))
+                .unwrap_or(trimmed);
+            if !ext.is_empty() && !ext.contains('*') && !ext.contains('?') {
+                let lower = ext.to_ascii_lowercase();
+                if !extensions.contains(&lower) {
+                    extensions.push(lower);
+                }
+            }
+        }
+    }
+    (!extensions.is_empty()).then_some(extensions)
+}
+
+/// Applies `FileDialog` metadata (title, suggested name, starting folder,
+/// extension filters, and open-panel mode/multi-select) to an `NSSavePanel`
+/// or `NSOpenPanel` (#128).
+unsafe fn configure_file_dialog_panel(
+    panel: id,
+    request: &native_gui_core::file_dialog::FileDialog,
+) {
+    // SAFETY: Caller keeps AppKit work on the main thread with a live NSSavePanel/NSOpenPanel.
+    unsafe {
+        if let Some(title) = &request.title {
+            let ns_title = make_nsstring(title);
+            let _: () = msg_send![panel, setTitle: ns_title];
+            release_object(ns_title);
+        }
+        if request.mode == FileChooserMode::SaveFile {
+            if let Some(suggested) = &request.suggested_name {
+                let ns_name = make_nsstring(suggested);
+                let _: () = msg_send![panel, setNameFieldStringValue: ns_name];
+                release_object(ns_name);
+            }
+        }
+        if let Some(folder) = &request.folder {
+            let folder_str = folder.to_string_lossy();
+            let ns_folder = make_nsstring(&folder_str);
+            let dir_url: id = msg_send![
+                class!(NSURL),
+                fileURLWithPath: ns_folder,
+                isDirectory: YES
+            ];
+            release_object(ns_folder);
+            if dir_url != nil {
+                let _: () = msg_send![panel, setDirectoryURL: dir_url];
+            }
+        }
+        if request.mode != FileChooserMode::SaveFile {
+            let (choose_files, choose_directories) = match request.mode {
+                FileChooserMode::OpenFile => (YES, NO),
+                FileChooserMode::PickFolder | FileChooserMode::SaveFile => (NO, YES),
+            };
+            let _: () = msg_send![panel, setCanChooseFiles: choose_files];
+            let _: () = msg_send![panel, setCanChooseDirectories: choose_directories];
+            let _: () = msg_send![
+                panel,
+                setAllowsMultipleSelection: if request.multiple { YES } else { NO }
+            ];
+        }
+        if request.mode != FileChooserMode::PickFolder {
+            if let Some(exts) = file_dialog_extensions(&request.filters) {
+                let array: id = msg_send![class!(NSMutableArray), array];
+                if array != nil {
+                    for ext in exts {
+                        let ns_ext = make_nsstring(&ext);
+                        let _: () = msg_send![array, addObject: ns_ext];
+                        release_object(ns_ext);
+                    }
+                    let _: () = msg_send![panel, setAllowedFileTypes: array];
+                }
+            }
+        }
+    }
+}
+
+/// Collects selected filesystem paths from a completed `NSSavePanel`/`NSOpenPanel`.
+unsafe fn collect_panel_paths(panel: id, multiple: bool, is_open_panel: bool) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    // SAFETY: Caller keeps AppKit work on the main thread with a live panel after runModal returned OK.
+    unsafe {
+        if multiple && is_open_panel {
+            let urls: id = msg_send![panel, URLs];
+            if urls != nil {
+                let count: u64 = msg_send![urls, count];
+                for index in 0..count {
+                    let url: id = msg_send![urls, objectAtIndex: index];
+                    if url != nil {
+                        let path: id = msg_send![url, path];
+                        if path != nil {
+                            paths.push(PathBuf::from(nsstring_to_string(path)));
+                        }
+                    }
+                }
+            }
+        } else {
+            let url: id = msg_send![panel, URL];
+            if url != nil {
+                let path: id = msg_send![url, path];
+                if path != nil {
+                    paths.push(PathBuf::from(nsstring_to_string(path)));
+                }
+            }
+        }
+    }
+    paths
 }
 
 /// Runs an `NSOpenPanel` for the widget's mode; returns the chosen
@@ -9179,6 +9282,129 @@ impl MacosBackend {
         }
     }
 
+    /// Whether a `TextInput` widget is currently backed by `NSSecureTextField` (#117).
+    #[doc(hidden)]
+    pub fn native_text_input_is_secure(&self, widget_id: WidgetId) -> Option<bool> {
+        let entry = self.widgets.get(&widget_id)?;
+        #[cfg(feature = "widgets-text")]
+        if entry.kind == WidgetKind::TextInput && entry.view != nil {
+            // SAFETY: AppKit stays on the main thread; `entry.view` is a live `NSTextField` subclass.
+            let is_secure: BOOL = unsafe {
+                msg_send![entry.view, isKindOfClass: class!(NSSecureTextField)]
+            };
+            return Some(is_secure == YES);
+        }
+        None
+    }
+
+    /// Reads back `(is_secure, string_value, placeholder, is_enabled, has_delegate, has_superview)`
+    /// for a `TextInput` widget (#117 verification hook).
+    #[doc(hidden)]
+    pub fn native_text_input_snapshot(
+        &self,
+        widget_id: WidgetId,
+    ) -> Option<(bool, String, String, bool, bool, bool)> {
+        let entry = self.widgets.get(&widget_id)?;
+        #[cfg(feature = "widgets-text")]
+        if entry.kind == WidgetKind::TextInput && entry.view != nil {
+            // SAFETY: AppKit stays on the main thread; `entry.view` is a live `NSTextField` subclass.
+            return Some(unsafe {
+                let is_secure: BOOL =
+                    msg_send![entry.view, isKindOfClass: class!(NSSecureTextField)];
+                let text_obj: id = msg_send![entry.view, stringValue];
+                let ph_obj: id = msg_send![entry.view, placeholderString];
+                let enabled: BOOL = msg_send![entry.view, isEnabled];
+                let delegate: id = msg_send![entry.view, delegate];
+                let superview: id = msg_send![entry.view, superview];
+                (
+                    is_secure == YES,
+                    nsstring_to_string(text_obj),
+                    nsstring_to_string(ph_obj),
+                    enabled == YES,
+                    delegate != nil,
+                    superview != nil,
+                )
+            });
+        }
+        None
+    }
+
+    /// Configures an `NSOpenPanel`/`NSSavePanel` using `request` without running
+    /// `runModal`, returning `(title, name_field, dir_path, can_files, can_dirs, multi, allowed_count)`
+    /// for main-thread verification (#128).
+    #[doc(hidden)]
+    pub fn native_file_dialog_panel_config(
+        &self,
+        request: &native_gui_core::file_dialog::FileDialog,
+    ) -> Option<(String, String, String, bool, bool, bool, u64)> {
+        let is_open_panel = request.mode != FileChooserMode::SaveFile;
+        // SAFETY: AppKit stays on the main thread; panel allocation, configuration, readback, and release follow Cocoa ownership and ABI rules.
+        unsafe {
+            let panel: id = if is_open_panel {
+                let alloc: id = msg_send![class!(NSOpenPanel), alloc];
+                msg_send![alloc, init]
+            } else {
+                let alloc: id = msg_send![class!(NSSavePanel), alloc];
+                msg_send![alloc, init]
+            };
+            if panel == nil {
+                return None;
+            }
+            configure_file_dialog_panel(panel, request);
+            let title: id = msg_send![panel, title];
+            let name_field: id = msg_send![panel, nameFieldStringValue];
+            let dir_url: id = msg_send![panel, directoryURL];
+            let dir_path = if dir_url != nil {
+                let p: id = msg_send![dir_url, path];
+                nsstring_to_string(p)
+            } else {
+                String::new()
+            };
+            let (can_files, can_dirs, multi) = if is_open_panel {
+                let cf: BOOL = msg_send![panel, canChooseFiles];
+                let cd: BOOL = msg_send![panel, canChooseDirectories];
+                let m: BOOL = msg_send![panel, allowsMultipleSelection];
+                (cf == YES, cd == YES, m == YES)
+            } else {
+                (false, false, false)
+            };
+            let allowed: id = msg_send![panel, allowedFileTypes];
+            let allowed_count: u64 = if allowed != nil {
+                msg_send![allowed, count]
+            } else {
+                0
+            };
+            let result = (
+                nsstring_to_string(title),
+                nsstring_to_string(name_field),
+                dir_path,
+                can_files,
+                can_dirs,
+                multi,
+                allowed_count,
+            );
+            let _: () = msg_send![panel, release];
+            Some(result)
+        }
+    }
+
+    /// Returns a window's AppKit screen frame `(x, y, width, height)` in points (#119).
+    #[doc(hidden)]
+    pub fn native_window_frame(&self, widget_id: WidgetId) -> Option<(f64, f64, f64, f64)> {
+        let entry = self.widgets.get(&widget_id)?;
+        if entry.kind != WidgetKind::Window || entry.view == nil {
+            return None;
+        }
+        // SAFETY: AppKit stays on the main thread; `entry.view` is a live `NSWindow`.
+        let rect: NSRect = unsafe { msg_send![entry.view, frame] };
+        Some((
+            rect.origin.x,
+            rect.origin.y,
+            rect.size.width,
+            rect.size.height,
+        ))
+    }
+
     /// Whether a `LinkLabel`'s native title carries the link presentation
     /// (system link color + underline). A verification hook for native
     /// contract tests; `None` for other widgets.
@@ -10310,13 +10536,30 @@ impl MacosBackend {
             WidgetKind::Button => {
                 // A push button is as wide as its title plus the bezel, like
                 // the Win32 and GTK buttons, with a small floor so one-word
-                // buttons ("OK", "Exit") keep a clickable size. The old
-                // 100 pt floor made short buttons eat row space, so a row of
-                // buttons overflowed and AppKit truncated the long titles.
+                // buttons ("OK", "Exit") keep a clickable size. Icon-only and
+                // empty buttons stay compact instead of inflating to the
+                // labeled-button floor (#116).
                 // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
-                let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
+                let (fitting, has_title, has_image) = unsafe {
+                    let fitting: NSSize = msg_send![entry.view, fittingSize];
+                    let title: id = msg_send![entry.view, title];
+                    let title_len: u64 = if title != nil {
+                        msg_send![title, length]
+                    } else {
+                        0
+                    };
+                    let image: id = msg_send![entry.view, image];
+                    (fitting, title_len > 0, image != nil)
+                };
+                let min_w = if has_title {
+                    BUTTON_MIN_WIDTH
+                } else if has_image {
+                    32
+                } else {
+                    24
+                };
                 (
-                    BUTTON_MIN_WIDTH.max(fitting.width.ceil() as i32),
+                    min_w.max(fitting.width.ceil() as i32),
                     default_h.max(fitting.height.ceil() as i32),
                 )
             }
@@ -10336,10 +10579,12 @@ impl MacosBackend {
             }
             #[cfg(feature = "widgets-choice")]
             WidgetKind::Checkbox | WidgetKind::RadioButton => {
+                // Fitting width only: a 140 pt floor made short checkboxes and
+                // radios ("Grid", "Snap", "A", "B") eat row space (#111).
                 // SAFETY: AppKit stays on the main thread; receivers and borrows are live, selector ABIs match, and pointer/ownership contracts are upheld.
                 let fitting: NSSize = unsafe { msg_send![entry.view, fittingSize] };
                 (
-                    default_w.max(fitting.width.ceil() as i32),
+                    (fitting.width.ceil() as i32).max(1),
                     default_h.max(fitting.height.ceil() as i32),
                 )
             }
@@ -12217,7 +12462,12 @@ unsafe fn create_native_view(spec: &WidgetSpec, frame: Frame) -> GuiResult<id> {
             }
             #[cfg(feature = "widgets-text")]
             WidgetKind::TextInput => {
-                let uninit: id = msg_send![class!(NSTextField), alloc];
+                let cls = if spec.password_mode {
+                    class!(NSSecureTextField)
+                } else {
+                    class!(NSTextField)
+                };
+                let uninit: id = msg_send![cls, alloc];
                 let input: id = msg_send![uninit, initWithFrame: rect];
                 let _: () = msg_send![input, setUsesSingleLineMode: YES];
                 let cell: id = msg_send![input, cell];
@@ -14513,6 +14763,167 @@ impl Backend for MacosBackend {
                 let value = make_nsstring(text);
                 let _: () = msg_send![view, setPlaceholderString: value];
                 release_object(value);
+            }
+            Ok(())
+        }
+    }
+
+    fn set_password_mode(&mut self, widget_id: WidgetId, enabled: bool) -> GuiResult<()> {
+        let (kind, old_view) = {
+            let entry = self.native(widget_id)?;
+            (entry.kind, entry.view)
+        };
+        ensure_property(kind, WidgetProperty::PasswordMode)?;
+        #[cfg(not(feature = "widgets-text"))]
+        {
+            let _ = (old_view, enabled);
+            return Err(GuiError::UnsupportedWidget("set_password_mode"));
+        }
+        #[cfg(feature = "widgets-text")]
+        {
+            let new_view: id = {
+                // SAFETY: AppKit stays on the main thread; `old_view` is a live `NSTextField` (or `NSSecureTextField`), copied getters stay valid until release, and the new view replaces it cleanly.
+                unsafe {
+                let is_secure: BOOL = msg_send![old_view, isKindOfClass: class!(NSSecureTextField)];
+                if (is_secure == YES) == enabled {
+                    return Ok(());
+                }
+                let frame: NSRect = msg_send![old_view, frame];
+                let target_cls = if enabled {
+                    class!(NSSecureTextField)
+                } else {
+                    class!(NSTextField)
+                };
+                let uninit: id = msg_send![target_cls, alloc];
+                let new_view: id = msg_send![uninit, initWithFrame: frame];
+                if new_view == nil {
+                    return Err(GuiError::Backend(
+                        "macOS backend: failed to allocate text field for password mode".to_owned(),
+                    ));
+                }
+                let _: () = msg_send![new_view, setUsesSingleLineMode: YES];
+                let cell: id = msg_send![new_view, cell];
+                if cell != nil {
+                    let _: () = msg_send![cell, setWraps: NO];
+                    let _: () = msg_send![cell, setScrollable: YES];
+                }
+
+                let string_value: id = msg_send![old_view, stringValue];
+                if string_value != nil {
+                    let _: () = msg_send![new_view, setStringValue: string_value];
+                }
+                let placeholder_attr: id = msg_send![old_view, placeholderAttributedString];
+                if placeholder_attr != nil {
+                    let _: () = msg_send![
+                        new_view,
+                        setPlaceholderAttributedString: placeholder_attr
+                    ];
+                } else {
+                    let placeholder_str: id = msg_send![old_view, placeholderString];
+                    if placeholder_str != nil {
+                        let _: () = msg_send![new_view, setPlaceholderString: placeholder_str];
+                    }
+                }
+                let font: id = msg_send![old_view, font];
+                if font != nil {
+                    let _: () = msg_send![new_view, setFont: font];
+                }
+                let is_enabled: BOOL = msg_send![old_view, isEnabled];
+                let _: () = msg_send![new_view, setEnabled: is_enabled];
+                let is_editable: BOOL = msg_send![old_view, isEditable];
+                let _: () = msg_send![new_view, setEditable: is_editable];
+                let is_selectable: BOOL = msg_send![old_view, isSelectable];
+                let _: () = msg_send![new_view, setSelectable: is_selectable];
+                let is_hidden: BOOL = msg_send![old_view, isHidden];
+                let _: () = msg_send![new_view, setHidden: is_hidden];
+                let tooltip: id = msg_send![old_view, toolTip];
+                if tooltip != nil {
+                    let _: () = msg_send![new_view, setToolTip: tooltip];
+                }
+                let a11y_label: id = msg_send![old_view, accessibilityLabel];
+                if a11y_label != nil {
+                    let _: () = msg_send![new_view, setAccessibilityLabel: a11y_label];
+                }
+                let a11y_help: id = msg_send![old_view, accessibilityHelp];
+                if a11y_help != nil {
+                    let _: () = msg_send![new_view, setAccessibilityHelp: a11y_help];
+                }
+                let autoresizing: u64 = msg_send![old_view, autoresizingMask];
+                let _: () = msg_send![new_view, setAutoresizingMask: autoresizing];
+                let draws_bg: BOOL = msg_send![old_view, drawsBackground];
+                let _: () = msg_send![new_view, setDrawsBackground: draws_bg];
+                let bg_color: id = msg_send![old_view, backgroundColor];
+                if bg_color != nil {
+                    let _: () = msg_send![new_view, setBackgroundColor: bg_color];
+                }
+                let text_color: id = msg_send![old_view, textColor];
+                if text_color != nil {
+                    let _: () = msg_send![new_view, setTextColor: text_color];
+                }
+                let wants_layer: BOOL = msg_send![old_view, wantsLayer];
+                if wants_layer == YES {
+                    let old_layer: id = msg_send![old_view, layer];
+                    let _: () = msg_send![new_view, setWantsLayer: YES];
+                    if old_layer != nil {
+                        let new_layer: id = msg_send![new_view, layer];
+                        if new_layer != nil {
+                            let layer_bg: *mut std::ffi::c_void =
+                                msg_send![old_layer, backgroundColor];
+                            let _: () = msg_send![new_layer, setBackgroundColor: layer_bg];
+                        }
+                    }
+                }
+
+                let window: id = msg_send![old_view, window];
+                let was_focused = if window != nil {
+                    let first: id = msg_send![window, firstResponder];
+                    let editor: id = msg_send![old_view, currentEditor];
+                    first != nil && (first == old_view || (editor != nil && first == editor))
+                } else {
+                    false
+                };
+
+                let delegate: id = msg_send![old_view, delegate];
+                if delegate != nil {
+                    let _: () = msg_send![old_view, setDelegate: nil];
+                    let _: () = msg_send![new_view, setDelegate: delegate];
+                }
+
+                let superview: id = msg_send![old_view, superview];
+                if superview != nil {
+                    let _: () = msg_send![
+                        superview,
+                        addSubview: new_view,
+                        positioned: 1i64,
+                        relativeTo: old_view
+                    ];
+                    let _: () = msg_send![old_view, removeFromSuperview];
+                }
+
+                if was_focused && window != nil {
+                    without_focus_bridge_echo(|| {
+                        let _: BOOL = msg_send![window, makeFirstResponder: new_view];
+                    });
+                }
+
+                release_object(old_view);
+                new_view
+                }
+            };
+            FILE_DROP_VIEWS.with(|map| {
+                let mut map = map.borrow_mut();
+                if let Some(id) = map.remove(&(old_view as usize)) {
+                    map.insert(new_view as usize, id);
+                }
+            });
+            NATIVE_DRAG_TARGET_VIEWS.with(|map| {
+                let mut map = map.borrow_mut();
+                if let Some(id) = map.remove(&(old_view as usize)) {
+                    map.insert(new_view as usize, id);
+                }
+            });
+            if let Some(entry) = self.widgets.get_mut(&widget_id) {
+                entry.view = new_view;
             }
             Ok(())
         }
@@ -17519,6 +17930,78 @@ impl Backend for MacosBackend {
         self.window_capabilities()
     }
 
+    fn show_file_dialog(
+        &mut self,
+        token: u64,
+        request: &native_gui_core::file_dialog::FileDialog,
+    ) -> GuiResult<()> {
+        request.validate()?;
+        let is_open_panel = request.mode != FileChooserMode::SaveFile;
+        // SAFETY: AppKit stays on the main thread; panel allocation, configuration, runModal, path extraction, and release follow Cocoa ownership and ABI rules.
+        let paths = unsafe {
+            let panel: id = if is_open_panel {
+                let alloc: id = msg_send![class!(NSOpenPanel), alloc];
+                msg_send![alloc, init]
+            } else {
+                let alloc: id = msg_send![class!(NSSavePanel), alloc];
+                msg_send![alloc, init]
+            };
+            if panel == nil {
+                return Err(GuiError::Backend(
+                    "macOS backend: failed to allocate file dialog panel".to_owned(),
+                ));
+            }
+            configure_file_dialog_panel(panel, request);
+            let response: i64 = msg_send![panel, runModal];
+            let paths = if response == NS_MODAL_RESPONSE_OK {
+                collect_panel_paths(panel, request.multiple, is_open_panel)
+            } else {
+                Vec::new()
+            };
+            let _: () = msg_send![panel, release];
+            paths
+        };
+        push_bridged_event(UiEvent::FileDialogResponse { token, paths });
+        Ok(())
+    }
+
+    fn center_window_on(&mut self, window: WidgetId, owner: WidgetId) -> GuiResult<()> {
+        let (win_kind, win_view) = {
+            let entry = self.native(window)?;
+            (entry.kind, entry.view)
+        };
+        let (owner_kind, owner_view) = {
+            let entry = self.native(owner)?;
+            (entry.kind, entry.view)
+        };
+        if win_kind != WidgetKind::Window || owner_kind != WidgetKind::Window {
+            return Err(GuiError::UnsupportedWidget("center_window_on"));
+        }
+        // SAFETY: AppKit stays on the main thread; both views are live `NSWindow` instances and screen geometry queries return value types.
+        unsafe {
+            let win_frame: NSRect = msg_send![win_view, frame];
+            let owner_frame: NSRect = msg_send![owner_view, frame];
+            let mut x = owner_frame.origin.x + (owner_frame.size.width - win_frame.size.width) / 2.0;
+            let mut y =
+                owner_frame.origin.y + (owner_frame.size.height - win_frame.size.height) / 2.0;
+
+            let mut screen: id = msg_send![owner_view, screen];
+            if screen == nil {
+                screen = msg_send![class!(NSScreen), mainScreen];
+            }
+            if screen != nil {
+                let vis: NSRect = msg_send![screen, visibleFrame];
+                let max_x = (vis.origin.x + vis.size.width - win_frame.size.width).max(vis.origin.x);
+                let max_y =
+                    (vis.origin.y + vis.size.height - win_frame.size.height).max(vis.origin.y);
+                x = x.clamp(vis.origin.x, max_x);
+                y = y.clamp(vis.origin.y, max_y);
+            }
+            let _: () = msg_send![win_view, setFrameOrigin: NSPoint::new(x, y)];
+        }
+        Ok(())
+    }
+
     fn set_window_options(
         &mut self,
         widget_id: WidgetId,
@@ -18928,20 +19411,15 @@ mod tests {
         }
     }
 
-    /// The link bridge opens its registered destination and reports
-    /// `LinkActivated`, without opening anything when no URL is registered.
+    /// The link bridge reports `LinkActivated` without bypassing core's opt-in
+    /// `link_auto_open` / `validate_external_url` policy (#121).
     #[test]
     fn link_action_opens_and_reports_the_registered_url() {
         LINK_URLS.with(|urls| {
             urls.borrow_mut()
                 .insert(11, "https://example.com/native".to_owned());
         });
-        let mut opened_url = None;
-        let event = link_action_event(11, |url| {
-            opened_url = Some(url.to_owned());
-            Ok(())
-        });
-        assert_eq!(opened_url.as_deref(), Some("https://example.com/native"));
+        let event = link_action_event(11);
         assert_eq!(
             event,
             Some(UiEvent::LinkActivated {
@@ -18953,7 +19431,7 @@ mod tests {
             urls.borrow_mut().remove(&11);
         });
         assert!(
-            link_action_event(12, |_| panic!("unregistered link must not be opened")).is_none(),
+            link_action_event(12).is_none(),
             "an unregistered link must not report an activation"
         );
     }
@@ -22155,5 +22633,50 @@ mod tests {
         backend
             .remove(widget_id)
             .expect("combo box should be removed");
+    }
+
+    /// Issue #128: Verify `FileDialog` extension parsing without touching AppKit.
+    #[test]
+    fn issue_128_cocoa_file_dialog_extensions_parses_globs_and_wildcards() {
+        use native_gui_core::file_dialog::FileFilter;
+
+        assert_eq!(file_dialog_extensions(&[]), None);
+        assert_eq!(
+            file_dialog_extensions(&[FileFilter {
+                name: "Data".to_owned(),
+                patterns: vec!["*.JSON".to_owned(), ".toml".to_owned(), "json".to_owned()],
+            }]),
+            Some(vec!["json".to_owned(), "toml".to_owned()])
+        );
+        assert_eq!(
+            file_dialog_extensions(&[
+                FileFilter {
+                    name: "JSON".to_owned(),
+                    patterns: vec!["*.json".to_owned()],
+                },
+                FileFilter {
+                    name: "All".to_owned(),
+                    patterns: vec!["*".to_owned()],
+                },
+            ]),
+            None
+        );
+        assert_eq!(
+            file_dialog_extensions(&[FileFilter {
+                name: "All".to_owned(),
+                patterns: vec!["*.*".to_owned()],
+            }]),
+            None
+        );
+    }
+
+    /// Issue #121: Core URL validation rejects unsafe schemes and flags.
+    #[test]
+    fn issue_121_cocoa_external_url_validation() {
+        assert!(native_gui_core::validate_external_url("https://example.com").is_ok());
+        assert!(native_gui_core::validate_external_url("http://localhost:8080").is_ok());
+        assert!(native_gui_core::validate_external_url("file:///etc/passwd").is_err());
+        assert!(native_gui_core::validate_external_url("javascript:alert(1)").is_err());
+        assert!(native_gui_core::validate_external_url("-flag").is_err());
     }
 }

@@ -160,6 +160,7 @@ fn run_contract_suite() {
     cocoa_metal_canvas_opt_in_focus_contract_b1795(&mut ui);
     cocoa_pointer_scroll_contract_b1794(&mut ui);
     cocoa_wrap_scroll_and_label_parity_contract_b1793(&mut ui);
+    cocoa_open_issues_parity_contract(&mut ui);
     #[cfg(feature = "e2e")]
     cocoa_interactive_event_loop_and_e2e_contract();
 }
@@ -5620,6 +5621,235 @@ fn cocoa_wrap_scroll_and_label_parity_contract_b1793(ui: &mut Ui<MacosBackend>) 
     }
 
     eprintln!("PASS Cocoa wrap, scroll->form->row, and label parity contract (B-1793 / #94 / #90)");
+}
+
+/// Main-thread AppKit contract covering issues #111, #116, #117, #119, #121, and #128.
+#[cfg(all(target_os = "macos", feature = "cocoa-backend"))]
+fn cocoa_open_issues_parity_contract(ui: &mut Ui<MacosBackend>) {
+    use native_gui::{Backend, IconRole};
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send, Encode, Encoding};
+
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGSize {
+        width: f64,
+        height: f64,
+    }
+    #[repr(C)]
+    #[derive(Copy, Clone, Debug)]
+    struct CGRect {
+        origin: CGPoint,
+        size: CGSize,
+    }
+    // SAFETY: Matches Apple's 64-bit CGPoint/CGSize/CGRect ObjC encodings.
+    unsafe impl Encode for CGPoint {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGPoint", &[Encoding::Double, Encoding::Double]);
+    }
+    // SAFETY: Matches Apple's 64-bit CGSize ObjC encoding.
+    unsafe impl Encode for CGSize {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGSize", &[Encoding::Double, Encoding::Double]);
+    }
+    // SAFETY: Matches Apple's 64-bit CGRect ObjC encoding.
+    unsafe impl Encode for CGRect {
+        const ENCODING: Encoding =
+            Encoding::Struct("CGRect", &[CGPoint::ENCODING, CGSize::ENCODING]);
+    }
+
+    // #117: TextInput password mode swaps between NSTextField and NSSecureTextField.
+    #[cfg(feature = "widgets-text")]
+    {
+        let win = ui.create(WidgetKind::Window, Some("Password #117")).unwrap();
+        let input = ui.create(WidgetKind::TextInput, Some("s3cr3t-token")).unwrap();
+        let label = ui.create(WidgetKind::Label, Some("Not password")).unwrap();
+        let initial_secure = ui
+            .create_with(WidgetKind::TextInput, |s| {
+                s.password_mode = true;
+                s.text = Some("preset".to_owned());
+            })
+            .unwrap();
+        ui.attach(win, input).unwrap();
+        ui.attach(win, label).unwrap();
+        ui.attach(win, initial_secure).unwrap();
+        ui.set_placeholder_text(input, "API token").unwrap();
+        ui.set_enabled(input, false).unwrap();
+
+        assert!(ui.set_password_mode(label, true).is_err());
+        assert_eq!(ui.backend().native_text_input_is_secure(input), Some(false));
+        assert_eq!(
+            ui.backend().native_text_input_is_secure(initial_secure),
+            Some(true)
+        );
+
+        ui.set_password_mode(input, true).unwrap();
+        assert!(ui.is_password_mode(input));
+        assert_eq!(
+            ui.backend().native_text_input_snapshot(input),
+            Some((
+                true,
+                "s3cr3t-token".to_owned(),
+                "API token".to_owned(),
+                false,
+                true,
+                true,
+            )),
+            "swapping to NSSecureTextField must preserve text, placeholder, enabled, delegate, and superview"
+        );
+
+        ui.set_password_mode(input, false).unwrap();
+        assert!(!ui.is_password_mode(input));
+        assert_eq!(
+            ui.backend().native_text_input_snapshot(input),
+            Some((
+                false,
+                "s3cr3t-token".to_owned(),
+                "API token".to_owned(),
+                false,
+                true,
+                true,
+            )),
+            "swapping back to NSTextField must preserve text, placeholder, enabled, delegate, and superview"
+        );
+        ui.remove(win).unwrap();
+    }
+
+    // #119: center_window_on centers over owner and clamps inside NSScreen visibleFrame.
+    {
+        let owner = ui.create(WidgetKind::Window, Some("Owner #119")).unwrap();
+        ui.set_size(owner, 600, 400).unwrap();
+        let dialog = ui
+            .create_dialog(
+                owner,
+                native_gui::DialogOptions {
+                    title: "Dialog #119".to_owned(),
+                    size: (200, 120),
+                    min_size: Some((160, 100)),
+                    modal: false,
+                    center_on_owner: true,
+                    close_guard: true,
+                    resizable: true,
+                },
+            )
+            .unwrap();
+        ui.center_window_on(dialog, owner).unwrap();
+        let (ox, oy, ow, oh) = ui.backend().native_window_frame(owner).unwrap();
+        let (dx, dy, dw, dh) = ui.backend().native_window_frame(dialog).unwrap();
+        let vis: CGRect = unsafe {
+            let screen: *mut AnyObject = msg_send![class!(NSScreen), mainScreen];
+            assert!(!screen.is_null(), "mainScreen must exist on macOS host");
+            msg_send![screen, visibleFrame]
+        };
+        let expected_x = (ox + (ow - dw) / 2.0)
+            .clamp(vis.origin.x, (vis.origin.x + vis.size.width - dw).max(vis.origin.x));
+        let expected_y = (oy + (oh - dh) / 2.0)
+            .clamp(vis.origin.y, (vis.origin.y + vis.size.height - dh).max(vis.origin.y));
+        assert!(
+            (dx - expected_x).abs() <= 2.0 && (dy - expected_y).abs() <= 2.0,
+            "dialog ({dx}, {dy}, {dw}, {dh}) must center on owner ({ox}, {oy}, {ow}, {oh}) within visibleFrame {vis:?}"
+        );
+        ui.remove(dialog).unwrap();
+        ui.remove(owner).unwrap();
+    }
+
+    // #128: Verify NSOpenPanel and NSSavePanel configuration honor FileDialog metadata
+    // without blocking on runModal.
+    {
+        let open_request = native_gui::FileDialog::open_multiple()
+            .title("Select Assets")
+            .folder("/tmp")
+            .filter("JSON", &["*.json", "*.txt"]);
+        let open_config = ui
+            .backend()
+            .native_file_dialog_panel_config(&open_request)
+            .expect("NSOpenPanel configuration");
+        assert_eq!(
+            (
+                open_config.0.as_str(),
+                open_config.2.as_str(),
+                open_config.3,
+                open_config.4,
+                open_config.5,
+                open_config.6,
+            ),
+            ("Select Assets", "/tmp", true, false, true, 2)
+        );
+
+        let save_request = native_gui::FileDialog::save()
+            .title("Save Report")
+            .suggested_name("report.json")
+            .folder("/tmp")
+            .filter("JSON", &["*.json"]);
+        let save_config = ui
+            .backend()
+            .native_file_dialog_panel_config(&save_request)
+            .expect("NSSavePanel configuration");
+        assert_eq!(
+            (
+                save_config.0.as_str(),
+                save_config.1.as_str(),
+                save_config.2.as_str(),
+                save_config.6,
+            ),
+            ("Save Report", "report.json", "/tmp", 1)
+        );
+    }
+
+    // #111 & #116: Short Checkbox/RadioButton and empty/icon-only Button use compact widths.
+    #[cfg(feature = "widgets-choice")]
+    {
+        let win = ui
+            .create(WidgetKind::Window, Some("Compact #111 #116"))
+            .unwrap();
+        let chk = ui.create(WidgetKind::Checkbox, Some("A")).unwrap();
+        let rad = ui.create(WidgetKind::RadioButton, Some("B")).unwrap();
+        let empty_btn = ui.create(WidgetKind::Button, None).unwrap();
+        let icon_btn = ui.create(WidgetKind::Button, None).unwrap();
+        let text_btn = ui.create(WidgetKind::Button, Some("OK")).unwrap();
+        ui.set_icon(icon_btn, Some(IconRole::Search)).unwrap();
+        ui.attach(win, chk).unwrap();
+        ui.attach(win, rad).unwrap();
+        ui.attach(win, empty_btn).unwrap();
+        ui.attach(win, icon_btn).unwrap();
+        ui.attach(win, text_btn).unwrap();
+
+        let (cw, _) = ui.backend().natural_size(chk).unwrap();
+        let (rw, _) = ui.backend().natural_size(rad).unwrap();
+        let (ebw, _) = ui.backend().natural_size(empty_btn).unwrap();
+        let (ibw, _) = ui.backend().natural_size(icon_btn).unwrap();
+        let (tbw, _) = ui.backend().natural_size(text_btn).unwrap();
+        assert!(cw < 140, "short Checkbox 'A' must be < 140pt (got {cw})");
+        assert!(rw < 140, "short RadioButton 'B' must be < 140pt (got {rw})");
+        assert!(ebw < 64, "empty Button must be < 64pt (got {ebw})");
+        assert!(ibw < 64, "icon-only Button must be < 64pt (got {ibw})");
+        assert!(tbw >= 64, "labeled Button 'OK' keeps 64pt floor (got {tbw})");
+        ui.remove(win).unwrap();
+    }
+
+    // #121: link_auto_open defaults false and set_link_auto_open rejects non-LinkLabel.
+    #[cfg(feature = "widgets-text")]
+    {
+        let win = ui.create(WidgetKind::Window, Some("Link #121")).unwrap();
+        let link = ui.create(WidgetKind::LinkLabel, Some("Docs")).unwrap();
+        let lbl = ui.create(WidgetKind::Label, Some("Plain")).unwrap();
+        ui.attach(win, link).unwrap();
+        ui.attach(win, lbl).unwrap();
+        ui.set_link_url(link, "https://example.com/docs").unwrap();
+        assert!(!ui.widget(link).unwrap().link_auto_open);
+        ui.set_link_auto_open(link, true).unwrap();
+        assert!(ui.widget(link).unwrap().link_auto_open);
+        assert!(ui.set_link_auto_open(lbl, true).is_err());
+        ui.remove(win).unwrap();
+    }
+
+    eprintln!("PASS Cocoa open-issues parity contract (#111, #116, #117, #119, #121, #128)");
 }
 
 #[cfg(not(all(target_os = "macos", feature = "cocoa-backend")))]
