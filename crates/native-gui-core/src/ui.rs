@@ -32,13 +32,18 @@ use crate::timer::{TimerCapabilities, TimerId, TimerSpec, TimerStopPolicy};
 use crate::toolbar::{self, ToolId, ToolUpdate, ToolbarItem, ToolbarOrientation};
 use crate::tray::{TrayIconId, TrayIconSpec};
 #[cfg(feature = "widgets-data")]
-use crate::widgets::diff_rows;
+use crate::widgets::{diff_rows, ColumnSizingMode, GridCellAttr};
+
+/// Upper bound on how many leading virtual-model rows are snapshotted when
+/// `Ui::set_data_grid_model` installs a model, keeping column auto-sizing
+/// bounded even for 15k+ row virtual grids.
+#[cfg(feature = "widgets-data")]
+const MODEL_COLUMN_SIZING_SAMPLE_ROWS: usize = 200;
 use crate::widgets::{
     AlertLevel, CalendarDate, CalendarFirstDayOfWeek, CalendarSelectionMode, ClipboardImage, Color,
-    ColumnSizingMode, ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode,
-    GpuDegradationPolicy, GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap,
-    RichTextImage, RowDelta, RowKey, RowSet, ScrollPolicy, TextRun, TreeItem, WidgetId,
-    WidgetKind, WidgetProperty, WidgetSpec,
+    ColumnSpec, ContainerDirection, ContainerWrap, FileChooserMode, GpuDegradationPolicy,
+    GpuSurfaceCapabilities, ImageFit, LabelAlignment, LabelWrap, RichTextImage, RowDelta, RowKey,
+    RowSet, ScrollPolicy, TextRun, TreeItem, WidgetId, WidgetKind, WidgetProperty, WidgetSpec,
 };
 use crate::windowing::{
     DialogOptions, ShowEffect, Stacking, WindowCapabilities, WindowFocusPolicy, WindowOptions,
@@ -100,11 +105,82 @@ pub enum RunStop {
     TimedOut,
 }
 
+/// Style modifiers for a single styled text measurement.
+///
+/// Used by [`TextMeasure::measure_text_style`] so callers such as
+/// `Ui::auto_size_data_grid_columns` can measure headers and cells with the
+/// same weight, slant, and point size the backend paints them with.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct TextMeasureStyle {
+    /// Draw with a bold face.
+    pub bold: bool,
+    /// Draw with an italic face.
+    pub italic: bool,
+    /// Explicit point size override; `None` uses the widget's active font size.
+    pub font_size_pt: Option<f32>,
+}
+
+impl TextMeasureStyle {
+    /// Creates a neutral style that matches the widget's active font.
+    pub const fn new() -> Self {
+        Self {
+            bold: false,
+            italic: false,
+            font_size_pt: None,
+        }
+    }
+
+    /// Sets the bold weight flag.
+    pub const fn bold(mut self, bold: bool) -> Self {
+        self.bold = bold;
+        self
+    }
+
+    /// Sets the italic slant flag.
+    pub const fn italic(mut self, italic: bool) -> Self {
+        self.italic = italic;
+        self
+    }
+
+    /// Sets an explicit point size override.
+    pub const fn font_size_pt(mut self, size: Option<f32>) -> Self {
+        self.font_size_pt = size;
+        self
+    }
+}
+
+/// Deterministic proportional-text size approximation for lanes that do not
+/// expose per-string native metrics (Mock, Web, TUI, and defensive fallback).
+///
+/// Mirrors the active point size and style flags so theme typography changes
+/// (for example 13 pt to 18 pt) scale the result proportionally.
+pub fn approximate_text_measure(
+    text: &str,
+    style: TextMeasureStyle,
+    base_font_size_pt: f32,
+) -> crate::layout::Size<f32> {
+    let base = if base_font_size_pt.is_finite() && base_font_size_pt > 0.0 {
+        base_font_size_pt
+    } else {
+        13.0
+    };
+    let pt = style
+        .font_size_pt
+        .filter(|size| size.is_finite() && *size > 0.0)
+        .unwrap_or(base);
+    let px = pt * (96.0 / 72.0);
+    let bold = if style.bold { 1.06 } else { 1.0 };
+    let italic = if style.italic { 1.03 } else { 1.0 };
+    let width = text.chars().count() as f32 * px * 0.60 * bold * italic;
+    let height = (px * 1.25).ceil();
+    crate::layout::Size::new(width, height)
+}
+
 /// Measures text for the shared layout pass (TEXT-004).
 ///
 /// [`Backend`] inherits this trait so the shared layout can ask a lane
 /// for a widget's natural text dimensions without widening the backend
-/// contract itself.
+/// contract's own method surface.
 pub trait TextMeasure {
     /// Measures the logical dimensions of a text-bearing widget given the available space (TEXT-004).
     fn measure_text(
@@ -113,6 +189,21 @@ pub trait TextMeasure {
         known_dimensions: crate::layout::Size<Option<f32>>,
         available_space: crate::layout::Size<crate::layout::AvailableSpace>,
     ) -> Option<crate::layout::Size<f32>>;
+
+    /// Measures a single string using `widget_id`'s active font (theme
+    /// typography, DPI, explicit font) plus optional `style` modifiers.
+    ///
+    /// Returns logical pixels. The default reports `None`, letting callers
+    /// fall back to [`approximate_text_measure`].
+    fn measure_text_style(
+        &self,
+        widget_id: crate::widgets::WidgetId,
+        text: &str,
+        style: TextMeasureStyle,
+    ) -> Option<crate::layout::Size<f32>> {
+        let _ = (widget_id, text, style);
+        None
+    }
 }
 
 /// The input path actually exercised by an operation.
@@ -171,8 +262,8 @@ impl Operation {
 ///
 /// # Method Groups
 ///
-/// The trait carries 169 items: 167 methods declared here, the inherited
-/// [`TextMeasure::measure_text`] supertrait method, and the
+/// The trait carries 170 items: 167 methods declared here, the two inherited
+/// [`TextMeasure`] methods (`measure_text` and `measure_text_style`), and the
 /// [`Self::NativeHandle`] associated type. They fall into seventeen subsystems;
 /// the groups are stable, and a new method joins an existing group or argues
 /// for a new one (see `docs/guides/backend-development.md` section 10 for the
@@ -196,7 +287,7 @@ impl Operation {
 /// | Theming & stock art | 9 | theme apply/override/capabilities, system mode/high contrast, stock-art icon set/query, art capabilities |
 /// | Events, tasks & lane introspection | 10 | event polling/blocking, wake hook, advanced-control hosting, backend name, timer and motion capabilities/start/scoped start/cancel |
 /// | Canvas, GPU & displays | 10 | scenes/surfaces, demo cube, GPU fallback/surface capabilities, display capabilities/enumeration/scale |
-/// | Native handles & text measurement | 5 | Vulkan/Metal/GPU canvas native handles and associated type, top-level window handle, inherited `measure_text` |
+/// | Native handles & text measurement | 6 | Vulkan/Metal/GPU canvas native handles and associated type, top-level window handle, inherited `measure_text` / `measure_text_style` |
 /// | Screenshot & E2E adapters | 14 | window/widget capture, native readbacks and simulated input, E2E capability/actions/poll |
 ///
 /// # Maintenance
@@ -207,7 +298,7 @@ impl Operation {
 /// python -c "import re;s=open('crates/native-gui-core/src/ui.rs',encoding='utf-8').read();b=s.split('\npub trait Backend: TextMeasure {',1)[1].split('\n}\n',1)[0];t=s.split('\npub trait TextMeasure {',1)[1].split('\n}\n',1)[0];f=lambda x:len(re.findall(r'(?m)^    (?:unsafe )?fn \w+',x));a=len(re.findall(r'(?m)^    type \w+',b));print('Backend %d fns + %d assoc type + %d supertrait fn = %d trait items'%(f(b),a,f(t),f(b)+a+f(t)))"
 /// ```
 ///
-/// It must print `Backend 167 fns + 1 assoc type + 1 supertrait fn = 169
+/// It must print `Backend 167 fns + 1 assoc type + 2 supertrait fn = 170
 /// trait items`; adding, removing, or renaming a method updates this
 /// inventory (count and table) in the same commit - see "Backend work" in
 /// `CONTRIBUTING.md`.
@@ -1551,6 +1642,15 @@ pub struct Ui<B: Backend> {
     /// Data rows last set through `set_data_grid_data_rows`, kept so a later
     /// column change can re-render header + data.
     data_grid_data: HashMap<WidgetId, Vec<Vec<String>>>,
+    /// Bounded leading-row snapshot of a virtual `DataGridModel`, used by
+    /// `auto_size_data_grid_columns` when no resident data rows exist.
+    #[cfg(feature = "widgets-data")]
+    data_grid_model_rows: HashMap<WidgetId, Vec<Vec<String>>>,
+    /// Sparse `GridCellAttr` snapshot captured when a virtual
+    /// `DataGridModel` is installed, so column auto-sizing honors cell weight,
+    /// slant, and point-size overrides.
+    #[cfg(feature = "widgets-data")]
+    data_grid_cell_attrs: HashMap<WidgetId, HashMap<(usize, usize), GridCellAttr>>,
     /// Preferred width constraints recorded by `set_preferred_width`.
     preferred_widths: HashMap<WidgetId, u32>,
     /// Minimum window sizes recorded by `set_window_min_size`.
@@ -1656,6 +1756,10 @@ impl<B: Backend> Ui<B> {
             min_sizes: HashMap::new(),
             data_grid_columns: HashMap::new(),
             data_grid_data: HashMap::new(),
+            #[cfg(feature = "widgets-data")]
+            data_grid_model_rows: HashMap::new(),
+            #[cfg(feature = "widgets-data")]
+            data_grid_cell_attrs: HashMap::new(),
             preferred_widths: HashMap::new(),
             window_min_sizes: HashMap::new(),
             window_resizable: HashMap::new(),
@@ -4376,56 +4480,145 @@ impl<B: Backend> Ui<B> {
 
     /// Auto-sizes a `DataGrid`'s columns from the active font/DPI measurements,
     /// honoring `ColumnSpec::min_width` and distributing leftover viewport width
-    /// across columns with `ColumnSpec::flex_grow > 0.0` (issue #120).
+    /// across columns with `ColumnSpec::flex_grow > 0.0` (issues #120 and #135).
     #[cfg(feature = "widgets-data")]
     pub fn auto_size_data_grid_columns(
         &mut self,
         widget_id: WidgetId,
         mode: ColumnSizingMode,
     ) -> GuiResult<()> {
-        self.widget_spec(widget_id)?
-            .ensure_property(WidgetProperty::DataGridColWidth)?;
+        let spec = self.widget_spec(widget_id)?;
+        spec.ensure_property(WidgetProperty::DataGridColWidth)?;
         let Some(columns) = self.data_grid_columns.get(&widget_id).cloned() else {
             return Ok(());
         };
         if columns.is_empty() {
             return Ok(());
-        }
-        let rows = self
+        };
+        let cached_rows = self
             .data_grid_data
             .get(&widget_id)
             .cloned()
             .unwrap_or_default();
+        let (rows, using_virtual_model) = if !cached_rows.is_empty() {
+            (cached_rows, false)
+        } else if self.data_grid_data.contains_key(&widget_id) {
+            // Explicit data rows exist but are empty (or the first row is
+            // empty). Do not fall back to a previously installed model's
+            // snapshot; `set_data_grid_data_rows` cleared the model baseline.
+            (Vec::new(), false)
+        } else if let Some(model_rows) = self.data_grid_model_rows.get(&widget_id) {
+            if !model_rows.is_empty() {
+                (model_rows.clone(), true)
+            } else {
+                (
+                    self.widgets
+                        .get(&widget_id)
+                        .map(|spec| spec.data_grid_rows.as_ref().clone())
+                        .unwrap_or_default(),
+                    false,
+                )
+            }
+        } else {
+            (
+                self.widgets
+                    .get(&widget_id)
+                    .map(|spec| spec.data_grid_rows.as_ref().clone())
+                    .unwrap_or_default(),
+                false,
+            )
+        };
         let sample_limit = match mode {
             ColumnSizingMode::Header => 0,
             ColumnSizingMode::HeaderAndSample { max_sample } => max_sample.min(rows.len()),
             ColumnSizingMode::AllContent => rows.len(),
         };
+        let data_row_offset = usize::from(using_virtual_model);
+        let cell_attrs = self
+            .data_grid_cell_attrs
+            .get(&widget_id)
+            .cloned()
+            .unwrap_or_default();
 
-        let measure_px = |text: &str| -> i32 {
-            let measured = self.backend.measure_text(
-                widget_id,
-                crate::layout::Size::new(None, None),
-                crate::layout::Size::new(
-                    crate::layout::AvailableSpace::MaxContent,
-                    crate::layout::AvailableSpace::MaxContent,
-                ),
-            );
-            // Fall back to a conservative average-advance heuristic when the
-            // backend reports no per-string metric.
-            let _ = measured;
-            let char_count = text.chars().count() as f32;
-            (char_count * 7.5).ceil() as i32
+        // Resolve the grid's effective base point size so theme typography and
+        // per-widget FontSize overrides scale the measured column widths.
+        let mut base_font_pt = self.theme.typography.body_size;
+        if let Some(overrides) = self.theme_overrides.get(&widget_id) {
+            for theme_override in overrides {
+                if let ThemeOverride::FontSize(size) = theme_override {
+                    if size.is_finite() && *size > 0.0 {
+                        base_font_pt = *size;
+                    }
+                }
+            }
+        }
+        if !base_font_pt.is_finite() || base_font_pt <= 0.0 {
+            base_font_pt = 13.0;
+        }
+
+        let resolve_style = |style: TextMeasureStyle| TextMeasureStyle {
+            font_size_pt: Some(
+                style
+                    .font_size_pt
+                    .filter(|size| size.is_finite() && *size > 0.0)
+                    .unwrap_or(base_font_pt),
+            ),
+            ..style
+        };
+        let measure_px = |text: &str, style: TextMeasureStyle| -> i32 {
+            let style = resolve_style(style);
+            let measured = self
+                .backend
+                .measure_text_style(widget_id, text, style)
+                .map(|size| size.width)
+                .unwrap_or_else(|| {
+                    approximate_text_measure(text, style, base_font_pt).width
+                });
+            measured.ceil().max(0.0) as i32
         };
 
-        let header_pad = 28i32; // padding + sort indicator allowance
+        // Header text is measured as bold (its painted weight), while data
+        // cells use any virtual-model GridCellAttr overrides. Padding includes
+        // horizontal cell insets and the sort-indicator allowance.
+        let header_pad = 28i32;
         let cell_pad = 16i32;
         let mut widths: Vec<i32> = Vec::with_capacity(columns.len());
         for (col_idx, col) in columns.iter().enumerate() {
-            let mut w = measure_px(&col.title) + header_pad;
-            for row in rows.iter().take(sample_limit) {
+            let mut header_text = col.title.clone();
+            if using_virtual_model {
+                if let Some(model_header) = rows
+                    .first()
+                    .and_then(|row| row.get(col_idx))
+                    .filter(|text| !text.is_empty())
+                {
+                    header_text = model_header.clone();
+                }
+            }
+            let mut header_style = TextMeasureStyle::new().bold(true);
+            if let Some(attr) = cell_attrs.get(&(0, col_idx)) {
+                if attr.font_italic {
+                    header_style = header_style.italic(true);
+                }
+                if let Some(size) = attr.font_size {
+                    header_style = header_style.font_size_pt(Some(f32::from(size)));
+                }
+            }
+            let mut w = measure_px(&header_text, header_style) + header_pad;
+            for (sample_idx, row) in rows
+                .iter()
+                .skip(data_row_offset)
+                .take(sample_limit)
+                .enumerate()
+            {
                 if let Some(cell) = row.get(col_idx) {
-                    w = w.max(measure_px(cell) + cell_pad);
+                    let raw_row = data_row_offset + sample_idx;
+                    let attr = cell_attrs.get(&(raw_row, col_idx));
+                    let style = TextMeasureStyle {
+                        bold: attr.is_some_and(|attr| attr.font_bold),
+                        italic: attr.is_some_and(|attr| attr.font_italic),
+                        font_size_pt: attr.and_then(|attr| attr.font_size).map(f32::from),
+                    };
+                    w = w.max(measure_px(cell, style) + cell_pad);
                 }
             }
             if let Some(explicit) = col.width {
@@ -4494,6 +4687,11 @@ impl<B: Backend> Ui<B> {
         native.extend(rows.iter().cloned());
         self.set_data_grid_rows_shared(widget_id, Arc::new(native))?;
         self.data_grid_data.insert(widget_id, rows.to_vec());
+        #[cfg(feature = "widgets-data")]
+        {
+            self.data_grid_model_rows.remove(&widget_id);
+            self.data_grid_cell_attrs.remove(&widget_id);
+        }
         Ok(())
     }
 
@@ -4563,10 +4761,18 @@ impl<B: Backend> Ui<B> {
         if let Some(spec) = self.widgets.get_mut(&widget_id) {
             spec.data_grid_rows = rows;
         }
+        self.data_grid_model_rows.remove(&widget_id);
+        self.data_grid_cell_attrs.remove(&widget_id);
         Ok(())
     }
 
     /// Sets a virtual data model for a data grid widget.
+    ///
+    /// Captures a bounded snapshot of leading already-resident model rows and
+    /// per-cell style attributes (at most [`MODEL_COLUMN_SIZING_SAMPLE_ROWS`])
+    /// before moving the model into the backend, so
+    /// `auto_size_data_grid_columns` can size eager virtual grids without
+    /// blocking or triggering fetches on lazy models.
     #[cfg(feature = "widgets-data")]
     pub fn set_data_grid_model(
         &mut self,
@@ -4575,7 +4781,32 @@ impl<B: Backend> Ui<B> {
     ) -> GuiResult<()> {
         self.widget_spec(widget_id)?
             .ensure_property(WidgetProperty::DataGridModel)?;
-        self.backend.set_data_grid_model(widget_id, model)
+        let sample_rows = model.row_count().min(MODEL_COLUMN_SIZING_SAMPLE_ROWS);
+        let sample_cols = model.col_count();
+        let mut snapshot_rows = Vec::new();
+        let mut attrs = HashMap::new();
+        for row in 0..sample_rows {
+            // Lazy models answer residency without fetching. Do not turn
+            // model installation into a row fetch or placeholder snapshot.
+            if !model.is_row_resident(row) {
+                break;
+            }
+            let mut cells = Vec::with_capacity(sample_cols);
+            for col in 0..sample_cols {
+                cells.push(model.value_at(row, col));
+                if let Some(attr) = model.get_attr(row, col) {
+                    if attr.font_bold || attr.font_italic || attr.font_size.is_some() {
+                        attrs.insert((row, col), attr);
+                    }
+                }
+            }
+            snapshot_rows.push(cells);
+        }
+        self.backend.set_data_grid_model(widget_id, model)?;
+        self.data_grid_data.remove(&widget_id);
+        self.data_grid_model_rows.insert(widget_id, snapshot_rows);
+        self.data_grid_cell_attrs.insert(widget_id, attrs);
+        Ok(())
     }
 
     /// Sets the height of a specific row in a data grid widget.
@@ -7096,6 +7327,11 @@ impl<B: Backend> Ui<B> {
         self.window_min_sizes.remove(&widget_id);
         self.data_grid_columns.remove(&widget_id);
         self.data_grid_data.remove(&widget_id);
+        #[cfg(feature = "widgets-data")]
+        {
+            self.data_grid_model_rows.remove(&widget_id);
+            self.data_grid_cell_attrs.remove(&widget_id);
+        }
         self.window_resizable.remove(&widget_id);
         self.window_options.remove(&widget_id);
         self.drag_sources.remove(&widget_id);
@@ -15122,6 +15358,9 @@ mod tests {
     #[derive(Debug, Default)]
     struct CustomMeasuringBackend {
         inner: MockBackend,
+        /// Fixed per-character advance reported by `measure_text_style` when
+        /// set; `None` uses the default trait fallback.
+        text_style_width_scale: Option<f32>,
         tabs_natural_height: Option<i32>,
         compressed_floor: Option<(i32, i32)>,
         reject_file_drop: bool,
@@ -15157,6 +15396,20 @@ mod tests {
         ) -> Option<crate::layout::Size<f32>> {
             self.inner
                 .measure_text(widget_id, known_dimensions, available_space)
+        }
+
+        fn measure_text_style(
+            &self,
+            _widget_id: crate::widgets::WidgetId,
+            text: &str,
+            style: TextMeasureStyle,
+        ) -> Option<crate::layout::Size<f32>> {
+            let scale = self.text_style_width_scale?;
+            let bold = if style.bold { 1.25 } else { 1.0 };
+            let italic = if style.italic { 1.1 } else { 1.0 };
+            let size = style.font_size_pt.unwrap_or(13.0);
+            let width = text.chars().count() as f32 * scale * bold * italic * (size / 13.0);
+            Some(crate::layout::Size::new(width, size * 2.0))
         }
     }
 
@@ -16322,6 +16575,124 @@ mod tests {
 
     #[test]
     #[cfg(feature = "widgets-data")]
+    fn issue_135_auto_size_uses_style_metrics_and_virtual_model_snapshot() {
+        use crate::widgets::{DataGridModel, GridCellAttr};
+
+        struct StyledModel;
+        impl DataGridModel for StyledModel {
+            fn row_count(&self) -> usize {
+                4
+            }
+            fn col_count(&self) -> usize {
+                2
+            }
+            fn value_at(&self, row: usize, col: usize) -> String {
+                if row == 0 {
+                    return ["Name", "LongHeader"][col].to_owned();
+                }
+                if col == 1 {
+                    "WIDE_MONOSPACE_CELL".to_owned()
+                } else {
+                    "x".to_owned()
+                }
+            }
+            fn get_attr(&self, row: usize, col: usize) -> Option<GridCellAttr> {
+                if row == 1 && col == 1 {
+                    Some(GridCellAttr {
+                        font_bold: true,
+                        font_italic: true,
+                        font_size: Some(18),
+                        ..Default::default()
+                    })
+                } else if row == 0 && col == 1 {
+                    Some(GridCellAttr {
+                        font_italic: true,
+                        ..Default::default()
+                    })
+                } else {
+                    None
+                }
+            }
+        }
+
+        let backend = CustomMeasuringBackend {
+            text_style_width_scale: Some(10.0),
+            ..CustomMeasuringBackend::default()
+        };
+        let mut ui = Ui::new(backend);
+        let window = ui.create(WidgetKind::Window, Some("Grid #135")).unwrap();
+        let grid = ui.create(WidgetKind::DataGrid, None).unwrap();
+        ui.set_size(grid, 900, 300).unwrap();
+        ui.attach(window, grid).unwrap();
+        ui.set_data_grid_columns(
+            grid,
+            &[ColumnSpec::new("Name"), ColumnSpec::new("Fallback")],
+        )
+        .unwrap();
+        ui.set_theme(Theme::light()).unwrap();
+        ui.set_data_grid_model(grid, Box::new(StyledModel)).unwrap();
+        ui.auto_size_data_grid_columns(grid, ColumnSizingMode::HeaderAndSample { max_sample: 2 })
+            .unwrap();
+        let w0 = *ui.backend().data_grid_col_widths.get(&(grid, 0)).expect("col 0");
+        let w1 = *ui.backend().data_grid_col_widths.get(&(grid, 1)).expect("col 1");
+        assert!(
+            w1 > w0 + 40,
+            "bold/italic 18pt virtual cell must dominate col 1: w0={w0}, w1={w1}"
+        );
+        let zoom = w1;
+        let huge = Theme {
+            mode: ThemeMode::Light,
+            typography: crate::theme::ThemeTypography {
+                body_size: 24.0,
+                ..Theme::light().typography
+            },
+            ..Theme::light()
+        };
+        ui.set_theme(huge).unwrap();
+        ui.set_data_grid_model(grid, Box::new(StyledModel)).unwrap();
+        ui.auto_size_data_grid_columns(grid, ColumnSizingMode::Header).unwrap();
+        let header_large = *ui.backend().data_grid_col_widths.get(&(grid, 1)).expect("col 1");
+        let small = Theme::light();
+        ui.set_theme(small).unwrap();
+        ui.set_data_grid_model(grid, Box::new(StyledModel)).unwrap();
+        ui.auto_size_data_grid_columns(grid, ColumnSizingMode::Header).unwrap();
+        let header_small = *ui.backend().data_grid_col_widths.get(&(grid, 1)).expect("col 1");
+        assert!(
+            header_large > header_small + 30,
+            "theme typography change must scale measured headers: large={header_large}, small={header_small}"
+        );
+        assert!(zoom >= header_small);
+        ui.set_theme_override(grid, ThemeOverride::FontSize(20.0)).unwrap();
+        ui.auto_size_data_grid_columns(grid, ColumnSizingMode::Header).unwrap();
+        let override_w = *ui.backend().data_grid_col_widths.get(&(grid, 1)).expect("col 1");
+        assert!(override_w > header_small, "font override must scale: {override_w} vs {header_small}");
+
+        // A lazy model must not be snapshotted or fetched during installation.
+        struct LazySpy {
+            reads: std::rc::Rc<std::cell::Cell<usize>>,
+        }
+        impl DataGridModel for LazySpy {
+            fn row_count(&self) -> usize {
+                100
+            }
+            fn col_count(&self) -> usize {
+                2
+            }
+            fn value_at(&self, _row: usize, _col: usize) -> String {
+                self.reads.set(self.reads.get() + 1);
+                "placeholder".to_owned()
+            }
+            fn is_row_resident(&self, _row: usize) -> bool {
+                false
+            }
+        }
+        let reads = std::rc::Rc::new(std::cell::Cell::new(0));
+        ui.set_data_grid_model(grid, Box::new(LazySpy { reads: reads.clone() })).unwrap();
+        assert_eq!(reads.get(), 0, "installing a lazy model must not trigger row fetches");
+    }
+
+    #[test]
+    #[cfg(feature = "widgets-data")]
     fn issue_120_column_spec_and_auto_size_data_grid_columns() {
         let mut ui = Ui::new(MockBackend::default());
         let window = ui.create(WidgetKind::Window, Some("Grid")).unwrap();
@@ -16364,7 +16735,12 @@ mod tests {
             .get(&(grid, 2))
             .expect("col 2");
         assert!(w0 >= 80, "min_width floor must hold: {w0}");
-        assert!(w1 > 100, "long header must not clip: {w1}");
+        let estimated_long_header =
+            (16.0_f32 * 13.0 * 96.0 / 72.0 * 0.60 * 1.06 * 1.03).ceil() as i32;
+        assert!(
+            w1 >= estimated_long_header,
+            "long header must not clip: {w1} vs {estimated_long_header}"
+        );
         assert!(
             w0 + w1 + w2 >= 700,
             "flex_grow column must fill viewport: {w0}+{w1}+{w2}"

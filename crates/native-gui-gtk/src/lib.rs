@@ -3589,6 +3589,7 @@ struct DataGridCellTextStyle {
     bold: bool,
     italic: bool,
     font_size: Option<u8>,
+    base_font_size_px: f64,
 }
 
 impl Default for DataGridCellTextStyle {
@@ -3598,8 +3599,31 @@ impl Default for DataGridCellTextStyle {
             bold: false,
             italic: false,
             font_size: None,
+            base_font_size_px: 13.0,
         }
     }
+}
+
+#[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
+fn data_grid_pango_description(style: DataGridCellTextStyle) -> gtk::pango::FontDescription {
+    let mut desc = gtk::pango::FontDescription::new();
+    desc.set_family("Sans");
+    let size = style
+        .font_size
+        .map_or(style.base_font_size_px, f64::from)
+        .max(1.0);
+    desc.set_absolute_size(size * f64::from(gtk::pango::SCALE));
+    desc.set_weight(if style.bold {
+        gtk::pango::Weight::Bold
+    } else {
+        gtk::pango::Weight::Normal
+    });
+    desc.set_style(if style.italic {
+        gtk::pango::Style::Italic
+    } else {
+        gtk::pango::Style::Normal
+    });
+    desc
 }
 
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
@@ -3617,22 +3641,7 @@ fn draw_data_grid_cell_text(
     ctx.rectangle(rect.x, rect.y, rect.width, rect.height);
     ctx.clip();
 
-    let mut desc = gtk::pango::FontDescription::new();
-    desc.set_family("Sans");
-    // Default 13 px matches the themed UI body; 14 pt was ~18 px and
-    // made grid cells ellipsize sooner than the rest of the app (csv editor).
-    let size = f64::from(style.font_size.unwrap_or(13));
-    desc.set_absolute_size(size * f64::from(gtk::pango::SCALE));
-    if style.bold {
-        desc.set_weight(gtk::pango::Weight::Bold);
-    } else {
-        desc.set_weight(gtk::pango::Weight::Normal);
-    }
-    if style.italic {
-        desc.set_style(gtk::pango::Style::Italic);
-    } else {
-        desc.set_style(gtk::pango::Style::Normal);
-    }
+    let desc = data_grid_pango_description(style);
     layout.set_font_description(Some(&desc));
 
     layout.set_text(text);
@@ -3673,6 +3682,9 @@ struct NativeDataGrid {
     selection_gesture:
         Rc<RefCell<native_gui_core::backend_support::grid_selection::GridSelectionGesture>>,
     col_widths: Rc<RefCell<std::collections::HashMap<usize, i32>>>,
+    /// Active grid body font in Pango pixels; updated by theme and
+    /// `ThemeOverride::FontSize` so painting and auto-sizing share it.
+    font_size_px: Rc<Cell<f64>>,
 }
 
 #[cfg_attr(not(feature = "widgets-data"), allow(dead_code))]
@@ -4169,6 +4181,9 @@ pub struct GtkBackend {
     flow_padding_providers: HashMap<WidgetId, gtk::CssProvider>,
     theme_override_providers: HashMap<(WidgetId, &'static str), gtk::CssProvider>,
     custom_font_providers: HashMap<WidgetId, gtk::CssProvider>,
+    /// Active `ThemeOverride::FontSize` for custom-painted grids, in Pango
+    /// pixels, so a later theme switch keeps the override in paint and sizing.
+    data_grid_font_overrides: HashMap<WidgetId, f64>,
     row_icons: HashMap<WidgetId, Vec<Option<IconRole>>>,
     /// Per-widget providers that trim horizontal padding when a computed
     /// layout width is below the control's natural minimum.
@@ -4360,6 +4375,7 @@ impl GtkBackend {
             flow_padding_providers: HashMap::new(),
             theme_override_providers: HashMap::new(),
             custom_font_providers: HashMap::new(),
+            data_grid_font_overrides: HashMap::new(),
             row_icons: HashMap::new(),
             fit_providers: HashMap::new(),
             cached_clipboard_text: None,
@@ -4504,6 +4520,7 @@ impl GtkBackend {
             }
             self.custom_font_providers.remove(&widget_id);
         }
+        self.data_grid_font_overrides.remove(&widget_id);
     }
 
     /// Returns the count of active CSS providers managed by the backend.
@@ -7221,6 +7238,45 @@ impl native_gui_core::ui::TextMeasure for GtkBackend {
         let _ = (widget_id, known_dimensions, available_space);
         None
     }
+
+    fn measure_text_style(
+        &self,
+        widget_id: native_gui_core::widgets::WidgetId,
+        text: &str,
+        style: native_gui_core::ui::TextMeasureStyle,
+    ) -> Option<native_gui_core::layout::Size<f32>> {
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, text, style);
+            None
+        }
+        #[cfg(feature = "widgets-data")]
+        {
+            let NativeWidget::DataGrid(grid) = self.widgets.get(&widget_id)? else {
+                return None;
+            };
+            let base_px = grid.font_size_px.get().max(1.0);
+            let size_px = style
+                .font_size_pt
+                .filter(|size| size.is_finite() && *size > 0.0)
+                .map_or(base_px, |pt| f64::from(pt) * 96.0 / 72.0);
+            let desc = data_grid_pango_description(DataGridCellTextStyle {
+                bold: style.bold,
+                italic: style.italic,
+                font_size: None,
+                base_font_size_px: size_px,
+                ..Default::default()
+            });
+            let layout = grid.area.create_pango_layout(None);
+            layout.set_font_description(Some(&desc));
+            layout.set_text(text);
+            let (_, logical) = layout.pixel_extents();
+            Some(native_gui_core::layout::Size::new(
+                f64::from(logical.width()).max(0.0) as f32,
+                f64::from(logical.height()).max(0.0) as f32,
+            ))
+        }
+    }
 }
 
 impl Backend for GtkBackend {
@@ -8445,7 +8501,15 @@ impl Backend for GtkBackend {
                 let draw_f_cols = Rc::clone(&frozen_cols);
                 let draw_selection = Rc::clone(&selection);
                 let draw_col_widths = Rc::clone(&col_widths);
+                let font_size_px = Rc::new(Cell::new(
+                    self.theme
+                        .as_ref()
+                        .map_or(13.0, |theme| f64::from(theme.typography.body_size) * 96.0 / 72.0)
+                        .max(1.0),
+                ));
+                let draw_font_size_px = Rc::clone(&font_size_px);
                 area.set_draw_func(move |area, ctx, _width, _height| {
+                    let draw_base_font_px = draw_font_size_px.get().max(1.0);
                     ctx.set_source_rgb(1.0, 1.0, 1.0);
                     let _ = ctx.paint();
                     let model_opt = draw_model.borrow();
@@ -8555,6 +8619,7 @@ impl Backend for GtkBackend {
                                         bold: attr.font_bold,
                                         italic: attr.font_italic,
                                         font_size: attr.font_size,
+                                        base_font_size_px: draw_base_font_px,
                                     },
                                 );
                             };
@@ -8832,6 +8897,7 @@ impl Backend for GtkBackend {
                     selection,
                     selection_gesture,
                     col_widths,
+                    font_size_px,
                 })
             }
             #[cfg(feature = "widgets-canvas")]
@@ -12528,6 +12594,16 @@ impl Backend for GtkBackend {
                 self.theme_provider = Some(provider);
             }
         }
+        #[cfg(feature = "widgets-data")]
+        for (id, widget) in &self.widgets {
+            if let NativeWidget::DataGrid(grid) = widget {
+                let px = self.data_grid_font_overrides.get(id).copied().unwrap_or_else(|| {
+                    f64::from(theme.typography.body_size) * 96.0 / 72.0
+                });
+                grid.font_size_px.set(px.max(1.0));
+                grid.area.queue_draw();
+            }
+        }
         Ok(())
     }
 
@@ -12550,8 +12626,18 @@ impl Backend for GtkBackend {
         let class = theme_override_class(widget_id, theme_override);
         let css = theme_override_css(&class, theme_override);
 
-        // Reload existing provider in place if one is already active for
-        // this widget role, preventing unbounded provider accumulation on GdkDisplay.
+        #[cfg(feature = "widgets-data")]
+        if let NativeWidget::DataGrid(grid) = widget {
+            if let ThemeOverride::FontSize(size) = theme_override {
+                if size.is_finite() && size > 0.0 {
+                    let px = f64::from(size) * 96.0 / 72.0;
+                    self.data_grid_font_overrides.insert(widget_id, px);
+                    grid.font_size_px.set(px);
+                    grid.area.queue_draw();
+                }
+            }
+        }
+        let _ = theme_override;
         if let Some(provider) = self.theme_override_providers.get(&(widget_id, role)) {
             provider.load_from_string(&css);
             widget.widget().add_css_class(&class);
@@ -12610,6 +12696,15 @@ impl Backend for GtkBackend {
             if let NativeWidget::TextArea(area) | NativeWidget::RichText(area) = widget {
                 area.view.remove_css_class(&class_name);
             }
+        }
+        #[cfg(feature = "widgets-data")]
+        if let NativeWidget::DataGrid(grid) = widget {
+            self.data_grid_font_overrides.remove(&widget_id);
+            let px = self.theme.as_ref().map_or(13.0, |theme| {
+                f64::from(theme.typography.body_size) * 96.0 / 72.0
+            });
+            grid.font_size_px.set(px.max(1.0));
+            grid.area.queue_draw();
         }
         Ok(())
     }

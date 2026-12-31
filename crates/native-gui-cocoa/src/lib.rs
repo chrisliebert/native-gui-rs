@@ -8042,6 +8042,11 @@ unsafe fn create_collection_view(spec: &WidgetSpec, rect: NSRect) -> id {
             // match the user-requested visible bounds without inset padding clipping columns.
             let _: () = msg_send![table, setStyle: 4i64];
             let _: () = msg_send![table, setIntercellSpacing: NSSize::new(3.0, 2.0)];
+            // Base font for the table; the active theme's typography is
+            // applied below when present so the data cells and column
+            // auto-sizing share one font.
+            let base_font: id = msg_send![class!(NSFont), systemFontOfSize: 13.0f64];
+            let _: () = msg_send![table, setFont: base_font];
             // Double-clicking a cell opens AppKit's in-place
             // editor for the cells the delegate allows (a model
             // `GridCellEditor::Text`); every other cell keeps the `Activated`
@@ -10169,6 +10174,21 @@ impl MacosBackend {
                 _ if is_control(kind) => {
                     apply_control_font(view, theme.typography.body_size);
                 }
+                #[cfg(feature = "widgets-data")]
+                WidgetKind::DataGrid => {
+                    if let Some(table) = collection_view(widget_id) {
+                        let base_font = grid_cell_base_font(table);
+                        let font = font_with_traits(
+                            base_font,
+                            f64::from(theme.typography.body_size),
+                            false,
+                            false,
+                        );
+                        if font != nil {
+                            let _: () = msg_send![table, setFont: font];
+                        }
+                    }
+                }
                 _ => {}
             }
 
@@ -10194,6 +10214,17 @@ impl MacosBackend {
                             if theme_text_kind(kind) || is_control(kind) =>
                         {
                             apply_control_font(view, *size);
+                        }
+                        #[cfg(feature = "widgets-data")]
+                        ThemeOverride::FontSize(size) if kind == WidgetKind::DataGrid => {
+                            if let Some(table) = collection_view(widget_id) {
+                                let base_font = grid_cell_base_font(table);
+                                let font =
+                                    font_with_traits(base_font, f64::from(*size), false, false);
+                                if font != nil {
+                                    let _: () = msg_send![table, setFont: font];
+                                }
+                            }
                         }
                         _ => {}
                     }
@@ -14181,6 +14212,50 @@ impl native_gui_core::ui::TextMeasure for MacosBackend {
             Some(native_gui_core::layout::Size::new(w, h))
         }
     }
+
+    fn measure_text_style(
+        &self,
+        widget_id: native_gui_core::widgets::WidgetId,
+        text: &str,
+        style: native_gui_core::ui::TextMeasureStyle,
+    ) -> Option<native_gui_core::layout::Size<f32>> {
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, text, style);
+            None
+        }
+        #[cfg(feature = "widgets-data")]
+        {
+            let entry = self.widgets.get(&widget_id)?;
+            if entry.kind != WidgetKind::DataGrid {
+                return None;
+            }
+            let table = collection_view(widget_id)?;
+            // SAFETY: AppKit stays on the main thread; the table is live and
+            // the measurement uses only borrowed attributes/string storage.
+            unsafe {
+                if !is_appkit_main_thread() {
+                    return None;
+                }
+                let base_font = grid_cell_base_font(table);
+                let base_size: f64 = msg_send![base_font, pointSize];
+                let size = style
+                    .font_size_pt
+                    .filter(|value| value.is_finite() && *value > 0.0)
+                    .map_or(base_size, f64::from);
+                let font = font_with_traits(base_font, size, style.bold, style.italic);
+                let attributes: id = msg_send![class!(NSMutableDictionary), dictionary];
+                let _: () = msg_send![attributes, setObject: font, forKey: NSFontAttributeName];
+                let string = make_nsstring(text);
+                let measured: NSSize = msg_send![string, sizeWithAttributes: attributes];
+                release_object(string);
+                Some(native_gui_core::layout::Size::new(
+                    measured.width.max(0.0) as f32,
+                    measured.height.max(0.0) as f32,
+                ))
+            }
+        }
+    }
 }
 
 impl Backend for MacosBackend {
@@ -14332,6 +14407,25 @@ impl Backend for MacosBackend {
                 spec.container_scroll_vertical,
                 spec.container_scroll_horizontal,
             )?;
+        }
+        #[cfg(feature = "widgets-data")]
+        if spec.kind == WidgetKind::DataGrid {
+            self.apply_widget_theme(spec.id, spec.kind, view);
+            if let Some(table) = collection_view(spec.id) {
+                // SAFETY: AppKit stays on the main thread; the table is live.
+                unsafe {
+                    let base_font = grid_cell_base_font(table);
+                    let points = self
+                        .theme
+                        .as_ref()
+                        .map(|theme| f64::from(theme.typography.body_size))
+                        .unwrap_or_else(|| msg_send![base_font, pointSize]);
+                    let font = font_with_traits(base_font, points, false, false);
+                    if font != nil {
+                        let _: () = msg_send![table, setFont: font];
+                    }
+                }
+            }
         }
         self.apply_frame(spec.id);
         // A declarative completion list binds exactly as
@@ -16430,8 +16524,27 @@ impl Backend for MacosBackend {
                 }
                 ThemeOverride::FontSize(size) => {
                     if !theme_text_kind(kind) && !is_control(kind) {
-                        return Err(GuiError::UnsupportedWidget("set_theme_override"));
+                        #[cfg(feature = "widgets-data")]
+                        let is_data_grid = kind == WidgetKind::DataGrid;
+                        #[cfg(not(feature = "widgets-data"))]
+                        let is_data_grid = false;
+                        if !is_data_grid {
+                            return Err(GuiError::UnsupportedWidget("set_theme_override"));
+                        }
                     }
+                    #[cfg(feature = "widgets-data")]
+                    if kind == WidgetKind::DataGrid {
+                        if let Some(table) = collection_view(widget_id) {
+                            let base_font = grid_cell_base_font(table);
+                            let font = font_with_traits(base_font, f64::from(size), false, false);
+                            if font != nil {
+                                let _: () = msg_send![table, setFont: font];
+                            }
+                        }
+                    } else {
+                        apply_control_font(view, size);
+                    }
+                    #[cfg(not(feature = "widgets-data"))]
                     apply_control_font(view, size);
                     #[cfg(feature = "widgets-text")]
                     if kind == WidgetKind::RichText {

@@ -10161,6 +10161,35 @@ impl native_gui_core::ui::TextMeasure for Win32Backend {
         };
         Some(native_gui_core::layout::Size::new(w_out, h_logical))
     }
+
+    fn measure_text_style(
+        &self,
+        widget_id: native_gui_core::widgets::WidgetId,
+        text: &str,
+        style: native_gui_core::ui::TextMeasureStyle,
+    ) -> Option<native_gui_core::layout::Size<f32>> {
+        #[cfg(not(feature = "widgets-data"))]
+        {
+            let _ = (widget_id, text, style);
+            None
+        }
+        #[cfg(feature = "widgets-data")]
+        {
+            let widget = self.widgets.get(&widget_id)?;
+            if widget.kind != WidgetKind::DataGrid {
+                return None;
+            }
+            // SAFETY: widget.hwnd is a live DataGrid HWND on the UI thread; the
+            // temporary GDI font/DC are created and released inside this call.
+            let (width_dev, height_dev) =
+                unsafe { measure_grid_text_with_style(widget.hwnd, text, style) }?;
+            let scale = hwnd_layout_scale(widget.hwnd);
+            Some(native_gui_core::layout::Size::new(
+                device_to_logical_ceil(width_dev, scale).max(0) as f32,
+                device_to_logical_ceil(height_dev, scale).max(1) as f32,
+            ))
+        }
+    }
 }
 
 impl Win32Backend {
@@ -11612,6 +11641,7 @@ impl Backend for Win32Backend {
         Ok(())
     }
 
+    #[cfg(feature = "widgets-pickers")]
     fn show_file_dialog(
         &mut self,
         token: u64,
@@ -20191,6 +20221,115 @@ unsafe fn make_monospace_font(hwnd: HWND) -> GuiResult<HFONT> {
     }
 }
 
+/// Measures a single-line `DataGrid` string using the grid's active control
+/// font (theme typography, explicit font, or DPI-scaled message font) plus
+/// optional bold/italic/point-size modifiers. Returns device pixels.
+///
+/// Used by [`TextMeasure::measure_text_style`] so column auto-sizing mirrors
+/// the exact paint font selected in `WM_PAINT` rather than a `chars * 7.5`
+/// heuristic.
+#[cfg(feature = "widgets-data")]
+unsafe fn measure_grid_text_with_style(
+    hwnd: HWND,
+    text: &str,
+    style: native_gui_core::ui::TextMeasureStyle,
+) -> Option<(i32, i32)> {
+    // SAFETY: hwnd is a live DataGrid HWND on the UI thread; HDC/font handles
+    // created here are released before returning and text buffers stay live.
+    unsafe {
+        let hdc = GetDC(Some(hwnd));
+        if hdc.0.is_null() {
+            return None;
+        }
+        let stored_font = GetPropW(hwnd, w!("NATIVE_GUI_CONTROL_FONT"));
+        let mut owned_font: Option<HFONT> = None;
+        let previous = if !stored_font.0.is_null() {
+            SelectObject(hdc, HGDIOBJ(stored_font.0))
+        } else {
+            match make_default_ui_font(hwnd) {
+                Ok(font) => {
+                    owned_font = Some(font);
+                    SelectObject(hdc, HGDIOBJ(font.0))
+                }
+                Err(_) => HGDIOBJ::default(),
+            }
+        };
+        let mut styled_font: Option<HFONT> = None;
+        let mut previous_styled = HGDIOBJ::default();
+        if style.bold || style.italic || style.font_size_pt.is_some() {
+            let current = GetCurrentObject(hdc, OBJ_FONT);
+            let mut logfont = LOGFONTW::default();
+            let copied = if current.0.is_null() {
+                0
+            } else {
+                GetObjectW(
+                    current,
+                    size_of::<LOGFONTW>() as i32,
+                    Some(&mut logfont as *mut LOGFONTW as *mut core::ffi::c_void),
+                )
+            };
+            if copied > 0 {
+                if style.bold {
+                    logfont.lfWeight = 700;
+                }
+                if style.italic {
+                    logfont.lfItalic = 1;
+                }
+                if let Some(size_pt) = style.font_size_pt {
+                    if size_pt.is_finite() && size_pt > 0.0 {
+                        let dpi = data_grid_window_dpi(hwnd) as f32;
+                        logfont.lfHeight =
+                            -(((size_pt * dpi / 72.0).round()) as i32).max(1);
+                    }
+                }
+                seed_creation_sentinel();
+                let font = CreateFontIndirectW(&logfont);
+                if !font.0.is_null() {
+                    styled_font = Some(font);
+                    previous_styled = SelectObject(hdc, HGDIOBJ(font.0));
+                }
+            }
+        }
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        let mut measured = SIZE::default();
+        let ok = if wide.is_empty() {
+            true
+        } else {
+            GetTextExtentPoint32W(hdc, &wide, &mut measured).as_bool()
+        };
+        let mut draw_width = 0i32;
+        if ok && !wide.is_empty() {
+            let mut draw_buf = wide.clone();
+            let mut rect = RECT::default();
+            let draw_ok = DrawTextW(
+                hdc,
+                &mut draw_buf,
+                &mut rect,
+                DT_LEFT | DT_NOPREFIX | DT_SINGLELINE | DT_CALCRECT,
+            ) > 0;
+            if draw_ok {
+                draw_width = (rect.right - rect.left).max(0);
+            }
+        }
+        if let Some(font) = styled_font {
+            let _ = SelectObject(hdc, previous_styled);
+            let _ = DeleteObject(HGDIOBJ(font.0));
+        }
+        if !previous.0.is_null() {
+            let _ = SelectObject(hdc, previous);
+        }
+        if let Some(font) = owned_font {
+            let _ = DeleteObject(HGDIOBJ(font.0));
+        }
+        let _ = ReleaseDC(Some(hwnd), hdc);
+        if ok {
+            Some((measured.cx.max(draw_width).max(0), measured.cy.max(0)))
+        } else {
+            None
+        }
+    }
+}
+
 /// The logfont for a `DataGrid` cell's attribute-driven font. It
 /// derives from the font already selected into the grid DC (theme typography
 /// or the system message font), so the family always matches the control
@@ -25276,6 +25415,7 @@ fn picker_for_mode(mode: FileChooserMode) -> FilePicker {
 }
 
 /// Encodes `FileFilter` entries into Win32's double-NUL-terminated filter string.
+#[cfg(feature = "widgets-pickers")]
 fn build_win32_filter_string(filters: &[native_gui_core::file_dialog::FileFilter]) -> Vec<u16> {
     if filters.is_empty() {
         return "All Files (*.*)\0*.*\0\0".encode_utf16().collect();
@@ -25300,6 +25440,7 @@ fn build_win32_filter_string(filters: &[native_gui_core::file_dialog::FileFilter
 
 /// Parses a Win32 `GetOpenFileNameW` output buffer into full paths (handling
 /// both single-file and `OFN_ALLOWMULTISELECT` double-NUL-terminated results).
+#[cfg(feature = "widgets-pickers")]
 fn parse_open_file_buffer(buf: &[u16], multiple: bool) -> Vec<std::path::PathBuf> {
     if !multiple {
         let len = buf.iter().position(|&c| c == 0).unwrap_or(0);
@@ -25333,6 +25474,7 @@ fn parse_open_file_buffer(buf: &[u16], multiple: bool) -> Vec<std::path::PathBuf
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 unsafe fn choose_open_file_dialog(
     owner_hint: HWND,
     request: &native_gui_core::file_dialog::FileDialog,
@@ -25377,6 +25519,7 @@ unsafe fn choose_open_file_dialog(
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 unsafe fn choose_save_file_dialog(
     owner_hint: HWND,
     request: &native_gui_core::file_dialog::FileDialog,
@@ -25420,6 +25563,7 @@ unsafe fn choose_save_file_dialog(
     }
 }
 
+#[cfg(feature = "widgets-pickers")]
 unsafe fn choose_folder_dialog(
     owner_hint: HWND,
     request: &native_gui_core::file_dialog::FileDialog,
@@ -42748,6 +42892,7 @@ mod tests {
         ui.remove(window).ok();
     }
 
+    #[cfg(feature = "widgets-pickers")]
     #[test]
     fn issue_128_file_dialog_filter_and_buffer_parsing() {
         use native_gui_core::file_dialog::{FileDialog, FileFilter};
@@ -42797,5 +42942,111 @@ mod tests {
         let mut backend = Win32Backend::new("Issue128Test").expect("backend");
         let bad = FileDialog::open().title("bad\0title");
         assert!(backend.show_file_dialog(1, &bad).is_err());
+    }
+
+    /// #135: auto-sizing uses real GDI metrics at the grid's active theme
+    /// typography and DPI, so an 18 pt header and cell are not clipped by the
+    /// old `chars * 7.5` heuristic.
+    #[test]
+    #[cfg(feature = "widgets-data")]
+    fn issue_135_auto_size_measures_real_font_metrics() {
+        use native_gui_core::ColumnSizingMode;
+
+        let _guard = native_test_guard();
+        let backend = Win32Backend::new("NativeGuiGridAutoSize").expect("backend");
+        let mut ui = Ui::new(backend);
+        let window = ui
+            .create(WidgetKind::Window, Some("Grid auto size"))
+            .expect("window");
+        ui.set_size(window, 960, 360).expect("window size");
+        let grid = ui.create(WidgetKind::DataGrid, None).expect("grid");
+        ui.attach(window, grid).expect("attach grid");
+        ui.set_data_grid_columns(
+            grid,
+            &[
+                ColumnSpec::new("Name"),
+                ColumnSpec::new("State"),
+                ColumnSpec::new("Users / Accounts"),
+            ],
+        )
+        .expect("columns");
+        ui.set_data_grid_data_rows(
+            grid,
+            &[
+                vec![
+                    "node-0000".to_owned(),
+                    "Ready".to_owned(),
+                    "ops".to_owned(),
+                ],
+                vec![
+                    "node-0001".to_owned(),
+                    "Active".to_owned(),
+                    "eng".to_owned(),
+                ],
+            ],
+        )
+        .expect("rows");
+
+        let mut theme = Theme::light();
+        theme.typography.body_size = 18.0;
+        ui.set_theme(theme).expect("18pt theme");
+        ui.show(window).expect("show window");
+
+        ui.auto_size_data_grid_columns(
+            grid,
+            ColumnSizingMode::HeaderAndSample { max_sample: 200 },
+        )
+        .expect("auto size");
+
+        let hwnd = ui.backend().widgets.get(&grid).expect("grid hwnd").hwnd;
+        let state = unsafe { &*grid_state_ptr(hwnd).expect("grid state") };
+        let metrics = state.grid_metrics(data_grid_window_dpi(hwnd));
+        let widths = metrics.col_widths.clone();
+        assert_eq!(widths.len(), 3, "three auto-sized columns");
+
+        let measure = |text: &str, bold: bool| {
+            unsafe {
+                measure_grid_text_with_style(
+                    hwnd,
+                    text,
+                    native_gui_core::ui::TextMeasureStyle::new()
+                        .bold(bold)
+                        .font_size_pt(Some(18.0)),
+                )
+            }
+            .map(|(w, _)| w)
+            .expect("GDI metrics")
+        };
+        let dpi = data_grid_window_dpi(hwnd);
+        let scale = f64::from(dpi) / 96.0;
+        let header_px = measure("Users / Accounts", true);
+        let cell_px = measure("node-0000", false);
+        assert!(
+            header_px > 16 * 7 + 20,
+            "18pt bold header must be wider than the old 7.5 px/char heuristic: {header_px}"
+        );
+        let expected_header = ((f64::from(header_px) / scale).ceil() as i32) + 28;
+        assert!(
+            widths[2] >= expected_header,
+            "long header column width {} must fit measured header {} device px (logical floor {})",
+            widths[2],
+            header_px,
+            expected_header
+        );
+        let expected_name = ((f64::from(cell_px) / scale).ceil() as i32) + 16;
+        assert!(
+            widths[0] >= expected_name,
+            "Name column width {} must fit measured cell {} (floor {})",
+            widths[0],
+            cell_px,
+            expected_name
+        );
+        let total: i32 = widths.iter().sum();
+        assert!(
+            total > 3 * 120,
+            "18pt auto-widths exceed the 13pt-sized defaults: total={total}"
+        );
+
+        ui.remove(window).ok();
     }
 }

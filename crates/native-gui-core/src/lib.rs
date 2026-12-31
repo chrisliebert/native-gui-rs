@@ -176,8 +176,8 @@ pub use toolbar::{
 };
 pub use tray::{TrayEvent, TrayIconId, TrayIconSpec};
 pub use ui::{
-    validate_external_url, Backend, Capability, InputMode, LoopFlow, MetalCanvasHandle, Operation,
-    RunStop, Ui, VulkanCanvasHandle,
+    approximate_text_measure, validate_external_url, Backend, Capability, InputMode, LoopFlow,
+    MetalCanvasHandle, Operation, RunStop, TextMeasureStyle, Ui, VulkanCanvasHandle,
 };
 pub use events::{
     cocoa_key_name, gtk_key_name, normalize_key_name, win32_virtual_key_name,
