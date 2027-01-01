@@ -42999,9 +42999,13 @@ mod tests {
         .expect("auto size");
 
         let hwnd = ui.backend().widgets.get(&grid).expect("grid hwnd").hwnd;
-        let state = unsafe { &*grid_state_ptr(hwnd).expect("grid state") };
-        let metrics = state.grid_metrics(data_grid_window_dpi(hwnd));
-        let widths = metrics.col_widths.clone();
+        // `grid_metrics` borrows the grid state's `RefCell`; end the borrow
+        // before the removal below frees that state.
+        let widths = {
+            let state = unsafe { &*grid_state_ptr(hwnd).expect("grid state") };
+            let metrics = state.grid_metrics(data_grid_window_dpi(hwnd));
+            metrics.col_widths.clone()
+        };
         assert_eq!(widths.len(), 3, "three auto-sized columns");
 
         let measure = |text: &str, bold: bool| {
